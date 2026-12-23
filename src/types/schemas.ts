@@ -6,6 +6,8 @@ export type GlassPreset = 'frosted' | 'subtle' | 'balanced' | 'liquid';
 
 export type ParetoScope = 'card' | 'all';
 
+export type CardFiscalBasis = 'invoice_month' | 'purchase_date';
+
 export type TransactionSource = 'bradesco' | 'santander_account' | 'santander_card';
 
 export type TransactionType = 'income' | 'expense';
@@ -38,8 +40,10 @@ export interface UserSettings {
   glassIntensity: number;
   privacyMode: boolean;
   fiscalStartDay: number;
+  cardFiscalBasis: CardFiscalBasis;
   paretoScope: ParetoScope;
   allowedEmail: string;
+  syncFolderName: string;
   driveFolders: DriveFolderConfig;
   fixedCostCategories: string[];
   ignorePatterns: string[];
@@ -50,11 +54,28 @@ export interface TransactionInstallment {
   total: number;
 }
 
+export interface RawParsedTransaction {
+  id: string;
+  date: string;
+  billingMonth?: string;
+  description: string;
+  amount: number;
+  balanceAfter?: number;
+  type: TransactionType;
+  source: TransactionSource;
+  installment?: TransactionInstallment;
+  sourceFileId?: string;
+  sourceFileName?: string;
+  occurrenceIndex?: number;
+  cardLast4?: string;
+}
+
 export interface Transaction {
   id: string;
   date: string;
   fiscalYear: number;
   fiscalMonth: number;
+  billingMonth?: string;
   description: string;
   amount: number;
   balanceAfter?: number;
@@ -65,6 +86,8 @@ export interface Transaction {
   isIgnored: boolean;
   installment?: TransactionInstallment;
   sourceFileId?: string;
+  sourceFileName?: string;
+  occurrenceIndex?: number;
   cardLast4?: string;
 }
 
@@ -75,6 +98,12 @@ export interface CategoryRule {
   category: string;
   priority: number;
   enabled: boolean;
+}
+
+export interface ManualTransactionOverride {
+  category?: string;
+  isIgnored?: boolean;
+  updatedAt: string;
 }
 
 export interface FinancialGoal {
@@ -88,6 +117,54 @@ export interface FinancialGoal {
   priority: GoalPriority;
   icon?: string;
   imageUrl?: string;
+}
+
+export interface PdfChecksumResult {
+  matched: boolean;
+  expectedCredits?: number;
+  parsedCredits: number;
+  expectedDebits?: number;
+  parsedDebits: number;
+  expectedBalance?: number;
+  parsedBalance?: number;
+  expectedTotal?: number;
+  parsedTotal?: number;
+  notes?: string;
+}
+
+export interface CachedParsedFile {
+  fileId: string;
+  fileName: string;
+  folderId: string;
+  source: TransactionSource;
+  modifiedTime: string;
+  sizeBytes?: number;
+  referenceYear: number;
+  referenceMonth: number;
+  billingMonth: string;
+  openingBalance?: number;
+  closingBalance?: number;
+  checksum: PdfChecksumResult;
+  transactions: RawParsedTransaction[];
+  parsedAt: string;
+}
+
+export interface SyncStateFile {
+  schemaVersion: '1.0.0';
+  updatedAt: string;
+  settings: UserSettings;
+  categoryRules: CategoryRule[];
+  manualOverrides: Record<string, ManualTransactionOverride>;
+  goals?: FinancialGoal[];
+}
+
+export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';
+
+export interface SyncProgress {
+  phase: 'idle' | 'backup' | 'listing' | 'parsing' | 'saving' | 'done';
+  message: string;
+  current: number;
+  total: number;
 }
 
 export interface ModuleDefinition {

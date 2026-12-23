@@ -23,7 +23,7 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     label: 'Enviar PDF',
     shortLabel: 'PDFs',
     plannedVersion: 'v0.2.0',
-    status: 'planned',
+    status: 'active',
     schema: 'schemas/transaction.schema.json',
     description:
       'Envie extratos direto do celular ou computador: o site identifica o banco, lê todas as transações em segundo plano e salva o PDF na pasta correta do seu Google Drive.',
@@ -157,14 +157,14 @@ export const ROADMAP_MILESTONES: RoadmapMilestone[] = [
     title: 'PDFs, Drive & Categorizador',
     summary: 'Envio direto de PDFs para o Drive, leitura automática e regras de categoria.',
     targetModule: 'upload',
-    state: 'next',
+    state: 'done',
   },
   {
     version: 'v0.3.0',
     title: 'Resumo Completo',
     summary: 'KPIs reais, Raízes do Consumo (12 faturas), Pareto 80/20 e Clima Diário.',
     targetModule: 'summary',
-    state: 'upcoming',
+    state: 'next',
   },
   {
     version: 'v0.4.0',

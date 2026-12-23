@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/settings.schema.json",
   "title": "Preferências do Usuário",
-  "description": "Configurações de tema, Liquid Glass, mês fiscal, categorias fixas, padrões ignorados e pastas do Google Drive.",
+  "description": "Configurações de tema, Liquid Glass, mês fiscal, critério do cartão, categorias fixas, padrões ignorados e pastas do Google Drive.",
   "type": "object",
   "required": [
     "theme",
@@ -10,8 +10,10 @@
     "glassIntensity",
     "privacyMode",
     "fiscalStartDay",
+    "cardFiscalBasis",
     "paretoScope",
     "allowedEmail",
+    "syncFolderName",
     "driveFolders",
     "fixedCostCategories",
     "ignorePatterns"
@@ -22,8 +24,19 @@
     "glassIntensity": { "type": "integer", "minimum": 0, "maximum": 100 },
     "privacyMode": { "type": "boolean" },
     "fiscalStartDay": { "type": "integer", "minimum": 1, "maximum": 28, "default": 16 },
+    "cardFiscalBasis": {
+      "type": "string",
+      "enum": ["invoice_month", "purchase_date"],
+      "default": "invoice_month",
+      "description": "Define se compras do cartão entram no mês da fatura (bate 100% com o PDF) ou pela data da compra usando fiscalStartDay."
+    },
     "paretoScope": { "type": "string", "enum": ["card", "all"], "default": "card" },
     "allowedEmail": { "type": "string", "format": "email" },
+    "syncFolderName": {
+      "type": "string",
+      "minLength": 1,
+      "default": "Minhas Finanças Pro (Backup)"
+    },
     "driveFolders": {
       "type": "object",
       "required": ["bradesco", "santanderAccount", "santanderCard"],

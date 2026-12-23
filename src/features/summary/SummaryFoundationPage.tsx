@@ -11,6 +11,7 @@ import {
 import { APP_VERSION } from '@/config/appConfig';
 import { ROADMAP_MILESTONES } from '@/config/moduleRegistry';
 import { formatFiscalPeriodLabel } from '@/services/theme/glassTokens';
+import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
 import type { ModuleId } from '@/types/schemas';
 import './SummaryFoundationPage.css';
@@ -21,6 +22,7 @@ interface SummaryFoundationPageProps {
 
 export function SummaryFoundationPage({ onNavigate }: SummaryFoundationPageProps) {
   const { settings } = useSettings();
+  const { parsedFiles, transactions } = useFinanceData();
   const fiscalLabel = formatFiscalPeriodLabel(new Date(), settings.fiscalStartDay);
 
   const kpis = [
@@ -68,12 +70,15 @@ export function SummaryFoundationPage({ onNavigate }: SummaryFoundationPageProps
               Período fiscal: {fiscalLabel}
             </span>
             <span className="glass-pill">Checkpoint v{APP_VERSION}</span>
+            <span className={`glass-pill ${parsedFiles.length > 0 ? 'glass-pill-income' : ''}`}>
+              {parsedFiles.length} PDFs · {transactions.length} transações
+            </span>
           </div>
           <h1 className="page-title">Resumo Financeiro</h1>
           <p className="page-subtitle">
-            Base minimalista pronta no estilo Apple Liquid Glass. Nenhum dado fictício é exibido:
-            seus valores reais entram na próxima etapa (<strong>v0.2.0</strong>) direto dos PDFs do
-            seu Google Drive.
+            {parsedFiles.length > 0
+              ? 'Seus extratos já estão lidos e prontos no cache local! Na próxima etapa (v0.3.0) estes indicadores passam a exibir seus números reais e gráficos completos.'
+              : 'Leitor de PDFs e sincronização com Google Drive já ativos em Enviar PDF. Na próxima etapa (v0.3.0) estes indicadores exibem seus números reais e gráficos.'}
           </p>
         </div>
 
@@ -94,7 +99,7 @@ export function SummaryFoundationPage({ onNavigate }: SummaryFoundationPageProps
             onClick={() => onNavigate('upload')}
           >
             <FileUp size={15} />
-            <span>Ver etapa Enviar PDF</span>
+            <span>Abrir Enviar PDF & Sync</span>
           </button>
         </div>
       </header>
@@ -124,7 +129,7 @@ export function SummaryFoundationPage({ onNavigate }: SummaryFoundationPageProps
               Clique em qualquer etapa para inspecionar o plano do módulo e o schema correspondente.
             </p>
           </div>
-          <span className="glass-pill glass-pill-income">1 / 7 concluídas</span>
+          <span className="glass-pill glass-pill-income">2 / 7 concluídas</span>
         </div>
 
         <div className="roadmap-list">

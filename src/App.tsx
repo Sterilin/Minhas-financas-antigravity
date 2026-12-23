@@ -4,7 +4,9 @@ import { AppShell } from '@/components/layout/AppShell';
 import { PlannedModulePage } from '@/features/planned/PlannedModulePage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { SummaryFoundationPage } from '@/features/summary/SummaryFoundationPage';
+import { UploadAndSyncPage } from '@/features/upload/UploadAndSyncPage';
 import { AuthProvider, useAuth } from '@/state/AuthContext';
+import { FinanceDataProvider } from '@/state/FinanceDataContext';
 import { SettingsProvider } from '@/state/SettingsContext';
 import type { ModuleId } from '@/types/schemas';
 
@@ -19,8 +21,9 @@ function AppRouter() {
   return (
     <AppShell activeModule={activeModule} onSelectModule={setActiveModule}>
       {activeModule === 'summary' && <SummaryFoundationPage onNavigate={setActiveModule} />}
+      {activeModule === 'upload' && <UploadAndSyncPage />}
       {activeModule === 'settings' && <SettingsPage />}
-      {activeModule !== 'summary' && activeModule !== 'settings' && (
+      {activeModule !== 'summary' && activeModule !== 'upload' && activeModule !== 'settings' && (
         <PlannedModulePage moduleId={activeModule} onNavigate={setActiveModule} />
       )}
     </AppShell>
@@ -31,9 +34,11 @@ export function App() {
   return (
     <SettingsProvider>
       <AuthProvider>
-        <div className="ambient-canvas">
-          <AppRouter />
-        </div>
+        <FinanceDataProvider>
+          <div className="ambient-canvas">
+            <AppRouter />
+          </div>
+        </FinanceDataProvider>
       </AuthProvider>
     </SettingsProvider>
   );

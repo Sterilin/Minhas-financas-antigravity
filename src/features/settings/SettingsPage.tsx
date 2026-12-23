@@ -53,7 +53,9 @@ export function SettingsPage() {
     setGlassIntensity,
     togglePrivacyMode,
     setFiscalStartDay,
+    setCardFiscalBasis,
     setParetoScope,
+    setSyncFolderName,
     updateDriveFolder,
     addFixedCostCategory,
     removeFixedCostCategory,
@@ -260,6 +262,38 @@ export function SettingsPage() {
           </div>
 
           <div className="settings-field">
+            <span className="settings-label">Contabilização do Cartão no Mês Fiscal</span>
+            <div
+              className="segmented-control segmented-control-2"
+              role="group"
+              aria-label="Contabilização do cartão"
+            >
+              <button
+                id="card-basis-invoice"
+                type="button"
+                className="segmented-btn"
+                aria-pressed={settings.cardFiscalBasis === 'invoice_month'}
+                onClick={() => setCardFiscalBasis('invoice_month')}
+              >
+                Mês da Fatura
+              </button>
+              <button
+                id="card-basis-purchase"
+                type="button"
+                className="segmented-btn"
+                aria-pressed={settings.cardFiscalBasis === 'purchase_date'}
+                onClick={() => setCardFiscalBasis('purchase_date')}
+              >
+                Data da Compra
+              </button>
+            </div>
+            <span className="settings-help">
+              Em <strong>Mês da Fatura</strong>, o total do site bate centavo por centavo com o PDF
+              da fatura Santander.
+            </span>
+          </div>
+
+          <div className="settings-field">
             <span className="settings-label">Escopo padrão de Pareto & Clima Diário</span>
             <div
               className="segmented-control segmented-control-2"
@@ -359,7 +393,7 @@ export function SettingsPage() {
               Segurança & Google Drive
             </h2>
             <p className="section-caption">
-              IDs das suas 3 pastas onde a <strong>v0.2.0</strong> vai ler e salvar os PDFs.
+              IDs das suas 3 pastas onde o app lê e salva os PDFs automaticamente.
             </p>
           </div>
 
@@ -400,6 +434,23 @@ export function SettingsPage() {
             </div>
           ))}
 
+          <div className="settings-field">
+            <label htmlFor="drive-sync-folder-name" className="settings-label">
+              Pasta de Backup no Drive (sincronização PC ↔ celular)
+            </label>
+            <input
+              id="drive-sync-folder-name"
+              type="text"
+              value={settings.syncFolderName}
+              onChange={(event) => setSyncFolderName(event.target.value)}
+              className="glass-input"
+            />
+            <span className="settings-help">
+              Guarda o arquivo <code>minhas-financas-sync.json</code> com suas preferências, regras
+              e ajustes manuais.
+            </span>
+          </div>
+
           <div>
             <div className="meta-row">
               <span className="section-caption">Versão atual</span>
@@ -411,7 +462,7 @@ export function SettingsPage() {
             </div>
             <div className="meta-row">
               <span className="section-caption">Próximo marco</span>
-              <span className="meta-mono">v0.2.0 (PDFs + Drive)</span>
+              <span className="meta-mono">v0.3.0 (Resumo Completo)</span>
             </div>
           </div>
         </section>
