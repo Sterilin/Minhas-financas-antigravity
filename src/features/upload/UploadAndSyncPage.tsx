@@ -83,6 +83,8 @@ export function UploadAndSyncPage() {
   const { settings } = useSettings();
   const {
     parsedFiles,
+    pdfFileCount,
+    legacyFileCount,
     transactions,
     categoryRules,
     syncStatus,
@@ -119,17 +121,26 @@ export function UploadAndSyncPage() {
   const [ruleCategory, setRuleCategory] = useState<string>('Restaurante');
   const [rulePriority, setRulePriority] = useState<number>(85);
 
+  const pdfFiles = useMemo(
+    () => parsedFiles.filter((f) => f.origin !== 'legacy_sheet'),
+    [parsedFiles],
+  );
+  const legacyFiles = useMemo(
+    () => parsedFiles.filter((f) => f.origin === 'legacy_sheet'),
+    [parsedFiles],
+  );
+
   const countsBySource = useMemo(() => {
     return {
-      bradesco: parsedFiles.filter((f) => f.source === 'bradesco').length,
-      santander_account: parsedFiles.filter((f) => f.source === 'santander_account').length,
-      santander_card: parsedFiles.filter((f) => f.source === 'santander_card').length,
+      bradesco: pdfFiles.filter((f) => f.source === 'bradesco').length,
+      santander_account: pdfFiles.filter((f) => f.source === 'santander_account').length,
+      santander_card: pdfFiles.filter((f) => f.source === 'santander_card').length,
     };
-  }, [parsedFiles]);
+  }, [pdfFiles]);
 
   const existingFileNames = useMemo(
-    () => new Set(parsedFiles.map((f) => f.fileName.trim().toLowerCase())),
-    [parsedFiles],
+    () => new Set(pdfFiles.map((f) => f.fileName.trim().toLowerCase())),
+    [pdfFiles],
   );
 
   const availableCategories = useMemo(() => {
@@ -443,6 +454,12 @@ export function UploadAndSyncPage() {
               </span>
             </div>
             <div className="sync-stat">
+              <span className="sync-stat-label">Histórico 2019–2025</span>
+              <span className="sync-stat-value tabular-nums">
+                {legacyFileCount > 0 ? `${legacyFileCount} abas` : 'Pendente'}
+              </span>
+            </div>
+            <div className="sync-stat">
               <span className="sync-stat-label">Transações lidas</span>
               <span className="sync-stat-value tabular-nums">{transactions.length}</span>
             </div>
@@ -690,7 +707,8 @@ export function UploadAndSyncPage() {
             aria-pressed={activeTab === 'files'}
             onClick={() => setActiveTab('files')}
           >
-            PDFs no Drive ({parsedFiles.length})
+            PDFs no Drive ({pdfFileCount}
+            {legacyFileCount > 0 ? ` + ${legacyFileCount} hist.` : ''})
           </button>
         </nav>
 
@@ -974,65 +992,105 @@ export function UploadAndSyncPage() {
           </section>
         )}
 
-        {/* Painel 3: PDFs no Drive */}
+        {/* Painel 3: PDFs no Drive & Histórico Legado */}
         {activeTab === 'files' && (
-          <section className="glass-card upload-panel" aria-label="PDFs sincronizados">
-            {parsedFiles.length === 0 ? (
+          <section className="glass-card upload-panel" aria-label="Arquivos sincronizados">
+            {pdfFiles.length === 0 && legacyFiles.length === 0 ? (
               <div className="empty-state">
-                Nenhum PDF listado ainda. Clique em <strong>Sincronizar Drive</strong> para ler suas
-                3 pastas existentes no Google Drive.
+                Nenhum arquivo listado ainda. Clique em <strong>Sincronizar Drive</strong> para ler
+                suas 3 pastas existentes e a planilha de histórico legado no Google Drive.
               </div>
             ) : (
-              (['bradesco', 'santander_account', 'santander_card'] as TransactionSource[]).map(
-                (sourceKey) => {
-                  const files = parsedFiles
-                    .filter((f) => f.source === sourceKey)
-                    .sort((a, b) => b.billingMonth.localeCompare(a.billingMonth));
-                  return (
-                    <div key={sourceKey} className="pdf-group">
-                      <h3 className="section-heading">
-                        {SOURCE_LABELS[sourceKey]} ({files.length})
-                      </h3>
-                      {files.length === 0 ? (
-                        <span className="section-caption">Nenhum PDF neste grupo.</span>
-                      ) : (
-                        files.map((file) => (
-                          <div key={file.fileId} className="pdf-file-row">
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <FileText size={15} />
-                              <div>
-                                <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
-                                  {file.fileName}
-                                </div>
-                                <div className="section-caption">
-                                  {formatBillingMonthLabel(file.billingMonth)} ·{' '}
-                                  {file.transactions.length} transações
-                                </div>
-                              </div>
+              <>
+                {legacyFiles.length > 0 && (
+                  <div className="pdf-group">
+                    <h3 className="section-heading">
+                      Histórico Legado 2019–2025 ({legacyFiles.length} abas)
+                    </h3>
+                    {legacyFiles.map((file) => (
+                      <div key={file.fileId} className="pdf-file-row">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <FileText size={15} />
+                          <div>
+                            <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                              {file.fileName}
                             </div>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              {file.closingBalance !== undefined && (
-                                <span className="tabular-nums privacy-value" style={{ fontSize: '0.83rem', fontWeight: 600 }}>
-                                  {currencyFmt.format(file.closingBalance)}
-                                </span>
-                              )}
-                              <span
-                                className={`glass-pill ${
-                                  file.checksum.matched
-                                    ? 'glass-pill-income'
-                                    : 'glass-pill-warning'
-                                }`}
-                              >
-                                {file.checksum.matched ? 'OK' : 'Conferir'}
-                              </span>
+                            <div className="section-caption">
+                              {SOURCE_LABELS[file.source]} · {file.transactions.length} registros
+                              (PDFs têm prioridade)
                             </div>
                           </div>
-                        ))
-                      )}
-                    </div>
-                  );
-                },
-              )
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          {file.closingBalance !== undefined && (
+                            <span
+                              className="tabular-nums privacy-value"
+                              style={{ fontSize: '0.83rem', fontWeight: 600 }}
+                            >
+                              {currencyFmt.format(file.closingBalance)}
+                            </span>
+                          )}
+                          <span className="glass-pill glass-pill-balance">Histórico</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {(['bradesco', 'santander_account', 'santander_card'] as TransactionSource[]).map(
+                  (sourceKey) => {
+                    const files = pdfFiles
+                      .filter((f) => f.source === sourceKey)
+                      .sort((a, b) => b.billingMonth.localeCompare(a.billingMonth));
+                    return (
+                      <div key={sourceKey} className="pdf-group">
+                        <h3 className="section-heading">
+                          {SOURCE_LABELS[sourceKey]} ({files.length})
+                        </h3>
+                        {files.length === 0 ? (
+                          <span className="section-caption">Nenhum PDF neste grupo.</span>
+                        ) : (
+                          files.map((file) => (
+                            <div key={file.fileId} className="pdf-file-row">
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <FileText size={15} />
+                                <div>
+                                  <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                                    {file.fileName}
+                                  </div>
+                                  <div className="section-caption">
+                                    {formatBillingMonthLabel(file.billingMonth)} ·{' '}
+                                    {file.transactions.length} transações
+                                  </div>
+                                </div>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                {file.closingBalance !== undefined && (
+                                  <span
+                                    className="tabular-nums privacy-value"
+                                    style={{ fontSize: '0.83rem', fontWeight: 600 }}
+                                  >
+                                    {currencyFmt.format(file.closingBalance)}
+                                  </span>
+                                )}
+                                <span
+                                  className={`glass-pill ${
+                                    file.checksum.matched
+                                      ? 'glass-pill-income'
+                                      : 'glass-pill-warning'
+                                  }`}
+                                >
+                                  {file.checksum.matched ? 'OK' : 'Conferir'}
+                                </span>
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    );
+                  },
+                )}
+              </>
             )}
           </section>
         )}

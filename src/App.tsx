@@ -3,7 +3,7 @@ import { LoginGate } from '@/components/auth/LoginGate';
 import { AppShell } from '@/components/layout/AppShell';
 import { PlannedModulePage } from '@/features/planned/PlannedModulePage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
-import { SummaryFoundationPage } from '@/features/summary/SummaryFoundationPage';
+import { SummaryPage } from '@/features/summary/SummaryPage';
 import { UploadAndSyncPage } from '@/features/upload/UploadAndSyncPage';
 import { AuthProvider, useAuth } from '@/state/AuthContext';
 import { FinanceDataProvider } from '@/state/FinanceDataContext';
@@ -20,7 +20,7 @@ function AppRouter() {
 
   return (
     <AppShell activeModule={activeModule} onSelectModule={setActiveModule}>
-      {activeModule === 'summary' && <SummaryFoundationPage onNavigate={setActiveModule} />}
+      {activeModule === 'summary' && <SummaryPage onNavigate={setActiveModule} />}
       {activeModule === 'upload' && <UploadAndSyncPage />}
       {activeModule === 'settings' && <SettingsPage />}
       {activeModule !== 'summary' && activeModule !== 'upload' && activeModule !== 'settings' && (

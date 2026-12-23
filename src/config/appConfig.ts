@@ -1,6 +1,6 @@
 import type { DriveFolderConfig, UserSettings } from '@/types/schemas';
 
-export const APP_VERSION = '0.2.0';
+export const APP_VERSION = '0.3.0';
 
 export const SCHEMA_COUNT = 7;
 
@@ -22,6 +22,8 @@ export const SETTINGS_STORAGE_KEY = 'mf_pro_settings_v1';
 export const SYNC_FILE_NAME = 'minhas-financas-sync.json';
 
 export const DEFAULT_SYNC_FOLDER_NAME = 'Minhas Finanças Pro (Backup)';
+
+export const DEFAULT_LEGACY_SHEET_NAME = 'Historico-Legado-2019-2025';
 
 export const DEFAULT_DRIVE_FOLDERS: DriveFolderConfig = {
   bradesco: '1hjBt6u1lI8TiZzrzW0xyk4c0baBriYVo',
@@ -78,6 +80,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   paretoScope: 'card',
   allowedEmail: ALLOWED_EMAIL,
   syncFolderName: DEFAULT_SYNC_FOLDER_NAME,
+  legacySheetName: DEFAULT_LEGACY_SHEET_NAME,
   driveFolders: { ...DEFAULT_DRIVE_FOLDERS },
   fixedCostCategories: [...DEFAULT_FIXED_COST_CATEGORIES],
   ignorePatterns: [...DEFAULT_IGNORE_PATTERNS],

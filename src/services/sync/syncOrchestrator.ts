@@ -1,11 +1,14 @@
 import {
   downloadFileArrayBuffer,
+  exportSheetAsXlsx,
+  findLegacySheetInFolder,
   findOrCreateSyncFolder,
   listPdfFilesInFolder,
   readSyncStateFile,
   uploadPdfToFolder,
   writeSyncStateFile,
 } from '@/services/drive/driveClient';
+import { parseLegacyXlsx } from '@/services/legacy/xlsxParser';
 import { parsePdfBuffer, type ParsedPdfResult } from '@/services/pdf';
 import type {
   CachedParsedFile,
@@ -139,8 +142,9 @@ export async function syncDriveIncremental(
     });
   }
 
+  const existingPdfFiles = existingFiles.filter((f) => f.origin !== 'legacy_sheet');
   const seenIds = new Set(discovered.map((d) => d.fileId));
-  const removedCount = existingFiles.filter((f) => !seenIds.has(f.fileId)).length;
+  const removedCount = existingPdfFiles.filter((f) => !seenIds.has(f.fileId)).length;
 
   const updatedFiles: CachedParsedFile[] = [];
   let downloadedCount = 0;
@@ -156,7 +160,7 @@ export async function syncDriveIncremental(
       cached.modifiedTime === item.modifiedTime &&
       cached.source === item.source
     ) {
-      updatedFiles.push(cached);
+      updatedFiles.push({ ...cached, origin: 'pdf' });
       reusedCount += 1;
       continue;
     }
@@ -179,6 +183,56 @@ export async function syncDriveIncremental(
         message: err instanceof Error ? err.message : 'Erro ao processar PDF.',
       });
       if (cached) updatedFiles.push(cached);
+    }
+  }
+
+  // Sincronização incremental da planilha de histórico legado (2019–2025)
+  const existingLegacyFiles = existingFiles.filter((f) => f.origin === 'legacy_sheet');
+  if (settings.legacySheetName?.trim()) {
+    onProgress?.({
+      phase: 'parsing',
+      message: `Verificando histórico legado (${settings.legacySheetName})...`,
+      current: discovered.length,
+      total: Math.max(discovered.length, 1),
+    });
+
+    try {
+      const legacyMeta = await findLegacySheetInFolder(
+        accessToken,
+        syncFolderId,
+        settings.legacySheetName,
+      );
+      if (legacyMeta) {
+        const upToDate =
+          !forceReprocess &&
+          existingLegacyFiles.length > 0 &&
+          existingLegacyFiles.every((f) => f.modifiedTime === legacyMeta.modifiedTime);
+
+        if (upToDate) {
+          updatedFiles.push(...existingLegacyFiles);
+          reusedCount += existingLegacyFiles.length;
+        } else {
+          const xlsxBuffer = await exportSheetAsXlsx(accessToken, legacyMeta.id);
+          const parsedLegacy = parseLegacyXlsx(xlsxBuffer, {
+            fileId: legacyMeta.id,
+            fileName: legacyMeta.name,
+            folderId: syncFolderId,
+            modifiedTime: legacyMeta.modifiedTime,
+            fiscalStartDay: settings.fiscalStartDay,
+          });
+          updatedFiles.push(...parsedLegacy);
+          downloadedCount += parsedLegacy.length;
+        }
+      }
+    } catch (err) {
+      errors.push({
+        fileName: settings.legacySheetName,
+        message:
+          err instanceof Error ? err.message : 'Erro ao ler planilha de histórico legado.',
+      });
+      if (existingLegacyFiles.length > 0) {
+        updatedFiles.push(...existingLegacyFiles);
+      }
     }
   }
 
@@ -219,6 +273,7 @@ export function buildCachedFileRecord(
     fileName: meta.fileName,
     folderId: meta.folderId,
     source: parsed.source,
+    origin: 'pdf',
     modifiedTime: meta.modifiedTime,
     sizeBytes: meta.sizeBytes,
     referenceYear: parsed.referenceYear,

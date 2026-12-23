@@ -12,7 +12,9 @@ export type TransactionSource = 'bradesco' | 'santander_account' | 'santander_ca
 
 export type TransactionType = 'income' | 'expense';
 
-export type CategorySource = 'rule' | 'manual' | 'fallback';
+export type CategorySource = 'rule' | 'manual' | 'legacy' | 'fallback';
+
+export type DataOrigin = 'pdf' | 'legacy_sheet';
 
 export type GoalPriority = 'alta' | 'media' | 'baixa';
 
@@ -44,6 +46,7 @@ export interface UserSettings {
   paretoScope: ParetoScope;
   allowedEmail: string;
   syncFolderName: string;
+  legacySheetName: string;
   driveFolders: DriveFolderConfig;
   fixedCostCategories: string[];
   ignorePatterns: string[];
@@ -63,6 +66,8 @@ export interface RawParsedTransaction {
   balanceAfter?: number;
   type: TransactionType;
   source: TransactionSource;
+  legacyCategory?: string;
+  origin?: DataOrigin;
   installment?: TransactionInstallment;
   sourceFileId?: string;
   sourceFileName?: string;
@@ -83,6 +88,8 @@ export interface Transaction {
   source: TransactionSource;
   category: string;
   categorySource: CategorySource;
+  legacyCategory?: string;
+  origin?: DataOrigin;
   isIgnored: boolean;
   installment?: TransactionInstallment;
   sourceFileId?: string;
@@ -137,6 +144,7 @@ export interface CachedParsedFile {
   fileName: string;
   folderId: string;
   source: TransactionSource;
+  origin?: DataOrigin;
   modifiedTime: string;
   sizeBytes?: number;
   referenceYear: number;

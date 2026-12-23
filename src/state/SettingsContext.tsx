@@ -37,6 +37,7 @@ interface SettingsContextValue {
   setCardFiscalBasis: (basis: CardFiscalBasis) => void;
   setParetoScope: (scope: ParetoScope) => void;
   setSyncFolderName: (name: string) => void;
+  setLegacySheetName: (name: string) => void;
   updateDriveFolder: (bank: keyof DriveFolderConfig, folderId: string) => void;
   addFixedCostCategory: (category: string) => void;
   removeFixedCostCategory: (category: string) => void;
@@ -68,6 +69,10 @@ function sanitizeSettings(raw: Partial<UserSettings>): UserSettings {
       typeof raw.syncFolderName === 'string' && raw.syncFolderName.trim().length > 0
         ? raw.syncFolderName.trim()
         : DEFAULT_SETTINGS.syncFolderName,
+    legacySheetName:
+      typeof raw.legacySheetName === 'string' && raw.legacySheetName.trim().length > 0
+        ? raw.legacySheetName.trim()
+        : DEFAULT_SETTINGS.legacySheetName,
     driveFolders: {
       ...DEFAULT_SETTINGS.driveFolders,
       ...(raw.driveFolders ?? {}),
@@ -196,6 +201,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({ ...prev, syncFolderName: clean }));
   }, []);
 
+  const setLegacySheetName = useCallback((name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setSettings((prev) => ({ ...prev, legacySheetName: clean }));
+  }, []);
+
   const updateDriveFolder = useCallback((bank: keyof DriveFolderConfig, folderId: string) => {
     const clean = folderId.trim();
     setSettings((prev) => ({
@@ -269,6 +280,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setCardFiscalBasis,
       setParetoScope,
       setSyncFolderName,
+      setLegacySheetName,
       updateDriveFolder,
       addFixedCostCategory,
       removeFixedCostCategory,
@@ -290,6 +302,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setCardFiscalBasis,
       setParetoScope,
       setSyncFolderName,
+      setLegacySheetName,
       updateDriveFolder,
       addFixedCostCategory,
       removeFixedCostCategory,

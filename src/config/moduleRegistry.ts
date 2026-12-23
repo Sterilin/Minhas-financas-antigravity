@@ -6,7 +6,7 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     label: 'Resumo',
     shortLabel: 'Resumo',
     plannedVersion: 'v0.3.0',
-    status: 'foundation',
+    status: 'active',
     schema: 'schemas/transaction.schema.json',
     description:
       'Visão principal da sua saúde financeira no mês fiscal atual, consolidando saldos, fatura aberta, Pareto 80/20 e mapa de calor diário.',
@@ -164,14 +164,14 @@ export const ROADMAP_MILESTONES: RoadmapMilestone[] = [
     title: 'Resumo Completo',
     summary: 'KPIs reais, Raízes do Consumo (12 faturas), Pareto 80/20 e Clima Diário.',
     targetModule: 'summary',
-    state: 'next',
+    state: 'done',
   },
   {
     version: 'v0.4.0',
     title: 'Relatórios & Projeção',
     summary: 'Filtros avançados multi-ano e modelo Holt-Winters Aditivo com intervalo 95%.',
     targetModule: 'reports',
-    state: 'upcoming',
+    state: 'next',
   },
   {
     version: 'v0.5.0',

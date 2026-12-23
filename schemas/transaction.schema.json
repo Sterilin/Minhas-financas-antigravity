@@ -33,7 +33,9 @@
     "type": { "type": "string", "enum": ["income", "expense"] },
     "source": { "type": "string", "enum": ["bradesco", "santander_account", "santander_card"] },
     "category": { "type": "string", "minLength": 1 },
-    "categorySource": { "type": "string", "enum": ["rule", "manual", "fallback"] },
+    "categorySource": { "type": "string", "enum": ["rule", "manual", "legacy", "fallback"] },
+    "legacyCategory": { "type": "string", "description": "Categoria original vinda da planilha legado 2019–2025." },
+    "origin": { "type": "string", "enum": ["pdf", "legacy_sheet"] },
     "isIgnored": { "type": "boolean" },
     "installment": {
       "type": "object",

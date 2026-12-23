@@ -10,6 +10,7 @@ import {
 } from 'react';
 import { applyCategorization } from '@/services/categorizer/categorizer';
 import { DEFAULT_CATEGORY_RULES } from '@/services/categorizer/defaultRules';
+import { mergePdfAndLegacyTransactions } from '@/services/legacy/mergeSources';
 import type { ParsedPdfResult } from '@/services/pdf';
 import {
   loadAllParsedFiles,
@@ -45,6 +46,8 @@ interface SyncErrorItem {
 
 interface FinanceDataContextValue {
   parsedFiles: CachedParsedFile[];
+  pdfFileCount: number;
+  legacyFileCount: number;
   transactions: Transaction[];
   rawTransactions: RawParsedTransaction[];
   categoryRules: CategoryRule[];
@@ -63,6 +66,7 @@ interface FinanceDataContextValue {
   resetCategoryRules: () => void;
   setTransactionCategory: (txId: string, category: string) => void;
   setTransactionIgnored: (txId: string, isIgnored: boolean) => void;
+  loadDevSampleData: () => void;
 }
 
 const IDLE_PROGRESS: SyncProgress = {
@@ -73,6 +77,135 @@ const IDLE_PROGRESS: SyncProgress = {
 };
 
 const FinanceDataContext = createContext<FinanceDataContextValue | null>(null);
+
+function createDevFixtureFiles(): CachedParsedFile[] {
+  const now = new Date().toISOString();
+  const months: Array<{ y: number; m: number; bm: string; factor: number }> = [];
+  // 14 meses fictícios (Set 2025 → Out 2026) só para teste visual em DEV
+  for (let i = 13; i >= 0; i -= 1) {
+    let y = 2026;
+    let m = 9 - i; // termina em Out/2026 (m=9)
+    while (m < 0) {
+      m += 12;
+      y -= 1;
+    }
+    const bm = `${y}-${String(m + 1).padStart(2, '0')}`;
+    months.push({ y, m, bm, factor: 0.85 + ((i * 7) % 5) * 0.08 });
+  }
+
+  const bradTxs: RawParsedTransaction[] = [];
+  const santAccTxs: RawParsedTransaction[] = [];
+  const santCardTxs: RawParsedTransaction[] = [];
+
+  let bradBal = 21000;
+  let santBal = 2800;
+
+  for (const { y, m, bm, factor } of months) {
+    const mm = String(m + 1).padStart(2, '0');
+    const isLegacy = y < 2026;
+    const origin = isLegacy ? 'legacy_sheet' : 'pdf';
+
+    bradBal += 4800 - 2000;
+    bradTxs.push({
+      id: `dev_brad_sal_${bm}`,
+      date: `${y}-${mm}-28`,
+      billingMonth: bm,
+      description: 'SALARIO EXEMPLO EMPRESA',
+      amount: 4800,
+      balanceAfter: bradBal,
+      type: 'income',
+      source: 'bradesco',
+      origin,
+      legacyCategory: isLegacy ? 'Salário' : undefined,
+    });
+
+    santBal += 2000 - 1250;
+    santAccTxs.push({
+      id: `dev_sant_rent_${bm}`,
+      date: `${y}-${mm}-15`,
+      billingMonth: bm,
+      description: 'ALUGUEL APARTAMENTO EXEMPLO',
+      amount: 1250,
+      balanceAfter: santBal,
+      type: 'expense',
+      source: 'santander_account',
+      origin,
+      legacyCategory: isLegacy ? 'Aluguel' : undefined,
+    });
+
+    const cardItems: Array<{ day: string; desc: string; amt: number; cat: string }> = [
+      { day: '02', desc: 'SUPERMERCADO CENTRAL', amt: Math.round(420 * factor), cat: 'Mercado' },
+      { day: '05', desc: 'UBER *TRIP EXEMPLO', amt: Math.round(95 * factor), cat: 'Transporte' },
+      { day: '08', desc: 'RESTAURANTE EXEMPLO', amt: Math.round(180 * factor), cat: 'Restaurante' },
+      { day: '12', desc: 'STREAMING DIGITAL', amt: 66.9, cat: 'Streaming' },
+      { day: '14', desc: 'FARMACIA EXEMPLO', amt: Math.round(88 * factor), cat: 'Farmácia' },
+      { day: '19', desc: 'CINEMA SHOPPING', amt: Math.round(115 * factor), cat: 'Lazer' },
+      { day: '22', desc: 'SEM PARAR PEDAGIO', amt: 100, cat: 'Sem Parar' },
+      { day: '25', desc: 'PADARIA DO BAIRRO', amt: Math.round(64 * factor), cat: 'Mercado' },
+    ];
+
+    for (const item of cardItems) {
+      santCardTxs.push({
+        id: `dev_card_${bm}_${item.day}_${item.cat}`,
+        date: `${y}-${mm}-${item.day}`,
+        billingMonth: bm,
+        description: item.desc,
+        amount: item.amt,
+        type: 'expense',
+        source: 'santander_card',
+        origin,
+        legacyCategory: isLegacy ? item.cat : undefined,
+      });
+    }
+  }
+
+  return [
+    {
+      fileId: 'dev_sample_brad',
+      fileName: 'Exemplo-Bradesco-DEV.pdf',
+      folderId: 'dev',
+      source: 'bradesco',
+      origin: 'pdf',
+      modifiedTime: now,
+      referenceYear: 2026,
+      referenceMonth: 9,
+      billingMonth: '2026-10',
+      closingBalance: bradBal,
+      checksum: { matched: true, parsedCredits: 67200, parsedDebits: 28000, parsedBalance: bradBal },
+      transactions: bradTxs,
+      parsedAt: now,
+    },
+    {
+      fileId: 'dev_sample_sant',
+      fileName: 'Exemplo-Santander-DEV.pdf',
+      folderId: 'dev',
+      source: 'santander_account',
+      origin: 'pdf',
+      modifiedTime: now,
+      referenceYear: 2026,
+      referenceMonth: 9,
+      billingMonth: '2026-10',
+      closingBalance: santBal,
+      checksum: { matched: true, parsedCredits: 28000, parsedDebits: 17500, parsedBalance: santBal },
+      transactions: santAccTxs,
+      parsedAt: now,
+    },
+    {
+      fileId: 'dev_sample_card',
+      fileName: 'Exemplo-Cartao-DEV.pdf',
+      folderId: 'dev',
+      source: 'santander_card',
+      origin: 'pdf',
+      modifiedTime: now,
+      referenceYear: 2026,
+      referenceMonth: 9,
+      billingMonth: '2026-10',
+      checksum: { matched: true, parsedCredits: 0, parsedDebits: 15000 },
+      transactions: santCardTxs,
+      parsedAt: now,
+    },
+  ];
+}
 
 export function FinanceDataProvider({ children }: { children: ReactNode }) {
   const { status: authStatus, accessToken, user, isDevPreview } = useAuth();
@@ -135,7 +268,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     });
   }, [isCacheReady, categoryRules, manualOverrides, lastSyncedAt, syncFolderId, syncFileId, backupUpdatedAt]);
 
-  // 3. Sincronização incremental com Google Drive
+  // 3. Sincronização incremental com Google Drive (PDFs + Planilha Histórico Legado)
   const syncDrive = useCallback(
     async (options?: { forceReprocess?: boolean }) => {
       if (!accessToken || isDevPreview || syncInFlightRef.current) return;
@@ -263,7 +396,6 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       if (accessToken && !isDevPreview) {
         record = await uploadAndStorePdf(accessToken, settings, fileName, fileBlob, parsed);
       } else {
-        // Apenas em Pré-visualização Local (DEV) — importa direto no IndexedDB sem chamar Drive
         record = buildCachedFileRecord(
           {
             fileId: `local_${Date.now()}_${fileName.replace(/[^a-z0-9]/gi, '_')}`,
@@ -287,6 +419,14 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     },
     [accessToken, isDevPreview, settings],
   );
+
+  const loadDevSampleData = useCallback(() => {
+    // Eliminado automaticamente pelo Vite no build de produção
+    if (!import.meta.env.DEV) return;
+    const sample = createDevFixtureFiles();
+    setParsedFiles(sample);
+    setLastSyncedAt(new Date().toISOString());
+  }, []);
 
   const addCategoryRule = useCallback((rule: Omit<CategoryRule, 'id'>) => {
     const cleanPattern = rule.pattern.trim();
@@ -337,8 +477,18 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const pdfFileCount = useMemo(
+    () => parsedFiles.filter((f) => f.origin !== 'legacy_sheet').length,
+    [parsedFiles],
+  );
+  const legacyFileCount = useMemo(
+    () => parsedFiles.filter((f) => f.origin === 'legacy_sheet').length,
+    [parsedFiles],
+  );
+
+  // Une PDFs + Histórico Legado removendo qualquer sobreposição de jan/2026+
   const rawTransactions = useMemo<RawParsedTransaction[]>(
-    () => parsedFiles.flatMap((file) => file.transactions),
+    () => mergePdfAndLegacyTransactions(parsedFiles),
     [parsedFiles],
   );
 
@@ -357,6 +507,8 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
   const value = useMemo<FinanceDataContextValue>(
     () => ({
       parsedFiles,
+      pdfFileCount,
+      legacyFileCount,
       transactions,
       rawTransactions,
       categoryRules,
@@ -375,9 +527,12 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       resetCategoryRules,
       setTransactionCategory,
       setTransactionIgnored,
+      loadDevSampleData,
     }),
     [
       parsedFiles,
+      pdfFileCount,
+      legacyFileCount,
       transactions,
       rawTransactions,
       categoryRules,
@@ -396,6 +551,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       resetCategoryRules,
       setTransactionCategory,
       setTransactionIgnored,
+      loadDevSampleData,
     ],
   );
 
