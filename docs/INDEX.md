@@ -19,7 +19,7 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.1.0`) e lista de checkpoints | `0.1.0` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.1.1`) e lista de checkpoints | `0.1.1` |
 | `schemas/transaction.schema.json` | Transação normalizada (bancos, cartão, mês fiscal, parcela) | `0.1.0` |
 | `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, Drive, regras) | `0.1.0` |
 | `schemas/category-rule.schema.json` | Regra de categorização automática por palavra-chave | `0.1.0` |

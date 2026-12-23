@@ -2,7 +2,7 @@
 
 Aplicativo pessoal de organização financeira reconstruído do zero com **React + TypeScript + Vite + CSS Modular (Apple Liquid Glass)**, **Login Google OAuth obrigatório** e integração direta com o **Google Drive** (zero dados financeiros no repositório).
 
-> **Versão atual:** `v0.1.0` — Fundação, Kit IA/Schemas, Design System Liquid Glass e Gate de Login Google.
+> **Versão atual:** `v0.1.1` — GitHub Actions em Node 24, verificação automática das variáveis OAuth no deploy e fundação Liquid Glass.
 > **Publicado em:** https://sterilin.github.io/Minhas-financas-antigravity/
 
 ## Navegação Rápida

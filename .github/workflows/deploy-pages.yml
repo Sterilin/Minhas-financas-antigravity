@@ -19,10 +19,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Baixar código
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -30,14 +30,30 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      - name: Verificar variáveis OAuth (sem expor valores)
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || secrets.VITE_GOOGLE_CLIENT_ID }}
+          VITE_ALLOWED_EMAIL: ${{ vars.VITE_ALLOWED_EMAIL || secrets.VITE_ALLOWED_EMAIL }}
+        run: |
+          if [ -n "$VITE_GOOGLE_CLIENT_ID" ]; then
+            echo "VITE_GOOGLE_CLIENT_ID: OK (definida)"
+          else
+            echo "::warning::VITE_GOOGLE_CLIENT_ID está AUSENTE. Configure em Settings -> Secrets and variables -> Actions -> Variables e rode este workflow novamente."
+          fi
+          if [ -n "$VITE_ALLOWED_EMAIL" ]; then
+            echo "VITE_ALLOWED_EMAIL: OK (definida)"
+          else
+            echo "::warning::VITE_ALLOWED_EMAIL está AUSENTE. Será usado o valor padrão definido em appConfig.ts."
+          fi
+
       - name: Gerar build para GitHub Pages
         env:
-          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
-          VITE_ALLOWED_EMAIL: ${{ vars.VITE_ALLOWED_EMAIL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID || secrets.VITE_GOOGLE_CLIENT_ID }}
+          VITE_ALLOWED_EMAIL: ${{ vars.VITE_ALLOWED_EMAIL || secrets.VITE_ALLOWED_EMAIL }}
         run: npm run build
 
       - name: Publicar artefato do Pages
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
 
@@ -50,4 +66,4 @@ jobs:
     steps:
       - name: Deploy no GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

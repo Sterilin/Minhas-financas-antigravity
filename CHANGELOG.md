@@ -3,6 +3,14 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.1.1] - 2026-12-23
+
+### Corrigido & Melhorado
+- **GitHub Actions em Node 24:** atualizado `actions/checkout` (`v4 → v7`), `actions/setup-node` (`v4 → v7`), `actions/upload-pages-artifact` (`v3 → v5`) e `actions/deploy-pages` (`v4 → v5`), eliminando o aviso de depreciação do Node 20.
+- **Deploy GitHub Pages mais transparente:** adicionado fallback seguro (`vars || secrets`) e um passo de verificação que confirma no log se `VITE_GOOGLE_CLIENT_ID` e `VITE_ALLOWED_EMAIL` chegaram ao build (sem nunca imprimir o valor).
+- **Guia OAuth (`docs/GOOGLE_OAUTH_SETUP.md`):** reforçado o aviso de que é preciso reexecutar o workflow **Deploy GitHub Pages** (ou aprovar um PR) e usar atualização forçada (`Ctrl+Shift+R`) após cadastrar variáveis no GitHub.
+- **Teste de versão:** `schemas.test.ts` agora também confere se `APP_VERSION` em `src/config/appConfig.ts` está sincronizado com `package.json`.
+
 ## [0.1.0] - 2026-12-23
 
 ### Adicionado

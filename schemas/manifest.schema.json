@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.1.0" },
+    "appVersion": { "type": "string", "const": "0.1.1" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -39,6 +39,12 @@
           "tag": "v0.1.0",
           "date": "2026-12-23",
           "summary": "Fundação React/TS/Vite, Kit IA/Schemas, Design System Apple Liquid Glass, Configurações e Gate de Login Google OAuth."
+        },
+        {
+          "version": "0.1.1",
+          "tag": "v0.1.1",
+          "date": "2026-12-23",
+          "summary": "Atualização das GitHub Actions para Node 24 (fim do aviso de depreciação), verificação automática das variáveis OAuth no deploy e melhoria no guia de configuração."
         }
       ]
     }

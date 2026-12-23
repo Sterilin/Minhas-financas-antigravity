@@ -42,7 +42,10 @@ Leva cerca de **3 minutos** e você só faz **uma vez na vida**.
 4. Crie estas duas variáveis:
    - Name: `VITE_GOOGLE_CLIENT_ID` | Value: *(cole o Client ID copiado)*
    - Name: `VITE_ALLOWED_EMAIL` | Value: `pedro.gioia01@gmail.com`
-5. Pronto! Na aba **Actions** do GitHub, rode o workflow **Deploy GitHub Pages** (ou aprove o próximo Pull Request) e o Login Google real já estará funcionando no computador e no celular.
+5. **Importante (passo que mais gera dúvida!):** criar ou alterar variáveis no GitHub **não** atualiza automaticamente o site que já estava no ar. Para o novo `VITE_GOOGLE_CLIENT_ID` entrar no site publicado:
+   - Vá na aba **Actions** do repositório → clique em **Deploy GitHub Pages** no menu esquerdo → clique no botão **Run workflow** → **Run workflow** *(ou aprove um novo Pull Request)*.
+   - Espere o ícone ficar verde e abra o site com **atualização forçada** (`Ctrl+Shift+R` no computador, ou feche e abra a aba no celular) para limpar o cache antigo.
+   - No log do passo **Verificar variáveis OAuth (sem expor valores)** você pode confirmar que aparece `VITE_GOOGLE_CLIENT_ID: OK (definida)`.
 
 ## Para testar localmente no seu computador (opcional)
 1. Copie `.env.example` para `.env.local`.
