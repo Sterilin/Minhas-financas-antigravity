@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/goal.schema.json",
+  "title": "Objetivo Financeiro",
+  "description": "Meta financeira gerenciada dentro do app (sincronizada no Google Drive privado a partir da v0.6.0).",
+  "type": "object",
+  "required": ["id", "title", "targetAmount", "currentAmount", "priority"],
+  "properties": {
+    "id": { "type": "string" },
+    "title": { "type": "string", "minLength": 1 },
+    "targetAmount": { "type": "number", "exclusiveMinimum": 0 },
+    "currentAmount": { "type": "number", "minimum": 0 },
+    "monthlyContribution": { "type": "number", "minimum": 0 },
+    "targetDate": { "type": "string", "format": "date" },
+    "annualYieldPct": { "type": "number", "minimum": 0, "maximum": 100 },
+    "priority": { "type": "string", "enum": ["alta", "media", "baixa"] },
+    "icon": { "type": "string" },
+    "imageUrl": { "type": "string" }
+  }
+}

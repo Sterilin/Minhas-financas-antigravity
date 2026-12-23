@@ -1,0 +1,54 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = process.cwd();
+const SCHEMAS_DIR = path.join(ROOT, 'schemas');
+
+interface ManifestSchema {
+  $schema: string;
+  properties: {
+    appVersion: { const: string };
+    checkpoints: {
+      default: Array<{ version: string; tag: string }>;
+    };
+  };
+}
+
+describe('Schemas & Version Sync', () => {
+  const files = fs.readdirSync(SCHEMAS_DIR).filter((file) => file.endsWith('.json'));
+
+  it('possui os 6 schemas obrigatórios em JSON Schema Draft 2020-12', () => {
+    expect(files.sort()).toEqual([
+      'category-rule.schema.json',
+      'goal.schema.json',
+      'manifest.schema.json',
+      'module-registry.schema.json',
+      'settings.schema.json',
+      'transaction.schema.json',
+    ]);
+
+    for (const file of files) {
+      const content = fs.readFileSync(path.join(SCHEMAS_DIR, file), 'utf8');
+      const parsed = JSON.parse(content) as { $schema?: string; $id?: string };
+      expect(parsed.$schema).toBe('https://json-schema.org/draft/2020-12/schema');
+      expect(parsed.$id).toContain(file);
+    }
+  });
+
+  it('mantém appVersion do manifest sincronizado com package.json', () => {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
+      version: string;
+    };
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(SCHEMAS_DIR, 'manifest.schema.json'), 'utf8'),
+    ) as ManifestSchema;
+
+    expect(manifest.properties.appVersion.const).toBe(pkg.version);
+    expect(
+      manifest.properties.checkpoints.default.some(
+        (cp) => cp.version === pkg.version && cp.tag === `v${pkg.version}`,
+      ),
+    ).toBe(true);
+  });
+});

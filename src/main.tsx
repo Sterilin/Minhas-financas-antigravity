@@ -1,0 +1,18 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from '@/App';
+import '@/styles/reset.css';
+import '@/styles/tokens.css';
+import '@/styles/glass.css';
+import '@/styles/layout.css';
+
+const rootEl = document.getElementById('root');
+if (!rootEl) {
+  throw new Error('Elemento #root não encontrado no index.html.');
+}
+
+createRoot(rootEl).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

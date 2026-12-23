@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/category-rule.schema.json",
+  "title": "Regra de Categorização Automática",
+  "description": "Mapeia palavras-chave encontradas nos PDFs bancários para categorias financeiras.",
+  "type": "object",
+  "required": ["id", "pattern", "matchType", "category", "priority", "enabled"],
+  "properties": {
+    "id": { "type": "string" },
+    "pattern": { "type": "string", "minLength": 1 },
+    "matchType": { "type": "string", "enum": ["contains", "startsWith", "regex"] },
+    "category": { "type": "string", "minLength": 1 },
+    "priority": { "type": "integer", "minimum": 0 },
+    "enabled": { "type": "boolean" }
+  }
+}

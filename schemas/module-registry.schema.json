@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/module-registry.schema.json",
+  "title": "Registro de Módulos",
+  "description": "Contrato de cada página do Minhas Finanças Pro com versão planejada e status de entrega.",
+  "type": "object",
+  "required": ["modules"],
+  "properties": {
+    "modules": {
+      "type": "array",
+      "minItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "plannedVersion", "status", "schema", "features"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": ["summary", "reports", "compare", "installments", "goals", "data", "upload", "settings"]
+          },
+          "label": { "type": "string" },
+          "plannedVersion": { "type": "string", "pattern": "^v[0-9]+\\.[0-9]+\\.[0-9]+$" },
+          "status": { "type": "string", "enum": ["active", "foundation", "planned"] },
+          "schema": { "type": "string" },
+          "features": {
+            "type": "array",
+            "items": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}
