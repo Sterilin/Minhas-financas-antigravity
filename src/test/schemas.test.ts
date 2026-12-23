@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { APP_VERSION } from '@/config/appConfig';
 
 const ROOT = process.cwd();
 const SCHEMAS_DIR = path.join(ROOT, 'schemas');
@@ -36,7 +37,7 @@ describe('Schemas & Version Sync', () => {
     }
   });
 
-  it('mantém appVersion do manifest sincronizado com package.json', () => {
+  it('mantém appVersion do manifest e APP_VERSION sincronizados com package.json', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as {
       version: string;
     };
@@ -45,6 +46,7 @@ describe('Schemas & Version Sync', () => {
     ) as ManifestSchema;
 
     expect(manifest.properties.appVersion.const).toBe(pkg.version);
+    expect(APP_VERSION).toBe(pkg.version);
     expect(
       manifest.properties.checkpoints.default.some(
         (cp) => cp.version === pkg.version && cp.tag === `v${pkg.version}`,
