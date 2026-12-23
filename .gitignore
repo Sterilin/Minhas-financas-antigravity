@@ -1,0 +1,30 @@
+# Dependências
+node_modules/
+
+# Build de produção
+dist/
+dist-ssr/
+
+# Variáveis de ambiente locais (NUNCA subir chaves ou tokens)
+.env
+.env.local
+.env.*.local
+
+# Logs e arquivos temporários
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+coverage/
+*.tsbuildinfo
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Qualquer arquivo financeiro local (PDF/CSV/JSON de backup)
+*.pdf
+*.csv
+*.tsv
+*backup*.json
