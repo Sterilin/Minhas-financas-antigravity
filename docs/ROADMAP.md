@@ -1,0 +1,48 @@
+# Cronograma de Etapas e Versões (`v0.1.0` → `v1.0.0`)
+
+Reconstrução completa de todas as páginas, funções e filtros complexos do protótipo *Minhas Finanças Pro*, somada ao envio de PDFs para o Drive, controle de parcelas e ajuste Liquid Glass.
+
+- [x] **`v0.1.0` — Fundação, Kit IA/Schemas, Shell Liquid Glass & Login Google**
+  - React + TypeScript + Vite + CSS modular puro (zero Tailwind)
+  - `AGENTS.md`, `docs/CONTEXT.md`, `docs/INDEX.md`, `docs/VERSIONING.md`, `docs/GOOGLE_OAUTH_SETUP.md`, `schemas/*.schema.json` e Skill permanente
+  - Apple Liquid Glass (Claro branco/gelo + Escuro preto Antigravity)
+  - Controle estilo iPhone (presets `Fosco`, `Sutil`, `Equilibrado`, `Vidro Intenso` + slider `0–100%`)
+  - Configurações completas de aparência, mês fiscal, padrões ignorados, custos fixos e pastas do Drive
+  - Gate de Login Google OAuth (100% obrigatório em produção; preview local exclusivo em `DEV`)
+  - CI + Deploy automático no GitHub Pages
+
+- [ ] **`v0.2.0` — Leitor de PDFs, Google Drive Bidirecional & Categorizador**
+  - Leitura das 3 pastas do Google Drive via OAuth
+  - Tela **Enviar PDF** (celular/PC escolhe PDF + banco/cartão → lê na hora e salva na pasta certa do Drive)
+  - Web Worker para ler PDFs nativos (`Bradesco`, `Santander Conta`, `Cartão Santander`) sem travar a interface
+  - Motor de categorização automática por palavras-chave (editável) + regras de itens ignorados
+  - Cache offline local + arquivo privado de sincronização no seu próprio Drive
+
+- [ ] **`v0.3.0` — Resumo (Dashboard Completo)**
+  - Saldo Real consolidado (Bradesco + Santander), Fatura Aberta, Receita Prevista, Custo Fixo Médio e Renda Disponível
+  - Gráfico *Raízes do Consumo* (últimas 12 faturas por categoria)
+  - *Poda de Despesas* (Pareto 80/20 comparando com média móvel, com alternância `Somente Cartão` vs `Cartão + Conta`)
+  - *Clima Diário* (Heatmap colorido pela categoria dominante do dia)
+
+- [ ] **`v0.4.0` — Relatórios, Filtros Avançados & Projeção Holt-Winters Real**
+  - Todos os filtros do protótipo: `12 Meses`, `Todos`, multi-ano, `Mensal` / `Trimestral`, Fonte (`Todos`, `Somente Conta`, `Somente Fatura`) e botões individuais de cada mês/trimestre
+  - Acumulados do período (Receita, Gastos, Poupança %, Saldo do Período)
+  - Gráfico *Fluxo de Caixa Detalhado* com separadores visuais de ano
+  - Projeção estatística **Holt-Winters Aditivo** real com slider e cenários Base, Otimista e Conservador (95% confiança)
+
+- [ ] **`v0.5.0` — Comparativo & Controle de Parcelas**
+  - Comparativo Período A vs B (`Mensal`, `Trimestral`, `Anual`), chave `Auto Sinc.`, slider de diferença temporal, gráfico divergente, evolução de saldo e badges de variação %
+  - Nova página **Parcelas** alimentada automaticamente pela coluna `Parcela` (`XX/YY`) dos PDFs do Cartão Santander, mostrando compras ativas, saldo restante e projeção futura
+
+- [ ] **`v0.6.0` — Metas & Saúde Financeira**
+  - Cobertura de Emergência (*Runway*) com barra de saúde (`Crítico`, `Saudável 6m`, `Excelente 12m+`)
+  - Criar, editar e filtrar Objetivos por prioridade direto no site (salvos no seu Drive privado, sem Google Sheets)
+  - Simulador interativo de Viagem (por aporte mensal ou por data limite, margem de segurança e copiar total)
+
+- [ ] **`v0.7.0` — Dados, Auditoria & Polimento Final**
+  - *Raio-X do Mês Fiscal* (`Receitas` vs `Gastos` que entram exatamente no cálculo, sem itens ignorados)
+  - Tabelas completas (`Bradesco`, `Santander Conta`, `Fatura Santander`) com busca instantânea, filtros por banco/categoria/período/ignorado e edição rápida de categoria na linha
+  - Exportar e importar backup completo em JSON + revisão de acessibilidade e performance
+
+- [ ] **`v1.0.0` — Lançamento Oficial (declarado por você)**
+  - Apenas quando você validar todas as telas com seus PDFs reais no PC e no celular.

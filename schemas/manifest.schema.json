@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/manifest.schema.json",
+  "title": "Minhas Finanças Pro — Manifesto Mestre",
+  "description": "Ponto de entrada único para IA (economia de tokens): registra versão atual, checkpoints e ponteiros para todos os schemas do projeto.",
+  "type": "object",
+  "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
+  "properties": {
+    "project": { "type": "string", "const": "minhas-financas-pro" },
+    "appVersion": { "type": "string", "const": "0.1.0" },
+    "schemaVersion": { "type": "string", "const": "1.0.0" },
+    "updatedAt": { "type": "string", "format": "date" },
+    "schemas": {
+      "type": "object",
+      "required": ["transaction", "settings", "categoryRule", "goal", "moduleRegistry"],
+      "properties": {
+        "transaction": { "type": "string", "const": "schemas/transaction.schema.json" },
+        "settings": { "type": "string", "const": "schemas/settings.schema.json" },
+        "categoryRule": { "type": "string", "const": "schemas/category-rule.schema.json" },
+        "goal": { "type": "string", "const": "schemas/goal.schema.json" },
+        "moduleRegistry": { "type": "string", "const": "schemas/module-registry.schema.json" }
+      }
+    },
+    "checkpoints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["version", "tag", "date", "summary"],
+        "properties": {
+          "version": { "type": "string" },
+          "tag": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "summary": { "type": "string" }
+        }
+      },
+      "default": [
+        {
+          "version": "0.1.0",
+          "tag": "v0.1.0",
+          "date": "2026-12-23",
+          "summary": "Fundação React/TS/Vite, Kit IA/Schemas, Design System Apple Liquid Glass, Configurações e Gate de Login Google OAuth."
+        }
+      ]
+    }
+  }
+}

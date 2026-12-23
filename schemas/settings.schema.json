@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/settings.schema.json",
+  "title": "Preferências do Usuário",
+  "description": "Configurações de tema, Liquid Glass, mês fiscal, categorias fixas, padrões ignorados e pastas do Google Drive.",
+  "type": "object",
+  "required": [
+    "theme",
+    "glassPreset",
+    "glassIntensity",
+    "privacyMode",
+    "fiscalStartDay",
+    "paretoScope",
+    "allowedEmail",
+    "driveFolders",
+    "fixedCostCategories",
+    "ignorePatterns"
+  ],
+  "properties": {
+    "theme": { "type": "string", "enum": ["light", "dark", "system"] },
+    "glassPreset": { "type": "string", "enum": ["frosted", "subtle", "balanced", "liquid"] },
+    "glassIntensity": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "privacyMode": { "type": "boolean" },
+    "fiscalStartDay": { "type": "integer", "minimum": 1, "maximum": 28, "default": 16 },
+    "paretoScope": { "type": "string", "enum": ["card", "all"], "default": "card" },
+    "allowedEmail": { "type": "string", "format": "email" },
+    "driveFolders": {
+      "type": "object",
+      "required": ["bradesco", "santanderAccount", "santanderCard"],
+      "properties": {
+        "bradesco": { "type": "string", "minLength": 1 },
+        "santanderAccount": { "type": "string", "minLength": 1 },
+        "santanderCard": { "type": "string", "minLength": 1 }
+      }
+    },
+    "fixedCostCategories": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "ignorePatterns": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 }
+    }
+  }
+}

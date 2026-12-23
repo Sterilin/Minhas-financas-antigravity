@@ -1,0 +1,278 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react';
+import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from '@/config/appConfig';
+import {
+  clampIntensity,
+  computeGlassStyleVars,
+  intensityToPreset,
+  presetToIntensity,
+} from '@/services/theme/glassTokens';
+import type {
+  DriveFolderConfig,
+  GlassPreset,
+  ParetoScope,
+  ResolvedTheme,
+  ThemeMode,
+  UserSettings,
+} from '@/types/schemas';
+
+interface SettingsContextValue {
+  settings: UserSettings;
+  resolvedTheme: ResolvedTheme;
+  setTheme: (theme: ThemeMode) => void;
+  toggleQuickTheme: () => void;
+  setGlassPreset: (preset: GlassPreset) => void;
+  setGlassIntensity: (intensity: number) => void;
+  setPrivacyMode: (enabled: boolean) => void;
+  togglePrivacyMode: () => void;
+  setFiscalStartDay: (day: number) => void;
+  setParetoScope: (scope: ParetoScope) => void;
+  updateDriveFolder: (bank: keyof DriveFolderConfig, folderId: string) => void;
+  addFixedCostCategory: (category: string) => void;
+  removeFixedCostCategory: (category: string) => void;
+  addIgnorePattern: (pattern: string) => void;
+  removeIgnorePattern: (pattern: string) => void;
+  resetSettings: () => void;
+}
+
+const SettingsContext = createContext<SettingsContextValue | null>(null);
+
+function loadPersistedSettings(): UserSettings {
+  try {
+    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<UserSettings>;
+
+    return {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      glassIntensity:
+        typeof parsed.glassIntensity === 'number'
+          ? clampIntensity(parsed.glassIntensity)
+          : DEFAULT_SETTINGS.glassIntensity,
+      fiscalStartDay:
+        typeof parsed.fiscalStartDay === 'number'
+          ? Math.min(28, Math.max(1, Math.round(parsed.fiscalStartDay)))
+          : DEFAULT_SETTINGS.fiscalStartDay,
+      driveFolders: {
+        ...DEFAULT_SETTINGS.driveFolders,
+        ...(parsed.driveFolders ?? {}),
+      },
+      fixedCostCategories: Array.isArray(parsed.fixedCostCategories)
+        ? parsed.fixedCostCategories
+        : [...DEFAULT_SETTINGS.fixedCostCategories],
+      ignorePatterns: Array.isArray(parsed.ignorePatterns)
+        ? parsed.ignorePatterns
+        : [...DEFAULT_SETTINGS.ignorePatterns],
+    };
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+function getSystemTheme(): ResolvedTheme {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return 'light';
+  }
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettings] = useState<UserSettings>(() => loadPersistedSettings());
+  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() => getSystemTheme());
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+    const handleChange = (event: MediaQueryListEvent) => {
+      setSystemTheme(event.matches ? 'dark' : 'light');
+    };
+
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
+
+  const resolvedTheme: ResolvedTheme =
+    settings.theme === 'system' ? systemTheme : settings.theme;
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-theme', resolvedTheme);
+    root.setAttribute('data-privacy', String(settings.privacyMode));
+    root.setAttribute('data-glass-preset', settings.glassPreset);
+
+    const cssVars = computeGlassStyleVars(settings.glassIntensity, resolvedTheme);
+    Object.entries(cssVars).forEach(([key, value]) => {
+      root.style.setProperty(key, value);
+    });
+
+    const themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', resolvedTheme === 'dark' ? '#090a0d' : '#f3f5f8');
+    }
+  }, [resolvedTheme, settings.glassIntensity, settings.glassPreset, settings.privacyMode]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // Ignora erro caso o armazenamento esteja bloqueado no modo privado
+    }
+  }, [settings]);
+
+  const setTheme = useCallback((theme: ThemeMode) => {
+    setSettings((prev) => ({ ...prev, theme }));
+  }, []);
+
+  const toggleQuickTheme = useCallback(() => {
+    setSettings((prev) => {
+      const current = prev.theme === 'system' ? systemTheme : prev.theme;
+      return { ...prev, theme: current === 'dark' ? 'light' : 'dark' };
+    });
+  }, [systemTheme]);
+
+  const setGlassPreset = useCallback((glassPreset: GlassPreset) => {
+    setSettings((prev) => ({
+      ...prev,
+      glassPreset,
+      glassIntensity: presetToIntensity(glassPreset),
+    }));
+  }, []);
+
+  const setGlassIntensity = useCallback((rawValue: number) => {
+    const glassIntensity = clampIntensity(rawValue);
+    setSettings((prev) => ({
+      ...prev,
+      glassIntensity,
+      glassPreset: intensityToPreset(glassIntensity),
+    }));
+  }, []);
+
+  const setPrivacyMode = useCallback((privacyMode: boolean) => {
+    setSettings((prev) => ({ ...prev, privacyMode }));
+  }, []);
+
+  const togglePrivacyMode = useCallback(() => {
+    setSettings((prev) => ({ ...prev, privacyMode: !prev.privacyMode }));
+  }, []);
+
+  const setFiscalStartDay = useCallback((day: number) => {
+    const clamped = Math.min(28, Math.max(1, Math.round(day)));
+    setSettings((prev) => ({ ...prev, fiscalStartDay: clamped }));
+  }, []);
+
+  const setParetoScope = useCallback((paretoScope: ParetoScope) => {
+    setSettings((prev) => ({ ...prev, paretoScope }));
+  }, []);
+
+  const updateDriveFolder = useCallback((bank: keyof DriveFolderConfig, folderId: string) => {
+    const clean = folderId.trim();
+    setSettings((prev) => ({
+      ...prev,
+      driveFolders: {
+        ...prev.driveFolders,
+        [bank]: clean,
+      },
+    }));
+  }, []);
+
+  const addFixedCostCategory = useCallback((category: string) => {
+    const clean = category.trim();
+    if (!clean) return;
+    setSettings((prev) => {
+      const exists = prev.fixedCostCategories.some(
+        (item) => item.toLowerCase() === clean.toLowerCase(),
+      );
+      if (exists) return prev;
+      return { ...prev, fixedCostCategories: [...prev.fixedCostCategories, clean] };
+    });
+  }, []);
+
+  const removeFixedCostCategory = useCallback((category: string) => {
+    setSettings((prev) => ({
+      ...prev,
+      fixedCostCategories: prev.fixedCostCategories.filter((item) => item !== category),
+    }));
+  }, []);
+
+  const addIgnorePattern = useCallback((pattern: string) => {
+    const clean = pattern.trim().toLowerCase();
+    if (!clean) return;
+    setSettings((prev) => {
+      if (prev.ignorePatterns.includes(clean)) return prev;
+      return { ...prev, ignorePatterns: [...prev.ignorePatterns, clean] };
+    });
+  }, []);
+
+  const removeIgnorePattern = useCallback((pattern: string) => {
+    setSettings((prev) => ({
+      ...prev,
+      ignorePatterns: prev.ignorePatterns.filter((item) => item !== pattern),
+    }));
+  }, []);
+
+  const resetSettings = useCallback(() => {
+    setSettings({
+      ...DEFAULT_SETTINGS,
+      driveFolders: { ...DEFAULT_SETTINGS.driveFolders },
+      fixedCostCategories: [...DEFAULT_SETTINGS.fixedCostCategories],
+      ignorePatterns: [...DEFAULT_SETTINGS.ignorePatterns],
+    });
+  }, []);
+
+  const value = useMemo<SettingsContextValue>(
+    () => ({
+      settings,
+      resolvedTheme,
+      setTheme,
+      toggleQuickTheme,
+      setGlassPreset,
+      setGlassIntensity,
+      setPrivacyMode,
+      togglePrivacyMode,
+      setFiscalStartDay,
+      setParetoScope,
+      updateDriveFolder,
+      addFixedCostCategory,
+      removeFixedCostCategory,
+      addIgnorePattern,
+      removeIgnorePattern,
+      resetSettings,
+    }),
+    [
+      settings,
+      resolvedTheme,
+      setTheme,
+      toggleQuickTheme,
+      setGlassPreset,
+      setGlassIntensity,
+      setPrivacyMode,
+      togglePrivacyMode,
+      setFiscalStartDay,
+      setParetoScope,
+      updateDriveFolder,
+      addFixedCostCategory,
+      removeFixedCostCategory,
+      addIgnorePattern,
+      removeIgnorePattern,
+      resetSettings,
+    ],
+  );
+
+  return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
+}
+
+export function useSettings(): SettingsContextValue {
+  const ctx = useContext(SettingsContext);
+  if (!ctx) {
+    throw new Error('useSettings deve ser usado dentro de <SettingsProvider>.');
+  }
+  return ctx;
+}

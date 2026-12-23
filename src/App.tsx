@@ -1,0 +1,42 @@
+import { useState } from 'react';
+import { LoginGate } from '@/components/auth/LoginGate';
+import { AppShell } from '@/components/layout/AppShell';
+import { PlannedModulePage } from '@/features/planned/PlannedModulePage';
+import { SettingsPage } from '@/features/settings/SettingsPage';
+import { SummaryFoundationPage } from '@/features/summary/SummaryFoundationPage';
+import { AuthProvider, useAuth } from '@/state/AuthContext';
+import { SettingsProvider } from '@/state/SettingsContext';
+import type { ModuleId } from '@/types/schemas';
+
+function AppRouter() {
+  const { status } = useAuth();
+  const [activeModule, setActiveModule] = useState<ModuleId>('summary');
+
+  if (status !== 'authenticated') {
+    return <LoginGate />;
+  }
+
+  return (
+    <AppShell activeModule={activeModule} onSelectModule={setActiveModule}>
+      {activeModule === 'summary' && <SummaryFoundationPage onNavigate={setActiveModule} />}
+      {activeModule === 'settings' && <SettingsPage />}
+      {activeModule !== 'summary' && activeModule !== 'settings' && (
+        <PlannedModulePage moduleId={activeModule} onNavigate={setActiveModule} />
+      )}
+    </AppShell>
+  );
+}
+
+export function App() {
+  return (
+    <SettingsProvider>
+      <AuthProvider>
+        <div className="ambient-canvas">
+          <AppRouter />
+        </div>
+      </AuthProvider>
+    </SettingsProvider>
+  );
+}
+
+export default App;
