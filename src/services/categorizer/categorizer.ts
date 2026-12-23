@@ -1,3 +1,4 @@
+import { normalizeLegacyCategory } from '@/services/legacy/legacyCategories';
 import { computeFiscalPeriod, stripDiacritics } from '@/services/pdf/pdfUtils';
 import type {
   CategoryRule,
@@ -119,6 +120,7 @@ export function applyCategorization(
   return rawTransactions
     .map<Transaction>((raw) => {
       const override = manualOverrides[raw.id];
+      const legacyInfo = normalizeLegacyCategory(raw.legacyCategory);
       const { fiscalYear, fiscalMonth } = computeFiscalPeriod(
         raw.date,
         settings.fiscalStartDay,
@@ -133,6 +135,9 @@ export function applyCategorization(
       if (override?.category) {
         category = override.category;
         categorySource = 'manual';
+      } else if (legacyInfo.category) {
+        category = legacyInfo.category;
+        categorySource = 'legacy';
       } else {
         const matched = findMatchingRule(raw.description, rules);
         if (matched) {
@@ -147,7 +152,8 @@ export function applyCategorization(
       const isIgnored =
         typeof override?.isIgnored === 'boolean'
           ? override.isIgnored
-          : shouldIgnoreTransaction(raw.description, settings.ignorePatterns, userName);
+          : legacyInfo.forceIgnore ||
+            shouldIgnoreTransaction(raw.description, settings.ignorePatterns, userName);
 
       return {
         ...raw,

@@ -3,6 +3,30 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.3.0] - 2026-12-23
+
+### Adicionado
+- **Dashboard `Resumo` Completo (`SummaryPage`):**
+  - Hero Card **Saldo Real Consolidado** (Bradesco + Santander até o mês selecionado) com navegação mensal (`◀ Mês Ano ▶` e botão `Mais recente`).
+  - 4 KPIs: **Fatura do Mês**, **Receita Prevista** (média 3m), **Custo Fixo Médio** (média 3m) e **Renda Disponível** com fórmula corrigida `(Receita Média 3m − Custo Fixo Médio 3m) ÷ Receita Média 3m`.
+  - Seletor rápido de escopo (`Somente Cartão` ↔ `Cartão + Conta`) que atualiza simultaneamente os 3 painéis visuais.
+  - **Raízes do Consumo** (gráfico Chart.js de barras empilhadas de 12 meses cruzando 2025→2026).
+  - **Poda de Despesas (Pareto 80/20)** comparando o mês atual com o marcador de média dos 3 meses anteriores.
+  - **Clima Diário** (Heatmap interativo 1–31 colorido pela categoria dominante do dia; tocar/clicar exibe o detalhamento das compras).
+  - **Últimas Transações do Mês** com atalho para `Enviar PDF & Sincronização`.
+- **Histórico Legado 2019–2025 sem sobreposição:**
+  - Cópia privada `Historico-Legado-2019-2025` na pasta `Minhas Finanças Pro (Backup)` do Google Drive (somente dono, zero dados no GitHub).
+  - Leitor nativo `.xlsx` (`fflate` + `DOMParser` com datas UTC sem erro de fuso horário) que ignora abas auxiliares (`Cópia de Santander`, `Metas`).
+  - Normalização inteligente de categorias legado (`Supermercado → Mercado`, `Uber → Transporte`, `Casa → Moradia`, etc.) e ignore automático de `fatura cartão`, `movimentação entre contas` e `cartao credito`.
+  - Regra de mesclagem garantida: **PDFs de 2026 sempre prevalecem**, descartando automaticamente registros sobrepostos do legado.
+- **Configurações & Sincronização:**
+  - Campo editável `Planilha Histórico Legado (Drive)` em **Configurações**.
+  - Contagem separada de PDFs e abas do Histórico 2019–2025 na tela **Enviar PDF & Sincronização**.
+- **Schemas e Testes:** atualizados `manifest`, `settings` e `transaction` (`0.3.0`) + novas suítes `legacySheetParser.test.ts` e `dashboardStats.test.ts`.
+
+### Removido
+- `SummaryFoundationPage.tsx` e `.css` substituídos pelo dashboard completo `SummaryPage`.
+
 ## [0.2.0] - 2026-12-23
 
 ### Adicionado

@@ -56,6 +56,7 @@ export function SettingsPage() {
     setCardFiscalBasis,
     setParetoScope,
     setSyncFolderName,
+    setLegacySheetName,
     updateDriveFolder,
     addFixedCostCategory,
     removeFixedCostCategory,
@@ -451,6 +452,23 @@ export function SettingsPage() {
             </span>
           </div>
 
+          <div className="settings-field">
+            <label htmlFor="drive-legacy-sheet-name" className="settings-label">
+              Planilha Histórico Legado (Drive)
+            </label>
+            <input
+              id="drive-legacy-sheet-name"
+              type="text"
+              value={settings.legacySheetName}
+              onChange={(event) => setLegacySheetName(event.target.value)}
+              className="glass-input"
+            />
+            <span className="settings-help">
+              Nome exato da planilha privada dentro da pasta de backup usada para trazer o histórico
+              de 2019–2025 sem sobrepor os PDFs de 2026.
+            </span>
+          </div>
+
           <div>
             <div className="meta-row">
               <span className="section-caption">Versão atual</span>
@@ -462,7 +480,7 @@ export function SettingsPage() {
             </div>
             <div className="meta-row">
               <span className="section-caption">Próximo marco</span>
-              <span className="meta-mono">v0.3.0 (Resumo Completo)</span>
+              <span className="meta-mono">v0.4.0 (Relatórios & Holt-Winters)</span>
             </div>
           </div>
         </section>

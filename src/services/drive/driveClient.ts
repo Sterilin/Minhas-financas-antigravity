@@ -235,3 +235,40 @@ export async function writeSyncStateFile(
   const created = (await res.json()) as { id: string };
   return created.id;
 }
+
+export async function findLegacySheetInFolder(
+  accessToken: string,
+  folderId: string,
+  sheetName: string,
+): Promise<DriveFileMeta | null> {
+  const q = encodeURIComponent(
+    `'${escapeQueryLiteral(folderId)}' in parents and name='${escapeQueryLiteral(sheetName)}' and mimeType='application/vnd.google-apps.spreadsheet' and trashed=false`,
+  );
+  const res = await fetch(
+    `${DRIVE_API_BASE}/files?q=${q}&fields=files(id,name,mimeType,modifiedTime,size)&pageSize=5`,
+    { headers: authHeaders(accessToken) },
+  );
+  if (!res.ok) {
+    throw new Error(`Falha ao procurar planilha legado no Drive (${res.status}).`);
+  }
+  const data = (await res.json()) as { files?: DriveFileMeta[] };
+  return data.files && data.files.length > 0 ? data.files[0] : null;
+}
+
+export async function exportSheetAsXlsx(
+  accessToken: string,
+  fileId: string,
+): Promise<ArrayBuffer> {
+  const mime = encodeURIComponent(
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  );
+  const res = await fetch(
+    `${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}/export?mimeType=${mime}`,
+    { headers: authHeaders(accessToken) },
+  );
+  if (!res.ok) {
+    throw new Error(`Falha ao exportar planilha legado do Drive (${res.status}).`);
+  }
+  return res.arrayBuffer();
+}
+

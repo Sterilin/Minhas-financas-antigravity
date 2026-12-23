@@ -19,9 +19,9 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.2.0`) e lista de checkpoints | `0.2.0` |
-| `schemas/transaction.schema.json` | Transação normalizada (bancos, cartão, mês fiscal, `billingMonth`, parcela) | `0.2.0` |
-| `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `cardFiscalBasis`, Drive, backup) | `0.2.0` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.3.0`) e lista de checkpoints | `0.3.0` |
+| `schemas/transaction.schema.json` | Transação normalizada (bancos, cartão, `legacyCategory`, `origin`, mês fiscal, `billingMonth`, parcela) | `0.3.0` |
+| `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `cardFiscalBasis`, Drive, backup, `legacySheetName`) | `0.3.0` |
 | `schemas/category-rule.schema.json` | Regra de categorização automática por palavra-chave | `0.1.0` |
 | `schemas/goal.schema.json` | Objetivo financeiro e cálculo de aportes | `0.1.0` |
 | `schemas/module-registry.schema.json` | Registro das 8 páginas/módulos do app e status de entrega | `0.1.0` |
@@ -34,8 +34,8 @@
 | `src/main.tsx` | (entry point) | Inicializa React, CSS modular e renderiza `App` |
 | `src/vite-env.d.ts` | `ImportMetaEnv` | Tipagem do Vite para imports CSS e variáveis `VITE_*` |
 | `src/App.tsx` | `App` | Liga `SettingsProvider`, `AuthProvider`, `FinanceDataProvider`, `LoginGate` e `AppShell` |
-| `src/types/schemas.ts` | `UserSettings`, `Transaction`, `CategoryRule`, `CachedParsedFile`, `SyncStateFile`, `FinancialGoal`, `ModuleId` | Contratos TypeScript espelhando `schemas/*.schema.json` |
-| `src/config/appConfig.ts` | `APP_VERSION`, `SCHEMA_COUNT`, `DEFAULT_SETTINGS`, `DEFAULT_DRIVE_FOLDERS`, `DEFAULT_IGNORE_PATTERNS`, `SOURCE_LABELS` | Configuração central (zero nomes pessoais fixos) |
+| `src/types/schemas.ts` | `UserSettings`, `Transaction`, `CategoryRule`, `CachedParsedFile`, `SyncStateFile`, `FinancialGoal`, `ModuleId`, `DataOrigin` | Contratos TypeScript espelhando `schemas/*.schema.json` |
+| `src/config/appConfig.ts` | `APP_VERSION`, `SCHEMA_COUNT`, `DEFAULT_SETTINGS`, `DEFAULT_DRIVE_FOLDERS`, `DEFAULT_LEGACY_SHEET_NAME`, `DEFAULT_IGNORE_PATTERNS`, `SOURCE_LABELS` | Configuração central (zero nomes pessoais fixos) |
 | `src/config/moduleRegistry.ts` | `MODULE_REGISTRY`, `ROADMAP_MILESTONES`, `getModuleDefinition` | Fonte única das 8 telas, versões planejadas e checklists |
 | `src/styles/reset.css` | — | Reset acessível, `tabular-nums`, foco visível, `reduced-motion` |
 | `src/styles/tokens.css` | CSS Custom Properties | Temas Claro (branco) / Escuro (preto Antigravity), tokens Liquid Glass e cores financeiras |
@@ -51,21 +51,27 @@
 | `src/services/pdf/santanderAccountParser.ts` | `parseSantanderAccountPages` | Leitor `Santander Conta` multipágina parando em `SALDO EM DD/MM` |
 | `src/services/pdf/santanderCardParser.ts` | `parseSantanderCardPages` | Leitor `Cartão Santander` 2 colunas, parcelas, estornos e conferência |
 | `src/services/pdf/index.ts` | `parsePdfPages`, `parsePdfBuffer` | Ponto de entrada unificado do motor de PDFs |
+| `src/services/legacy/legacyCategories.ts` | `LEGACY_IGNORED_CATEGORIES`, `normalizeLegacyCategory` | Normalização e regras de descarte para categorias legado 2019–2025 |
+| `src/services/legacy/xlsxParser.ts` | `parseLegacyXlsx` | Leitor `.xlsx` via `fflate` + `DOMParser` com datas UTC (ignora abas auxiliares) |
+| `src/services/legacy/mergeSources.ts` | `mergePdfAndLegacyTransactions` | Mescla PDFs e histórico legado garantindo zero sobreposição (PDFs vencem) |
+| `src/services/analytics/categoryColors.ts` | `getCategoryColor` | Paleta de cores de categorias (Claro / Escuro Antigravity, sem roxo/violeta) |
+| `src/services/analytics/dashboardStats.ts` | `getAvailablePeriods`, `getLatestPeriod`, `computeDashboardStats` | Motor de KPIs, Saldo Real, Raízes 12m, Pareto 80/20 e Clima Diário |
 | `src/services/categorizer/defaultRules.ts` | `KNOWN_CATEGORIES`, `DEFAULT_CATEGORY_RULES` | Categorias e dicionário inicial genérico (sem nomes pessoais) |
-| `src/services/categorizer/categorizer.ts` | `matchesOwnNameTransfer`, `shouldIgnoreTransaction`, `doesRuleMatch`, `applyCategorization`, `suggestMerchantPattern` | Motor de categorização e detecção dinâmica de Pix entre contas próprias |
+| `src/services/categorizer/categorizer.ts` | `matchesOwnNameTransfer`, `shouldIgnoreTransaction`, `doesRuleMatch`, `applyCategorization`, `suggestMerchantPattern` | Cadeia de prioridade (`manual → legado → regra → fallback`) e detecção do titular |
 | `src/services/storage/indexedDb.ts` | `loadAllParsedFiles`, `saveParsedFile`, `replaceAllParsedFiles`, `loadLocalMeta`, `saveLocalMeta` | Cache offline `IndexedDB` com fallback em memória |
-| `src/services/drive/driveClient.ts` | `listPdfFilesInFolder`, `downloadFileArrayBuffer`, `uploadPdfToFolder`, `findOrCreateSyncFolder`, `readSyncStateFile`, `writeSyncStateFile` | Cliente REST v3 do Google Drive |
-| `src/services/sync/syncOrchestrator.ts` | `syncDriveIncremental`, `uploadAndStorePdf`, `pushSyncStateToDrive`, `mergeManualOverrides` | Orquestrador de sync incremental e backup JSON |
+| `src/services/drive/driveClient.ts` | `listPdfFilesInFolder`, `downloadFileArrayBuffer`, `uploadPdfToFolder`, `findOrCreateSyncFolder`, `findLegacySheetInFolder`, `exportSheetAsXlsx`, `readSyncStateFile`, `writeSyncStateFile` | Cliente REST v3 do Google Drive |
+| `src/services/sync/syncOrchestrator.ts` | `syncDriveIncremental`, `uploadAndStorePdf`, `pushSyncStateToDrive`, `mergeManualOverrides` | Orquestrador de sync incremental (PDFs + planilha legado) e backup JSON |
 | `src/state/SettingsContext.tsx` | `SettingsProvider`, `useSettings` | Preferências globais + `localStorage` + CSS tokens no DOM |
 | `src/state/AuthContext.tsx` | `AuthProvider`, `useAuth` | Estado de autenticação (token em memória) + preview local só em `DEV` |
-| `src/state/FinanceDataContext.tsx` | `FinanceDataProvider`, `useFinanceData` | Estado global de PDFs, transações, regras, overrides e sync Drive |
+| `src/state/FinanceDataContext.tsx` | `FinanceDataProvider`, `useFinanceData` | Estado global de PDFs, histórico legado, transações, regras, overrides e sync Drive |
 | `src/components/auth/LoginGate.tsx` / `.css` | `LoginGate` | Tela de acesso seguro com botão Google |
 | `src/components/layout/FloatingDock.tsx` / `.css` | `FloatingDock` | Barra flutuante de vidro (topo desktop, base mobile com menu `Mais`) |
 | `src/components/layout/AppShell.tsx` | `AppShell` | Estrutura principal que envolve navegação + página ativa |
-| `src/features/summary/SummaryFoundationPage.tsx` / `.css` | `SummaryFoundationPage` | Blueprint do Resumo com contagem real de PDFs/transações + roadmap `2 / 7` |
-| `src/features/upload/UploadAndSyncPage.tsx` / `.css` | `UploadAndSyncPage` | Sync Drive, dropzone PDF com prévia/checksum, Transações, Regras e Lista de PDFs |
-| `src/features/settings/SettingsPage.tsx` / `.css` | `SettingsPage` | Tema, Liquid Glass, mês fiscal, `cardFiscalBasis`, regras e pastas do Drive |
-| `src/features/planned/PlannedModulePage.tsx` / `.css` | `PlannedModulePage` | Card-blueprint minimalista para módulos previstos de `v0.3.0` a `v0.7.0` |
+| `src/features/summary/ConsumptionRootsChart.tsx` | `ConsumptionRootsChart` | Gráfico Chart.js de barras empilhadas (Raízes do Consumo 12 meses) |
+| `src/features/summary/SummaryPage.tsx` / `.css` | `SummaryPage` | Dashboard Resumo completo (Saldo Real, KPIs, Raízes, Pareto, Clima Diário, Recentes) |
+| `src/features/upload/UploadAndSyncPage.tsx` / `.css` | `UploadAndSyncPage` | Sync Drive (+ badge histórico), dropzone PDF, Transações, Regras e Arquivos no Drive |
+| `src/features/settings/SettingsPage.tsx` / `.css` | `SettingsPage` | Tema, Liquid Glass, mês fiscal, `cardFiscalBasis`, regras, pastas e planilha legado |
+| `src/features/planned/PlannedModulePage.tsx` / `.css` | `PlannedModulePage` | Card-blueprint minimalista para módulos previstos de `v0.4.0` a `v0.7.0` |
 
 ## Testes & Automação
 
@@ -77,6 +83,8 @@
 | `src/test/settings.test.tsx` | Testa troca de tema, modo Fosco, privacidade, dia fiscal e persistência |
 | `src/test/auth.test.tsx` | Testa allowlist de e-mail e tela `LoginGate` |
 | `src/test/pdfParsers.test.ts` | Testa os 3 parsers com fixtures sintéticas, parcelas, virada de ano e estornos |
+| `src/test/legacySheetParser.test.ts` | Testa normalização legado, parser `.xlsx` sintético (datas UTC) e merge sem sobreposição |
+| `src/test/dashboardStats.test.ts` | Testa Saldo Real, Renda Disponível corrigida, Raízes 12m, Pareto 80/20, Clima Diário e escopo |
 | `src/test/categorizer.test.ts` | Testa regras, prioridade, overrides manuais e detecção dinâmica do titular |
 | `src/test/driveAndSync.test.ts` | Testa listagem `mimeType='application/pdf'` e merge por `updatedAt` |
 | `.github/workflows/ci.yml` | Roda `typecheck`, `test:run` e `build` em todo Pull Request (Node 24) |

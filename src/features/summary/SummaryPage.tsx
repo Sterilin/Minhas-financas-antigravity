@@ -1,0 +1,601 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRight,
+  ArrowUpRight,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  CreditCard,
+  Droplets,
+  FileUp,
+  Home,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { APP_VERSION, MONTHS_FULL_PT, MONTHS_SHORT_PT, SOURCE_LABELS } from '@/config/appConfig';
+import { ConsumptionRootsChart } from '@/features/summary/ConsumptionRootsChart';
+import { getCategoryColor } from '@/services/analytics/categoryColors';
+import {
+  computeDashboardStats,
+  getAvailablePeriods,
+  getLatestPeriod,
+} from '@/services/analytics/dashboardStats';
+import { useFinanceData } from '@/state/FinanceDataContext';
+import { useSettings } from '@/state/SettingsContext';
+import type { ModuleId, ParetoScope } from '@/types/schemas';
+import './SummaryPage.css';
+
+const currencyFmt = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+});
+
+function formatDatePt(iso: string): string {
+  const [y, m, d] = iso.split('-');
+  if (!y || !m || !d) return iso;
+  return `${d}/${m}/${y}`;
+}
+
+interface SummaryPageProps {
+  onNavigate: (id: ModuleId) => void;
+}
+
+export function SummaryPage({ onNavigate }: SummaryPageProps) {
+  const { settings, resolvedTheme } = useSettings();
+  const {
+    transactions,
+    pdfFileCount,
+    legacyFileCount,
+    loadDevSampleData,
+  } = useFinanceData();
+
+  const availablePeriods = useMemo(() => getAvailablePeriods(transactions), [transactions]);
+  const latestPeriod = useMemo(() => getLatestPeriod(transactions), [transactions]);
+
+  const [selectedPeriod, setSelectedPeriod] = useState(latestPeriod);
+  const [scope, setScope] = useState<ParetoScope>(settings.paretoScope);
+  const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [userPickedPeriod, setUserPickedPeriod] = useState(false);
+
+  // Quando chegam os primeiros dados (ex.: após sync ou cache IndexedDB), posiciona no mês mais recente
+  useEffect(() => {
+    if (!userPickedPeriod && availablePeriods.length > 0) {
+      setSelectedPeriod(latestPeriod);
+    }
+  }, [availablePeriods.length, latestPeriod, userPickedPeriod]);
+
+  // Limpa dia selecionado ao trocar mês ou escopo
+  useEffect(() => {
+    setSelectedDay(null);
+  }, [selectedPeriod.year, selectedPeriod.month, scope]);
+
+  const stats = useMemo(
+    () =>
+      computeDashboardStats({
+        transactions,
+        settings,
+        year: selectedPeriod.year,
+        month: selectedPeriod.month,
+        scope,
+      }),
+    [transactions, settings, selectedPeriod.year, selectedPeriod.month, scope],
+  );
+
+  const periodIndex = availablePeriods.findIndex(
+    (p) => p.year === selectedPeriod.year && p.month === selectedPeriod.month,
+  );
+  const canGoPrev = periodIndex > 0;
+  const canGoNext = periodIndex >= 0 && periodIndex < availablePeriods.length - 1;
+  const isLatest =
+    selectedPeriod.year === latestPeriod.year && selectedPeriod.month === latestPeriod.month;
+
+  const handleStepPeriod = (delta: -1 | 1) => {
+    const next = availablePeriods[periodIndex + delta];
+    if (!next) return;
+    setUserPickedPeriod(true);
+    setSelectedPeriod(next);
+  };
+
+  const handleJumpLatest = () => {
+    setUserPickedPeriod(false);
+    setSelectedPeriod(latestPeriod);
+  };
+
+  const selectedDayData =
+    selectedDay !== null ? stats.dailyHeatmap.find((d) => d.day === selectedDay) ?? null : null;
+
+  const dataBadgeLabel =
+    pdfFileCount > 0 && legacyFileCount > 0
+      ? `${pdfFileCount} PDFs + Histórico 2019–2025`
+      : pdfFileCount > 0
+        ? `${pdfFileCount} PDFs sincronizados`
+        : legacyFileCount > 0
+          ? 'Histórico 2019–2025'
+          : 'Aguardando dados';
+
+  if (transactions.length === 0) {
+    return (
+      <div className="page-stack">
+        <header className="page-header">
+          <div>
+            <span className="glass-pill glass-pill-balance" style={{ marginBottom: 12 }}>
+              <Calendar size={12} />
+              Checkpoint v{APP_VERSION}
+            </span>
+            <h1 className="page-title">Resumo Financeiro</h1>
+            <p className="page-subtitle">
+              Seu dashboard minimalista está pronto para exibir seus saldos reais, histórico
+              desde 2019, Pareto 80/20 e mapa de calor diário.
+            </p>
+          </div>
+        </header>
+
+        <section className="glass-card summary-empty-card">
+          <h2 className="section-heading">Nenhum dado sincronizado ainda</h2>
+          <p className="page-subtitle" style={{ marginTop: 0 }}>
+            No site publicado com Login Google, a sincronização lê automaticamente seus PDFs de
+            2026 e a planilha privada <code>{settings.legacySheetName}</code> (2019–2025).
+          </p>
+          <div className="summary-empty-actions">
+            <button
+              id="summary-empty-open-upload"
+              type="button"
+              className="glass-button-primary"
+              onClick={() => onNavigate('upload')}
+            >
+              <FileUp size={15} />
+              <span>Abrir Enviar PDF & Sync</span>
+            </button>
+            {import.meta.env.DEV && (
+              <button
+                id="btn-load-dev-sample"
+                type="button"
+                className="glass-button"
+                onClick={loadDevSampleData}
+              >
+                <Sparkles size={15} />
+                <span>Carregar dados fictícios (Modo DEV)</span>
+              </button>
+            )}
+          </div>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page-stack">
+      <header className="page-header">
+        <div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+            <span className="glass-pill glass-pill-income">{dataBadgeLabel}</span>
+            <span className="glass-pill">v{APP_VERSION}</span>
+          </div>
+          <h1 className="page-title">Resumo Financeiro</h1>
+          <p className="page-subtitle">
+            Visão consolidada do mês selecionado unindo seu histórico legado (2019–2025) e seus
+            extratos em PDF de 2026, sem contagem dupla.
+          </p>
+        </div>
+
+        <div className="summary-controls">
+          <div className="scope-toggle" role="group" aria-label="Escopo dos gráficos">
+            <button
+              id="summary-scope-card"
+              type="button"
+              className="scope-toggle-btn"
+              aria-pressed={scope === 'card'}
+              onClick={() => setScope('card')}
+            >
+              Somente Cartão
+            </button>
+            <button
+              id="summary-scope-all"
+              type="button"
+              className="scope-toggle-btn"
+              aria-pressed={scope === 'all'}
+              onClick={() => setScope('all')}
+            >
+              Cartão + Conta
+            </button>
+          </div>
+
+          <div className="month-nav glass-dock" role="group" aria-label="Navegar entre meses">
+            <button
+              id="summary-prev-month"
+              type="button"
+              className="glass-icon-btn"
+              disabled={!canGoPrev}
+              aria-label="Mês anterior"
+              onClick={() => handleStepPeriod(-1)}
+            >
+              <ChevronLeft size={16} />
+            </button>
+            <span className="month-nav-label" id="summary-active-period">
+              {MONTHS_FULL_PT[selectedPeriod.month]} {selectedPeriod.year}
+            </span>
+            <button
+              id="summary-next-month"
+              type="button"
+              className="glass-icon-btn"
+              disabled={!canGoNext}
+              aria-label="Próximo mês"
+              onClick={() => handleStepPeriod(1)}
+            >
+              <ChevronRight size={16} />
+            </button>
+          </div>
+
+          {!isLatest && (
+            <button
+              id="summary-jump-latest"
+              type="button"
+              className="glass-button"
+              onClick={handleJumpLatest}
+            >
+              Mais recente
+            </button>
+          )}
+        </div>
+      </header>
+
+      {/* Linha 1: Hero Saldo Real + 4 KPIs */}
+      <section className="bento-top-grid" aria-label="Saldos e indicadores principais">
+        <article className="glass-card hero-balance-card">
+          <div>
+            <span className="hero-balance-label">Saldo Real Consolidado</span>
+            <div className="hero-balance-value tabular-nums privacy-value" id="dash-real-balance">
+              {currencyFmt.format(stats.realBalance)}
+            </div>
+            <p className="summary-kpi-note" style={{ marginTop: 6 }}>
+              {stats.balanceAsOfDate
+                ? `Último saldo conhecido até ${formatDatePt(stats.balanceAsOfDate)}`
+                : 'Aguardando saldo bancário'}
+            </p>
+          </div>
+
+          <div className="hero-bank-grid">
+            <div className="hero-bank-chip">
+              <span className="hero-bank-name">
+                <span className="hero-bank-dot" style={{ backgroundColor: 'var(--color-expense)' }} />
+                Bradesco
+              </span>
+              <span className="hero-bank-val tabular-nums privacy-value">
+                {currencyFmt.format(stats.bradescoBalance)}
+              </span>
+            </div>
+            <div className="hero-bank-chip">
+              <span className="hero-bank-name">
+                <span className="hero-bank-dot" style={{ backgroundColor: 'var(--color-income)' }} />
+                Santander
+              </span>
+              <span className="hero-bank-val tabular-nums privacy-value">
+                {currencyFmt.format(stats.santanderBalance)}
+              </span>
+            </div>
+          </div>
+        </article>
+
+        <div className="kpi-quad-grid">
+          <article className="glass-card glass-card-interactive summary-kpi-card">
+            <div className="summary-kpi-top">
+              <span className="summary-kpi-label">Fatura do Mês</span>
+              <span className="summary-kpi-icon kpi-tone-expense" aria-hidden="true">
+                <CreditCard size={16} />
+              </span>
+            </div>
+            <div className="summary-kpi-value tabular-nums privacy-value" id="dash-card-invoice">
+              {currencyFmt.format(stats.cardInvoiceTotal)}
+            </div>
+            <span className="summary-kpi-note">
+              Cartão Santander ·{' '}
+              {settings.cardFiscalBasis === 'invoice_month' ? 'Mês da fatura' : 'Data da compra'}
+            </span>
+          </article>
+
+          <article className="glass-card glass-card-interactive summary-kpi-card">
+            <div className="summary-kpi-top">
+              <span className="summary-kpi-label">Receita Prevista</span>
+              <span className="summary-kpi-icon kpi-tone-income" aria-hidden="true">
+                <ArrowUpRight size={16} />
+              </span>
+            </div>
+            <div className="summary-kpi-value tabular-nums privacy-value">
+              {currencyFmt.format(stats.predictedIncome)}
+            </div>
+            <span className="summary-kpi-note">
+              Média 3m · Mês atual:{' '}
+              <span className="privacy-value tabular-nums">
+                {currencyFmt.format(stats.currentMonthIncome)}
+              </span>
+            </span>
+          </article>
+
+          <article className="glass-card glass-card-interactive summary-kpi-card">
+            <div className="summary-kpi-top">
+              <span className="summary-kpi-label">Custo Fixo Médio</span>
+              <span className="summary-kpi-icon kpi-tone-neutral" aria-hidden="true">
+                <Home size={16} />
+              </span>
+            </div>
+            <div className="summary-kpi-value tabular-nums privacy-value">
+              {currencyFmt.format(stats.avgFixedCost)}
+            </div>
+            <span className="summary-kpi-note">
+              Média últimos 3 meses ({settings.fixedCostCategories.length} categorias)
+            </span>
+          </article>
+
+          <article className="glass-card glass-card-interactive summary-kpi-card">
+            <div className="summary-kpi-top">
+              <span className="summary-kpi-label">Renda Disponível</span>
+              <span className="summary-kpi-icon kpi-tone-balance" aria-hidden="true">
+                <Droplets size={16} />
+              </span>
+            </div>
+            <div className="summary-kpi-value tabular-nums privacy-value" id="dash-disposable-rate">
+              {stats.disposableRate.toFixed(1)}%
+            </div>
+            <span className="summary-kpi-note">
+              Margem pós-fixos:{' '}
+              <span className="privacy-value tabular-nums">
+                {currencyFmt.format(stats.disposableAmount)}
+              </span>
+            </span>
+          </article>
+        </div>
+      </section>
+
+      {/* Linha 2: Raízes do Consumo (12 meses) + Poda de Despesas (Pareto 80/20) */}
+      <section className="bento-mid-grid">
+        <article className="glass-card panel-card" aria-labelledby="roots-heading">
+          <div className="panel-head">
+            <div>
+              <h2 id="roots-heading" className="section-heading">
+                Raízes do Consumo
+              </h2>
+              <p className="section-caption">
+                Últimos 12 meses até {MONTHS_SHORT_PT[selectedPeriod.month]}/{selectedPeriod.year} (
+                {scope === 'card' ? 'Somente Cartão' : 'Cartão + Conta'})
+              </p>
+            </div>
+            <span className="glass-pill">Histórico 2019–2026</span>
+          </div>
+
+          <ConsumptionRootsChart data={stats.consumptionRoots12m} theme={resolvedTheme} />
+        </article>
+
+        <article className="glass-card panel-card" aria-labelledby="pareto-heading">
+          <div>
+            <h2 id="pareto-heading" className="section-heading">
+              Poda de Despesas
+            </h2>
+            <p className="section-caption">
+              Categorias que concentram ~80% dos gastos vs média de 3 meses
+            </p>
+          </div>
+
+          {stats.pareto.items.length === 0 ? (
+            <div className="empty-state">Sem despesas neste período para o escopo selecionado.</div>
+          ) : (
+            <>
+              <div className="pareto-summary">
+                <div>
+                  <div className="pareto-big tabular-nums">{stats.pareto.items.length}</div>
+                  <div className="section-caption">Focos centrais</div>
+                </div>
+                <div style={{ textAlign: 'right' }}>
+                  <div
+                    className="pareto-big tabular-nums"
+                    style={{ color: 'var(--color-balance)' }}
+                  >
+                    {stats.pareto.coveragePct.toFixed(0)}%
+                  </div>
+                  <div className="section-caption">Do total gasto</div>
+                </div>
+              </div>
+
+              <div className="pareto-list">
+                {stats.pareto.items.map((item) => {
+                  const maxRef = Math.max(item.current, item.avgLimit3m, 1);
+                  const fillPct = Math.min(100, (item.current / maxRef) * 100);
+                  const markerPct = Math.min(100, (item.avgLimit3m / maxRef) * 100);
+                  return (
+                    <div key={item.category} className="pareto-row">
+                      <div className="pareto-row-top">
+                        <span className="pareto-cat">
+                          <span
+                            className="pareto-dot"
+                            style={{
+                              backgroundColor: getCategoryColor(item.category, resolvedTheme),
+                            }}
+                          />
+                          {item.category}
+                        </span>
+                        <div className="pareto-values">
+                          <div className="pareto-current tabular-nums privacy-value">
+                            {currencyFmt.format(item.current)}
+                          </div>
+                          <div
+                            className="pareto-ref tabular-nums"
+                            style={{
+                              color: item.isOverLimit
+                                ? 'var(--color-expense)'
+                                : 'var(--color-income)',
+                            }}
+                          >
+                            Média: {currencyFmt.format(item.avgLimit3m)}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="pareto-track">
+                        {item.avgLimit3m > 0 && (
+                          <span
+                            className="pareto-marker"
+                            style={{ left: `${markerPct}%` }}
+                            title={`Média 3m: ${currencyFmt.format(item.avgLimit3m)}`}
+                          />
+                        )}
+                        <div
+                          className={`pareto-fill ${
+                            item.isOverLimit ? 'pareto-fill-over' : 'pareto-fill-ok'
+                          }`}
+                          style={{ width: `${fillPct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </article>
+      </section>
+
+      {/* Linha 3: Clima Diário (Heatmap Interativo) */}
+      <section className="glass-card panel-card" aria-labelledby="heatmap-heading">
+        <div className="panel-head">
+          <div>
+            <h2 id="heatmap-heading" className="section-heading">
+              Clima Diário
+            </h2>
+            <p className="section-caption">
+              Toque ou clique em qualquer dia para ver o total gasto e a lista de compras.
+            </p>
+          </div>
+          <span className="glass-pill">
+            {scope === 'card' ? 'Somente Cartão' : 'Cartão + Conta'}
+          </span>
+        </div>
+
+        <div className="heatmap-grid privacy-value" role="grid" aria-label="Mapa de calor diário">
+          {stats.dailyHeatmap.map((day) => {
+            const hasSpend = day.total > 0;
+            const isSelected = selectedDay === day.day;
+            const bgColor = hasSpend ? getCategoryColor(day.topCategory, resolvedTheme) : undefined;
+            return (
+              <button
+                key={day.day}
+                id={`heatmap-day-${day.day}`}
+                type="button"
+                className={`heatmap-tile tabular-nums ${hasSpend ? 'heatmap-tile-active' : ''} ${
+                  isSelected ? 'heatmap-tile-selected' : ''
+                }`}
+                style={
+                  hasSpend
+                    ? {
+                        backgroundColor: bgColor,
+                        opacity: day.intensity,
+                      }
+                    : undefined
+                }
+                aria-label={`Dia ${day.day}: ${currencyFmt.format(day.total)}`}
+                aria-pressed={isSelected}
+                onClick={() => setSelectedDay(isSelected ? null : day.day)}
+              >
+                {day.day}
+              </button>
+            );
+          })}
+        </div>
+
+        {selectedDayData && (
+          <div className="heatmap-detail" id="heatmap-day-detail" role="region" aria-live="polite">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div>
+                <strong>
+                  Dia {String(selectedDayData.day).padStart(2, '0')} ·{' '}
+                  <span className="privacy-value tabular-nums">
+                    {currencyFmt.format(selectedDayData.total)}
+                  </span>
+                </strong>
+                {selectedDayData.topCategory && (
+                  <div className="section-caption">
+                    Categoria dominante: <strong>{selectedDayData.topCategory}</strong>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                className="glass-icon-btn"
+                aria-label="Fechar detalhes do dia"
+                onClick={() => setSelectedDay(null)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {selectedDayData.transactions.length === 0 ? (
+              <span className="section-caption">Nenhum gasto registrado neste dia.</span>
+            ) : (
+              <div className="heatmap-detail-list">
+                {selectedDayData.transactions.map((tx) => (
+                  <div key={tx.id} className="recent-row" style={{ padding: '6px 0' }}>
+                    <div className="recent-left">
+                      <span className="recent-desc">{tx.description}</span>
+                      <span className="recent-meta">
+                        {tx.category} · {SOURCE_LABELS[tx.source]}
+                      </span>
+                    </div>
+                    <span className="recent-amount recent-amount-expense tabular-nums privacy-value">
+                      -{currencyFmt.format(tx.amount)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Linha 4: Últimas Transações do Mês */}
+      <section className="glass-card panel-card" aria-labelledby="recent-heading">
+        <div className="panel-head">
+          <div>
+            <h2 id="recent-heading" className="section-heading">
+              Últimas Transações do Mês
+            </h2>
+            <p className="section-caption">
+              Lançamentos ativos mais recentes de {MONTHS_FULL_PT[selectedPeriod.month]}{' '}
+              {selectedPeriod.year}
+            </p>
+          </div>
+          <button
+            type="button"
+            className="glass-button"
+            onClick={() => onNavigate('upload')}
+          >
+            <span>Ver todas</span>
+            <ArrowRight size={14} />
+          </button>
+        </div>
+
+        {stats.recentTransactions.length === 0 ? (
+          <div className="empty-state">Nenhuma transação ativa neste mês.</div>
+        ) : (
+          <div className="recent-list">
+            {stats.recentTransactions.map((tx) => (
+              <div key={tx.id} className="recent-row">
+                <div className="recent-left">
+                  <span className="recent-desc">{tx.description}</span>
+                  <span className="recent-meta">
+                    {formatDatePt(tx.date)} · {tx.category} · {SOURCE_LABELS[tx.source]}
+                    {tx.origin === 'legacy_sheet' ? ' · Histórico' : ''}
+                  </span>
+                </div>
+                <span
+                  className={`recent-amount tabular-nums privacy-value ${
+                    tx.type === 'income' ? 'recent-amount-income' : 'recent-amount-expense'
+                  }`}
+                >
+                  {tx.type === 'income' ? '+' : '-'}
+                  {currencyFmt.format(tx.amount)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

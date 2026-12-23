@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.2.0" },
+    "appVersion": { "type": "string", "const": "0.3.0" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -52,6 +52,12 @@
           "tag": "v0.2.0",
           "date": "2026-12-23",
           "summary": "Leitores nativos dos 3 formatos de PDF (Bradesco, Santander Conta e Cartão Santander), sincronização incremental com Google Drive e IndexedDB, envio de PDFs com prévia/checksum, categorizador automático editável e sync via minhas-financas-sync.json."
+        },
+        {
+          "version": "0.3.0",
+          "tag": "v0.3.0",
+          "date": "2026-12-23",
+          "summary": "Resumo completo (Saldo Real, 4 KPIs com Renda Disponível corrigida, Raízes do Consumo 12m, Pareto 80/20, Clima Diário interativo e Últimas Transações) + histórico legado 2019–2025 via cópia privada no Google Drive sem sobreposição com os PDFs de 2026."
         }
       ]
     }

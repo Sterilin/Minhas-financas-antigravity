@@ -2,7 +2,7 @@
 
 Aplicativo pessoal de organização financeira reconstruído do zero com **React + TypeScript + Vite + CSS Modular (Apple Liquid Glass)**, **Login Google OAuth obrigatório** e integração direta com o **Google Drive** (zero dados financeiros no repositório).
 
-> **Versão atual:** `v0.2.0` — Leitores nativos de PDF (Bradesco, Santander Conta e Cartão Santander), sincronização incremental com Google Drive e categorizador automático editável.
+> **Versão atual:** `v0.3.0` — Resumo completo (Saldo Real, 4 KPIs, Raízes do Consumo 12m, Pareto 80/20, Clima Diário interativo) e histórico legado 2019–2025 via cópia privada no Google Drive.
 > **Publicado em:** https://sterilin.github.io/Minhas-financas-antigravity/
 
 ## Navegação Rápida

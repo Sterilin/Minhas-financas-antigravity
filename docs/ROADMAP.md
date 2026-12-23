@@ -18,11 +18,12 @@ Reconstrução completa de todas as páginas, funções e filtros complexos do p
   - Motor de categorização automática por palavras-chave (editável) + regras de itens ignorados
   - Cache offline local + arquivo privado de sincronização no seu próprio Drive
 
-- [ ] **`v0.3.0` — Resumo (Dashboard Completo)**
-  - Saldo Real consolidado (Bradesco + Santander), Fatura Aberta, Receita Prevista, Custo Fixo Médio e Renda Disponível
-  - Gráfico *Raízes do Consumo* (últimas 12 faturas por categoria)
-  - *Poda de Despesas* (Pareto 80/20 comparando com média móvel, com alternância `Somente Cartão` vs `Cartão + Conta`)
-  - *Clima Diário* (Heatmap colorido pela categoria dominante do dia)
+- [x] **`v0.3.0` — Resumo (Dashboard Completo) & Histórico Legado 2019–2025**
+  - Saldo Real consolidado (Bradesco + Santander), Fatura do Mês, Receita Prevista, Custo Fixo Médio e Renda Disponível (fórmula corrigida)
+  - Gráfico *Raízes do Consumo* (últimos 12 meses por categoria com Chart.js)
+  - *Poda de Despesas* (Pareto 80/20 comparando com média móvel de 3 meses, com alternância `Somente Cartão` vs `Cartão + Conta`)
+  - *Clima Diário* (Heatmap interativo colorido pela categoria dominante do dia) + *Últimas Transações do Mês*
+  - Cópia privada da planilha legado (`Historico-Legado-2019-2025`) na pasta de backup do Drive, mesclada sem sobreposição com os PDFs de 2026
 
 - [ ] **`v0.4.0` — Relatórios, Filtros Avançados & Projeção Holt-Winters Real**
   - Todos os filtros do protótipo: `12 Meses`, `Todos`, multi-ano, `Mensal` / `Trimestral`, Fonte (`Todos`, `Somente Conta`, `Somente Fatura`) e botões individuais de cada mês/trimestre

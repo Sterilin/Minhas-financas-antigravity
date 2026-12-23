@@ -1,6 +1,6 @@
 {
   "name": "minhas-financas-pro",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -12,6 +12,8 @@
     "test:run": "vitest run"
   },
   "dependencies": {
+    "chart.js": "^4.6.3",
+    "fflate": "^0.8.4",
     "lucide-react": "^0.511.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.1.0",
