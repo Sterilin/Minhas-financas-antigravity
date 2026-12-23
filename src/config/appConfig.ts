@@ -1,8 +1,8 @@
 import type { DriveFolderConfig, UserSettings } from '@/types/schemas';
 
-export const APP_VERSION = '0.1.1';
+export const APP_VERSION = '0.2.0';
 
-export const SCHEMA_COUNT = 6;
+export const SCHEMA_COUNT = 7;
 
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
@@ -18,6 +18,10 @@ export const ALLOWED_EMAIL = (import.meta.env.VITE_ALLOWED_EMAIL ?? 'pedro.gioia
 export const IS_DEV_PREVIEW_ALLOWED = import.meta.env.DEV;
 
 export const SETTINGS_STORAGE_KEY = 'mf_pro_settings_v1';
+
+export const SYNC_FILE_NAME = 'minhas-financas-sync.json';
+
+export const DEFAULT_SYNC_FOLDER_NAME = 'Minhas Finanças Pro (Backup)';
 
 export const DEFAULT_DRIVE_FOLDERS: DriveFolderConfig = {
   bradesco: '1hjBt6u1lI8TiZzrzW0xyk4c0baBriYVo',
@@ -36,14 +40,20 @@ export const DEFAULT_FIXED_COST_CATEGORIES: string[] = [
 ];
 
 /**
- * Lista base migrada do protótipo antigo (`Config.js`) + variações reais vistas nos PDFs.
+ * Padrões genéricos para ignorar movimentações internas e evitar contagem dupla.
+ * Nenhum nome pessoal fica fixo neste repositório público: transferências Pix
+ * entre contas do próprio titular são detectadas dinamicamente usando o nome
+ * retornado pelo Login Google em tempo de execução.
  */
 export const DEFAULT_IGNORE_PATTERNS: string[] = [
   'pagamento fatura',
   'pagto fatura',
+  'pagamento de fatura',
+  'pagamento de fatura-internet',
   'pagamento cartao credito',
   'transf conta',
   'transf. para',
+  'transf saldo c/sal',
   'transf tit',
   'aplicacao',
   'apl.invest',
@@ -56,8 +66,6 @@ export const DEFAULT_IGNORE_PATTERNS: string[] = [
   'transfe pix',
   'transfe.pix',
   'pix des',
-  'pix recebido pedro gioia martins',
-  'pix enviado pedro gioia martins',
 ];
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -66,8 +74,10 @@ export const DEFAULT_SETTINGS: UserSettings = {
   glassIntensity: 68,
   privacyMode: false,
   fiscalStartDay: 16,
+  cardFiscalBasis: 'invoice_month',
   paretoScope: 'card',
   allowedEmail: ALLOWED_EMAIL,
+  syncFolderName: DEFAULT_SYNC_FOLDER_NAME,
   driveFolders: { ...DEFAULT_DRIVE_FOLDERS },
   fixedCostCategories: [...DEFAULT_FIXED_COST_CATEGORIES],
   ignorePatterns: [...DEFAULT_IGNORE_PATTERNS],
@@ -102,3 +112,9 @@ export const MONTHS_FULL_PT = [
   'Novembro',
   'Dezembro',
 ] as const;
+
+export const SOURCE_LABELS: Record<'bradesco' | 'santander_account' | 'santander_card', string> = {
+  bradesco: 'Banco Bradesco',
+  santander_account: 'Santander Conta',
+  santander_card: 'Cartão Santander',
+};

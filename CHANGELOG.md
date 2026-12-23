@@ -3,6 +3,24 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.2.0] - 2026-12-23
+
+### Adicionado
+- **3 Leitores Nativos de PDF (validados 28/28 nos extratos reais do Drive):**
+  - `Bradesco Celular` (identificação de Crédito/Débito por coluna X + conferência com `Total` do rodapé).
+  - `Santander Extrato Consolidado Inteligente` (múltiplas páginas, parada exata em `SALDO EM DD/MM` evitando duplicação de Pix).
+  - `Cartão Santander Fatura` (layout em 2 colunas, virada de ano, coluna `Parcela` `XX/YY`, estornos e conferência com `Resumo da Fatura`).
+- **Google Drive Bidirecional & Cache `IndexedDB`:**
+  - Sincronização incremental automática ao entrar (lê apenas PDFs novos ou alterados; demais carregam do cache local instantaneamente).
+  - Listagem por `mimeType='application/pdf'` (suporta arquivos sem `.pdf` no nome).
+  - Backup e sincronização PC ↔ celular em `Minhas Finanças Pro (Backup)/minhas-financas-sync.json`.
+- **Nova tela `Enviar PDF & Sincronização`:**
+  - Upload múltiplo mobile-friendly com detecção automática de banco, sugestão de nome padronizado editável, alerta de duplicidade e selo `Bateu 100% com o PDF`.
+  - 3 sub-abas: **Transações Lidas** (busca, filtros, edição inline de categoria + botão memorizar regra e ignorar), **Regras de Categorização** (CRUD com prévia ao vivo) e **PDFs no Drive**.
+- **Privacidade no código público:** nomes pessoais fixos removidos de `DEFAULT_IGNORE_PATTERNS`; transferências entre contas próprias agora são detectadas dinamicamente com o nome da conta Google logada.
+- **Nova opção em Configurações:** `Contabilização do Cartão` (`Mês da Fatura` padrão para bater 100% com o PDF vs `Data da Compra`) e nome editável da pasta de backup no Drive.
+- **Schema `schemas/sync-state.schema.json`** e atualização de `manifest`, `settings` e `transaction`.
+
 ## [0.1.1] - 2026-12-23
 
 ### Corrigido & Melhorado

@@ -7,18 +7,19 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.1.1" },
+    "appVersion": { "type": "string", "const": "0.2.0" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
       "type": "object",
-      "required": ["transaction", "settings", "categoryRule", "goal", "moduleRegistry"],
+      "required": ["transaction", "settings", "categoryRule", "goal", "moduleRegistry", "syncState"],
       "properties": {
         "transaction": { "type": "string", "const": "schemas/transaction.schema.json" },
         "settings": { "type": "string", "const": "schemas/settings.schema.json" },
         "categoryRule": { "type": "string", "const": "schemas/category-rule.schema.json" },
         "goal": { "type": "string", "const": "schemas/goal.schema.json" },
-        "moduleRegistry": { "type": "string", "const": "schemas/module-registry.schema.json" }
+        "moduleRegistry": { "type": "string", "const": "schemas/module-registry.schema.json" },
+        "syncState": { "type": "string", "const": "schemas/sync-state.schema.json" }
       }
     },
     "checkpoints": {
@@ -45,6 +46,12 @@
           "tag": "v0.1.1",
           "date": "2026-12-23",
           "summary": "Atualização das GitHub Actions para Node 24 (fim do aviso de depreciação), verificação automática das variáveis OAuth no deploy e melhoria no guia de configuração."
+        },
+        {
+          "version": "0.2.0",
+          "tag": "v0.2.0",
+          "date": "2026-12-23",
+          "summary": "Leitores nativos dos 3 formatos de PDF (Bradesco, Santander Conta e Cartão Santander), sincronização incremental com Google Drive e IndexedDB, envio de PDFs com prévia/checksum, categorizador automático editável e sync via minhas-financas-sync.json."
         }
       ]
     }

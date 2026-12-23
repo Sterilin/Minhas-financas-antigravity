@@ -15,6 +15,7 @@ import {
   presetToIntensity,
 } from '@/services/theme/glassTokens';
 import type {
+  CardFiscalBasis,
   DriveFolderConfig,
   GlassPreset,
   ParetoScope,
@@ -33,45 +34,58 @@ interface SettingsContextValue {
   setPrivacyMode: (enabled: boolean) => void;
   togglePrivacyMode: () => void;
   setFiscalStartDay: (day: number) => void;
+  setCardFiscalBasis: (basis: CardFiscalBasis) => void;
   setParetoScope: (scope: ParetoScope) => void;
+  setSyncFolderName: (name: string) => void;
   updateDriveFolder: (bank: keyof DriveFolderConfig, folderId: string) => void;
   addFixedCostCategory: (category: string) => void;
   removeFixedCostCategory: (category: string) => void;
   addIgnorePattern: (pattern: string) => void;
   removeIgnorePattern: (pattern: string) => void;
+  replaceSettings: (next: UserSettings) => void;
   resetSettings: () => void;
 }
 
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
+function sanitizeSettings(raw: Partial<UserSettings>): UserSettings {
+  return {
+    ...DEFAULT_SETTINGS,
+    ...raw,
+    glassIntensity:
+      typeof raw.glassIntensity === 'number'
+        ? clampIntensity(raw.glassIntensity)
+        : DEFAULT_SETTINGS.glassIntensity,
+    fiscalStartDay:
+      typeof raw.fiscalStartDay === 'number'
+        ? Math.min(28, Math.max(1, Math.round(raw.fiscalStartDay)))
+        : DEFAULT_SETTINGS.fiscalStartDay,
+    cardFiscalBasis:
+      raw.cardFiscalBasis === 'purchase_date' || raw.cardFiscalBasis === 'invoice_month'
+        ? raw.cardFiscalBasis
+        : DEFAULT_SETTINGS.cardFiscalBasis,
+    syncFolderName:
+      typeof raw.syncFolderName === 'string' && raw.syncFolderName.trim().length > 0
+        ? raw.syncFolderName.trim()
+        : DEFAULT_SETTINGS.syncFolderName,
+    driveFolders: {
+      ...DEFAULT_SETTINGS.driveFolders,
+      ...(raw.driveFolders ?? {}),
+    },
+    fixedCostCategories: Array.isArray(raw.fixedCostCategories)
+      ? raw.fixedCostCategories
+      : [...DEFAULT_SETTINGS.fixedCostCategories],
+    ignorePatterns: Array.isArray(raw.ignorePatterns)
+      ? raw.ignorePatterns
+      : [...DEFAULT_SETTINGS.ignorePatterns],
+  };
+}
+
 function loadPersistedSettings(): UserSettings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const parsed = JSON.parse(raw) as Partial<UserSettings>;
-
-    return {
-      ...DEFAULT_SETTINGS,
-      ...parsed,
-      glassIntensity:
-        typeof parsed.glassIntensity === 'number'
-          ? clampIntensity(parsed.glassIntensity)
-          : DEFAULT_SETTINGS.glassIntensity,
-      fiscalStartDay:
-        typeof parsed.fiscalStartDay === 'number'
-          ? Math.min(28, Math.max(1, Math.round(parsed.fiscalStartDay)))
-          : DEFAULT_SETTINGS.fiscalStartDay,
-      driveFolders: {
-        ...DEFAULT_SETTINGS.driveFolders,
-        ...(parsed.driveFolders ?? {}),
-      },
-      fixedCostCategories: Array.isArray(parsed.fixedCostCategories)
-        ? parsed.fixedCostCategories
-        : [...DEFAULT_SETTINGS.fixedCostCategories],
-      ignorePatterns: Array.isArray(parsed.ignorePatterns)
-        ? parsed.ignorePatterns
-        : [...DEFAULT_SETTINGS.ignorePatterns],
-    };
+    return sanitizeSettings(JSON.parse(raw) as Partial<UserSettings>);
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -168,8 +182,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({ ...prev, fiscalStartDay: clamped }));
   }, []);
 
+  const setCardFiscalBasis = useCallback((cardFiscalBasis: CardFiscalBasis) => {
+    setSettings((prev) => ({ ...prev, cardFiscalBasis }));
+  }, []);
+
   const setParetoScope = useCallback((paretoScope: ParetoScope) => {
     setSettings((prev) => ({ ...prev, paretoScope }));
+  }, []);
+
+  const setSyncFolderName = useCallback((name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    setSettings((prev) => ({ ...prev, syncFolderName: clean }));
   }, []);
 
   const updateDriveFolder = useCallback((bank: keyof DriveFolderConfig, folderId: string) => {
@@ -218,6 +242,10 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const replaceSettings = useCallback((next: UserSettings) => {
+    setSettings(sanitizeSettings(next));
+  }, []);
+
   const resetSettings = useCallback(() => {
     setSettings({
       ...DEFAULT_SETTINGS,
@@ -238,12 +266,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setPrivacyMode,
       togglePrivacyMode,
       setFiscalStartDay,
+      setCardFiscalBasis,
       setParetoScope,
+      setSyncFolderName,
       updateDriveFolder,
       addFixedCostCategory,
       removeFixedCostCategory,
       addIgnorePattern,
       removeIgnorePattern,
+      replaceSettings,
       resetSettings,
     }),
     [
@@ -256,12 +287,15 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setPrivacyMode,
       togglePrivacyMode,
       setFiscalStartDay,
+      setCardFiscalBasis,
       setParetoScope,
+      setSyncFolderName,
       updateDriveFolder,
       addFixedCostCategory,
       removeFixedCostCategory,
       addIgnorePattern,
       removeIgnorePattern,
+      replaceSettings,
       resetSettings,
     ],
   );

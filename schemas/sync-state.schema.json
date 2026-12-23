@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/sync-state.schema.json",
+  "title": "Estado de Sincronização (Google Drive)",
+  "description": "Formato do arquivo minhas-financas-sync.json salvo na pasta privada Minhas Finanças Pro (Backup) no Google Drive para sincronizar preferências, regras e ajustes manuais entre computador e celular.",
+  "type": "object",
+  "required": ["schemaVersion", "updatedAt", "settings", "categoryRules", "manualOverrides"],
+  "properties": {
+    "schemaVersion": { "type": "string", "const": "1.0.0" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "settings": { "$ref": "settings.schema.json" },
+    "categoryRules": {
+      "type": "array",
+      "items": { "$ref": "category-rule.schema.json" }
+    },
+    "manualOverrides": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "category": { "type": "string", "minLength": 1 },
+          "isIgnored": { "type": "boolean" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "goals": {
+      "type": "array",
+      "items": { "$ref": "goal.schema.json" }
+    }
+  }
+}

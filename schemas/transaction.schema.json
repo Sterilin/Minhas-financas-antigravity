@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/transaction.schema.json",
   "title": "Transação Financeira Normalizada",
-  "description": "Formato único usado a partir da v0.2.0 após leitura dos PDFs do Bradesco, Santander Conta e Cartão Santander.",
+  "description": "Formato único usado após leitura dos PDFs do Bradesco, Santander Conta e Cartão Santander.",
   "type": "object",
   "required": [
     "id",
@@ -22,6 +22,11 @@
     "date": { "type": "string", "format": "date" },
     "fiscalYear": { "type": "integer", "minimum": 2020, "maximum": 2100 },
     "fiscalMonth": { "type": "integer", "minimum": 0, "maximum": 11 },
+    "billingMonth": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
+      "description": "Mês de referência da fatura/extrato (YYYY-MM)."
+    },
     "description": { "type": "string", "minLength": 1 },
     "amount": { "type": "number", "description": "Valor absoluto em BRL (o sentido vem de `type`).", "minimum": 0 },
     "balanceAfter": { "type": "number" },
@@ -39,6 +44,8 @@
       }
     },
     "sourceFileId": { "type": "string", "description": "ID do PDF original no Google Drive." },
+    "sourceFileName": { "type": "string", "description": "Nome do arquivo PDF original." },
+    "occurrenceIndex": { "type": "integer", "minimum": 0 },
     "cardLast4": { "type": "string", "pattern": "^[0-9]{4}$" }
   }
 }

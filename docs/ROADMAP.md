@@ -11,7 +11,7 @@ Reconstrução completa de todas as páginas, funções e filtros complexos do p
   - Gate de Login Google OAuth (100% obrigatório em produção; preview local exclusivo em `DEV`)
   - CI + Deploy automático no GitHub Pages
 
-- [ ] **`v0.2.0` — Leitor de PDFs, Google Drive Bidirecional & Categorizador**
+- [x] **`v0.2.0` — Leitor de PDFs, Google Drive Bidirecional & Categorizador**
   - Leitura das 3 pastas do Google Drive via OAuth
   - Tela **Enviar PDF** (celular/PC escolhe PDF + banco/cartão → lê na hora e salva na pasta certa do Drive)
   - Web Worker para ler PDFs nativos (`Bradesco`, `Santander Conta`, `Cartão Santander`) sem travar a interface

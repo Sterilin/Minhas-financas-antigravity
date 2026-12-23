@@ -19,12 +19,13 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.1.1`) e lista de checkpoints | `0.1.1` |
-| `schemas/transaction.schema.json` | Transação normalizada (bancos, cartão, mês fiscal, parcela) | `0.1.0` |
-| `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, Drive, regras) | `0.1.0` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.2.0`) e lista de checkpoints | `0.2.0` |
+| `schemas/transaction.schema.json` | Transação normalizada (bancos, cartão, mês fiscal, `billingMonth`, parcela) | `0.2.0` |
+| `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `cardFiscalBasis`, Drive, backup) | `0.2.0` |
 | `schemas/category-rule.schema.json` | Regra de categorização automática por palavra-chave | `0.1.0` |
 | `schemas/goal.schema.json` | Objetivo financeiro e cálculo de aportes | `0.1.0` |
 | `schemas/module-registry.schema.json` | Registro das 8 páginas/módulos do app e status de entrega | `0.1.0` |
+| `schemas/sync-state.schema.json` | Arquivo `minhas-financas-sync.json` de sincronização no Google Drive | `0.2.0` |
 
 ## Código-Fonte (`src/`)
 
@@ -32,38 +33,51 @@
 | :--- | :--- | :--- |
 | `src/main.tsx` | (entry point) | Inicializa React, CSS modular e renderiza `App` |
 | `src/vite-env.d.ts` | `ImportMetaEnv` | Tipagem do Vite para imports CSS e variáveis `VITE_*` |
-| `src/App.tsx` | `App` | Liga `SettingsProvider`, `AuthProvider`, `LoginGate` e `AppShell` |
-| `src/types/schemas.ts` | `ThemeMode`, `GlassPreset`, `UserSettings`, `Transaction`, `CategoryRule`, `FinancialGoal`, `ModuleId`, `ModuleDefinition`, `AuthUser`, `AuthStatus` | Contratos TypeScript espelhando `schemas/*.schema.json` |
-| `src/config/appConfig.ts` | `APP_VERSION`, `GOOGLE_CLIENT_ID`, `ALLOWED_EMAIL`, `IS_DEV_PREVIEW_ALLOWED`, `DEFAULT_DRIVE_FOLDERS`, `DEFAULT_IGNORE_PATTERNS`, `DEFAULT_FIXED_COST_CATEGORIES`, `DEFAULT_SETTINGS` | Configuração central e padrões migrados do protótipo |
+| `src/App.tsx` | `App` | Liga `SettingsProvider`, `AuthProvider`, `FinanceDataProvider`, `LoginGate` e `AppShell` |
+| `src/types/schemas.ts` | `UserSettings`, `Transaction`, `CategoryRule`, `CachedParsedFile`, `SyncStateFile`, `FinancialGoal`, `ModuleId` | Contratos TypeScript espelhando `schemas/*.schema.json` |
+| `src/config/appConfig.ts` | `APP_VERSION`, `SCHEMA_COUNT`, `DEFAULT_SETTINGS`, `DEFAULT_DRIVE_FOLDERS`, `DEFAULT_IGNORE_PATTERNS`, `SOURCE_LABELS` | Configuração central (zero nomes pessoais fixos) |
 | `src/config/moduleRegistry.ts` | `MODULE_REGISTRY`, `ROADMAP_MILESTONES`, `getModuleDefinition` | Fonte única das 8 telas, versões planejadas e checklists |
 | `src/styles/reset.css` | — | Reset acessível, `tabular-nums`, foco visível, `reduced-motion` |
 | `src/styles/tokens.css` | CSS Custom Properties | Temas Claro (branco) / Escuro (preto Antigravity), tokens Liquid Glass e cores financeiras |
-| `src/styles/glass.css` | `.glass-surface`, `.glass-card`, `.glass-dock`, `.glass-pill`, `.glass-button`, `.glass-input`, `.glass-badge` | Primitivos visuais Apple Liquid Glass |
-| `src/styles/layout.css` | `.app-shell`, `.page-container`, `.kpi-grid` | Canvas ambiente, espaçamentos e responsividade desktop/mobile |
+| `src/styles/glass.css` | `.glass-surface`, `.glass-card`, `.glass-dock`, `.glass-pill`, `.glass-button`, `.glass-input` | Primitivos visuais Apple Liquid Glass |
+| `src/styles/layout.css` | `.app-shell`, `.page-header`, `.page-stack` | Canvas ambiente, espaçamentos e responsividade desktop/mobile |
 | `src/services/theme/glassTokens.ts` | `presetToIntensity`, `intensityToPreset`, `computeGlassStyleVars`, `formatFiscalPeriodLabel` | Cálculo puro dos tokens do vidro e rótulo do período fiscal |
 | `src/services/auth/googleAuth.ts` | `isEmailAllowed`, `UnauthorizedEmailError`, `requestGoogleAuth`, `revokeGoogleToken` | Integração real com Google Identity Services OAuth 2.0 |
-| `src/state/SettingsContext.tsx` | `SettingsProvider`, `useSettings` | Estado global + persistência `localStorage` + aplicação de tokens no DOM |
+| `src/services/pdf/types.ts` | `PdfTextItem`, `PdfPageData`, `ParsedPdfResult` | Tipos compartilhados dos parsers de PDF |
+| `src/services/pdf/pdfUtils.ts` | `parseBrlNumber`, `computeFiscalPeriod`, `buildDeterministicTxId`, `buildSuggestedFileName`, `groupItemsIntoLines` | Utilitários puros de texto, valor BRL, mês fiscal e agrupamento |
+| `src/services/pdf/pdfExtractor.ts` | `extractPdfPages` | Extrai texto com coordenadas `(x, y)` usando Web Worker do `pdfjs-dist` |
+| `src/services/pdf/pdfDetector.ts` | `detectPdfSource` | Identifica automaticamente Bradesco, Santander Conta ou Cartão |
+| `src/services/pdf/bradescoParser.ts` | `parseBradescoPages` | Leitor `Bradesco Celular` com detecção de coluna e conferência de rodapé |
+| `src/services/pdf/santanderAccountParser.ts` | `parseSantanderAccountPages` | Leitor `Santander Conta` multipágina parando em `SALDO EM DD/MM` |
+| `src/services/pdf/santanderCardParser.ts` | `parseSantanderCardPages` | Leitor `Cartão Santander` 2 colunas, parcelas, estornos e conferência |
+| `src/services/pdf/index.ts` | `parsePdfPages`, `parsePdfBuffer` | Ponto de entrada unificado do motor de PDFs |
+| `src/services/categorizer/defaultRules.ts` | `KNOWN_CATEGORIES`, `DEFAULT_CATEGORY_RULES` | Categorias e dicionário inicial genérico (sem nomes pessoais) |
+| `src/services/categorizer/categorizer.ts` | `matchesOwnNameTransfer`, `shouldIgnoreTransaction`, `doesRuleMatch`, `applyCategorization`, `suggestMerchantPattern` | Motor de categorização e detecção dinâmica de Pix entre contas próprias |
+| `src/services/storage/indexedDb.ts` | `loadAllParsedFiles`, `saveParsedFile`, `replaceAllParsedFiles`, `loadLocalMeta`, `saveLocalMeta` | Cache offline `IndexedDB` com fallback em memória |
+| `src/services/drive/driveClient.ts` | `listPdfFilesInFolder`, `downloadFileArrayBuffer`, `uploadPdfToFolder`, `findOrCreateSyncFolder`, `readSyncStateFile`, `writeSyncStateFile` | Cliente REST v3 do Google Drive |
+| `src/services/sync/syncOrchestrator.ts` | `syncDriveIncremental`, `uploadAndStorePdf`, `pushSyncStateToDrive`, `mergeManualOverrides` | Orquestrador de sync incremental e backup JSON |
+| `src/state/SettingsContext.tsx` | `SettingsProvider`, `useSettings` | Preferências globais + `localStorage` + CSS tokens no DOM |
 | `src/state/AuthContext.tsx` | `AuthProvider`, `useAuth` | Estado de autenticação (token em memória) + preview local só em `DEV` |
-| `src/components/auth/LoginGate.tsx` | `LoginGate` | Tela de acesso seguro com botão Google e aviso de acesso não autorizado |
-| `src/components/auth/LoginGate.css` | — | Estilo Liquid Glass da tela de login |
-| `src/components/layout/FloatingDock.tsx` | `FloatingDock` | Barra flutuante de vidro (topo desktop, base mobile com menu `Mais`) |
-| `src/components/layout/FloatingDock.css` | — | Estilo responsivo da barra flutuante |
+| `src/state/FinanceDataContext.tsx` | `FinanceDataProvider`, `useFinanceData` | Estado global de PDFs, transações, regras, overrides e sync Drive |
+| `src/components/auth/LoginGate.tsx` / `.css` | `LoginGate` | Tela de acesso seguro com botão Google |
+| `src/components/layout/FloatingDock.tsx` / `.css` | `FloatingDock` | Barra flutuante de vidro (topo desktop, base mobile com menu `Mais`) |
 | `src/components/layout/AppShell.tsx` | `AppShell` | Estrutura principal que envolve navegação + página ativa |
-| `src/features/summary/SummaryFoundationPage.tsx` | `SummaryFoundationPage` | Blueprint `v0.1.0` do Resumo com KPIs vazios + mapa de evolução |
-| `src/features/summary/SummaryFoundationPage.css` | — | Layout da página inicial |
-| `src/features/settings/SettingsPage.tsx` | `SettingsPage` | Tema, controle Liquid Glass (presets + slider + preview), regras fiscais e Drive |
-| `src/features/settings/SettingsPage.css` | — | Estilo dos cards de configurações e slider |
-| `src/features/planned/PlannedModulePage.tsx` | `PlannedModulePage` | Card-blueprint minimalista para módulos previstos de `v0.2.0` a `v0.7.0` |
-| `src/features/planned/PlannedModulePage.css` | — | Estilo dos blueprints de módulos futuros |
+| `src/features/summary/SummaryFoundationPage.tsx` / `.css` | `SummaryFoundationPage` | Blueprint do Resumo com contagem real de PDFs/transações + roadmap `2 / 7` |
+| `src/features/upload/UploadAndSyncPage.tsx` / `.css` | `UploadAndSyncPage` | Sync Drive, dropzone PDF com prévia/checksum, Transações, Regras e Lista de PDFs |
+| `src/features/settings/SettingsPage.tsx` / `.css` | `SettingsPage` | Tema, Liquid Glass, mês fiscal, `cardFiscalBasis`, regras e pastas do Drive |
+| `src/features/planned/PlannedModulePage.tsx` / `.css` | `PlannedModulePage` | Card-blueprint minimalista para módulos previstos de `v0.3.0` a `v0.7.0` |
 
 ## Testes & Automação
 
 | Caminho | Cobertura |
 | :--- | :--- |
 | `src/test/setup.ts` | Setup `jest-dom` + mock de `matchMedia` |
-| `src/test/schemas.test.ts` | Valida JSON Draft 2020-12 e sincronismo de versão (`package.json` = `manifest.schema.json`) |
+| `src/test/schemas.test.ts` | Valida 7 schemas Draft 2020-12 e sincronismo de versão (`package.json`, `manifest`, `APP_VERSION`) |
 | `src/test/glassTokens.test.ts` | Testa conversão presets ↔ slider e CSS vars (claro/escuro) |
 | `src/test/settings.test.tsx` | Testa troca de tema, modo Fosco, privacidade, dia fiscal e persistência |
 | `src/test/auth.test.tsx` | Testa allowlist de e-mail e tela `LoginGate` |
-| `.github/workflows/ci.yml` | Roda `typecheck`, `test:run` e `build` em todo Pull Request |
-| `.github/workflows/deploy-pages.yml` | Publica automaticamente no GitHub Pages ao aprovar PR em `main` |
+| `src/test/pdfParsers.test.ts` | Testa os 3 parsers com fixtures sintéticas, parcelas, virada de ano e estornos |
+| `src/test/categorizer.test.ts` | Testa regras, prioridade, overrides manuais e detecção dinâmica do titular |
+| `src/test/driveAndSync.test.ts` | Testa listagem `mimeType='application/pdf'` e merge por `updatedAt` |
+| `.github/workflows/ci.yml` | Roda `typecheck`, `test:run` e `build` em todo Pull Request (Node 24) |
+| `.github/workflows/deploy-pages.yml` | Publica automaticamente no GitHub Pages ao aprovar PR em `main` (Node 24) |
