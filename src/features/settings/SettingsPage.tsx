@@ -480,7 +480,7 @@ export function SettingsPage() {
             </div>
             <div className="meta-row">
               <span className="section-caption">Próximo marco</span>
-              <span className="meta-mono">v0.6.0 (Metas & Simuladores)</span>
+              <span className="meta-mono">v0.7.0 (Dados &amp; Auditoria)</span>
             </div>
           </div>
         </section>

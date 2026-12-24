@@ -3,6 +3,19 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.6.0] - 2026-12-24
+
+### Adicionado
+- **Página `Metas & Reserva` (`GoalsPage`) completa:**
+  - **Cobertura de Emergência (`Runway`) sempre visível no topo:** alternância rápida entre **`Padrão de Vida (6m)`** (média dos últimos 6 meses de gastos) e **`Essencial (Custos Fixos)`** (média de 3 meses de custos fixos), barra semântica (`0m → 3m → 6m → 12m+`) e pílula de status (`Crítico`, `Em construção`, `Saudável`, `Excelente`). Reaproveita o desempate `sequence` e ignora lançamentos em quarentena (`v0.5.1`).
+  - **Objetivos sincronizados sem planilha (`minhas-financas-sync.json`):** merge seguro entre PC ↔ celular (`mergeGoals` por `updatedAt` com *tombstones* `deletedAt` para propagar exclusões sem perder edições simultâneas). A aba `Metas` legado não é importada automaticamente.
+  - **Fotos privadas no Google Drive (`Imagens das Metas/`):** upload comprimido no navegador (WebP/JPEG até `900px`), salvo na subpasta privada dentro do backup do Drive (somente `imageDriveFileId` no JSON) com cache offline no `IndexedDB` (`goalImages` — `DB_VERSION = 2`). Ao trocar ou excluir uma foto, o arquivo antigo vai para a Lixeira do Drive (recuperável por 30 dias).
+  - **Edição rica (`GoalFormModal`):** capa por **Enviar Foto | Link | Ícone**, opção **`Vincular ao Saldo Real`** (`trackRealBalance` acompanhando Bradesco + Santander automaticamente), rendimento composto opcional (`% a.a.`), prazo desejado com cálculo de aporte mensal necessário, prioridade e observações.
+  - **Aporte rápido inline (`+ Registrar Aporte`)** e filtro por prioridade (`Todas`, `Alta`, `Média`, `Baixa`).
+  - **Aba `Simuladores` (`SimulatorsPanel`):** **Simulador de Viagem** (hospedagem, 3 refeições/dia × dias × pessoas, transporte, taxas, extras, margem de segurança, modos *Por aporte mensal* e *Por prazo*, copiar total e botão `Criar Meta`) e **Calculadora FIRE** (pré-preenchida com dados reais editáveis, regra 4% SWR padrão, rendimento real acima da inflação e botão `Criar Meta FIRE`).
+- **Fixtures DEV:** 3 metas fictícias exclusivas em `import.meta.env.DEV` (Reserva de Emergência vinculada ao Saldo Real, Viagem e Notebook).
+- **Testes & Schemas:** nova suíte `src/test/goalStats.test.ts` e atualização de `manifest.schema.json`, `goal.schema.json`, `sync-state.schema.json`, `package.json`, `APP_VERSION`, `moduleRegistry.ts` e documentação.
+
 ## [0.5.1] - 2026-12-24
 
 ### Corrigido

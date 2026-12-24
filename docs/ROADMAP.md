@@ -35,10 +35,10 @@ Reconstrução completa de todas as páginas, funções e filtros complexos do p
   - Comparativo Período A vs B (`Mensal`, `Trimestral`, `Anual`), fonte (`Todos`, `Conta`, `Fatura`), chave `Auto Sinc.`, slider de diferença temporal, inversão `A ↔ B`, gráfico divergente, evolução de saldo, badges de variação % (seguros para saldo negativo) e diferenças por categoria
   - Nova página **Parcelas** alimentada automaticamente pela coluna `Parcela` (`XX/YY`) das faturas do Cartão Santander e histórico legado, com agrupamento inteligente, saldo restante, projeção escalonada de liberações e auditoria dos lançamentos por fatura
 
-- [ ] **`v0.6.0` — Metas & Saúde Financeira**
-  - Cobertura de Emergência (*Runway*) com barra de saúde (`Crítico`, `Saudável 6m`, `Excelente 12m+`)
-  - Criar, editar e filtrar Objetivos por prioridade direto no site (salvos no seu Drive privado, sem Google Sheets)
-  - Simulador interativo de Viagem (por aporte mensal ou por data limite, margem de segurança e copiar total)
+- [x] **`v0.6.0` — Metas & Saúde Financeira**
+  - Cobertura de Emergência (*Runway*) sempre visível com alternância `Padrão de Vida (6m)` ↔ `Essencial (Custos Fixos)` e barra de saúde (`Crítico`, `Em construção`, `Saudável 6m`, `Excelente 12m+`)
+  - Objetivos editáveis sincronizados em `minhas-financas-sync.json` com merge seguro (`updatedAt` + `deletedAt`), fotos privadas comprimidas em `Imagens das Metas/` no Drive + cache offline `IndexedDB`, aporte rápido inline, rendimento `% a.a.` e vínculo opcional ao Saldo Real
+  - Simulador interativo de Viagem e Calculadora FIRE (pré-preenchida com dados reais) com criação direta de meta
 
 - [ ] **`v0.7.0` — Dados, Auditoria & Polimento Final**
   - *Raio-X do Mês Fiscal* (`Receitas` vs `Gastos` que entram exatamente no cálculo, sem itens ignorados)

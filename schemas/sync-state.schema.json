@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/sync-state.schema.json",
   "title": "Estado de Sincronização (Google Drive)",
-  "description": "Formato do arquivo minhas-financas-sync.json salvo na pasta privada Minhas Finanças Pro (Backup) no Google Drive para sincronizar preferências, regras e ajustes manuais entre computador e celular.",
+  "description": "Formato do arquivo minhas-financas-sync.json salvo na pasta privada Minhas Finanças Pro (Backup) no Google Drive para sincronizar preferências, regras, ajustes manuais e metas (com merge seguro por updatedAt/deletedAt e fotos privadas em Imagens das Metas/).",
   "type": "object",
   "required": ["schemaVersion", "updatedAt", "settings", "categoryRules", "manualOverrides"],
   "properties": {

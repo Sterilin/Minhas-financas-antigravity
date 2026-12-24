@@ -19,13 +19,13 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.5.1`) e lista de checkpoints | `0.5.1` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.6.0`) e lista de checkpoints | `0.6.0` |
 | `schemas/transaction.schema.json` | Transação normalizada (bancos, cartão, `legacyCategory`, `origin`, mês fiscal, `billingMonth`, parcela) | `0.3.0` |
 | `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `cardFiscalBasis`, Drive, backup, `legacySheetName`) | `0.3.0` |
 | `schemas/category-rule.schema.json` | Regra de categorização automática por palavra-chave | `0.1.0` |
-| `schemas/goal.schema.json` | Objetivo financeiro e cálculo de aportes | `0.1.0` |
+| `schemas/goal.schema.json` | Objetivo financeiro, fotos privadas no Drive (`imageDriveFileId`), `trackRealBalance` e sync (`updatedAt`/`deletedAt`) | `0.6.0` |
 | `schemas/module-registry.schema.json` | Registro das 8 páginas/módulos do app e status de entrega | `0.1.0` |
-| `schemas/sync-state.schema.json` | Arquivo `minhas-financas-sync.json` de sincronização no Google Drive | `0.2.0` |
+| `schemas/sync-state.schema.json` | Arquivo `minhas-financas-sync.json` de sincronização no Google Drive (`goals` + pasta `Imagens das Metas/`) | `0.6.0` |
 
 ## Código-Fonte (`src/`)
 
@@ -35,7 +35,7 @@
 | `src/vite-env.d.ts` | `ImportMetaEnv` | Tipagem do Vite para imports CSS e variáveis `VITE_*` |
 | `src/App.tsx` | `App` | Liga `SettingsProvider`, `AuthProvider`, `FinanceDataProvider`, `LoginGate` e `AppShell` |
 | `src/types/schemas.ts` | `UserSettings`, `Transaction`, `CategoryRule`, `CachedParsedFile`, `SyncStateFile`, `FinancialGoal`, `ModuleId`, `DataOrigin` | Contratos TypeScript espelhando `schemas/*.schema.json` |
-| `src/config/appConfig.ts` | `APP_VERSION`, `SCHEMA_COUNT`, `DEFAULT_SETTINGS`, `DEFAULT_DRIVE_FOLDERS`, `DEFAULT_LEGACY_SHEET_NAME`, `DEFAULT_IGNORE_PATTERNS`, `SOURCE_LABELS` | Configuração central (zero nomes pessoais fixos) |
+| `src/config/appConfig.ts` | `APP_VERSION`, `SCHEMA_COUNT`, `DEFAULT_SETTINGS`, `DEFAULT_DRIVE_FOLDERS`, `DEFAULT_LEGACY_SHEET_NAME`, `GOAL_IMAGES_SUBFOLDER_NAME`, `DEFAULT_IGNORE_PATTERNS`, `SOURCE_LABELS` | Configuração central (zero nomes pessoais fixos) |
 | `src/config/moduleRegistry.ts` | `MODULE_REGISTRY`, `ROADMAP_MILESTONES`, `getModuleDefinition` | Fonte única das 8 telas, versões planejadas e checklists |
 | `src/styles/reset.css` | — | Reset acessível, `tabular-nums`, foco visível, `reduced-motion` |
 | `src/styles/tokens.css` | CSS Custom Properties | Temas Claro (branco) / Escuro (preto Antigravity), tokens Liquid Glass e cores financeiras |
@@ -63,14 +63,16 @@
 | `src/services/analytics/reportStats.ts` | `getAvailableYears`, `buildLast12MonthsFilter`, `buildAllYearsFilter`, `computeReportSummary`, `buildProjectionTimeline` | Agregação multi-ano/mensal/trimestral, filtros de fonte, carry-forward e cenários |
 | `src/services/analytics/compareStats.ts` | `shiftComparePeriod`, `computeStepDifference`, `formatCompareLabel`, `buildInitialCompareSelection`, `computeComparison` | Comparativo Período A vs B, deslocamento temporal, % seguro e diferenças por categoria |
 | `src/services/analytics/installmentStats.ts` | `normalizeMerchantName`, `formatBillingMonthShort`, `computeInstallmentsSummary` | Agrupamento inteligente de parcelas `XX/YY`, status e projeção escalonada de liberações |
+| `src/services/analytics/goalStats.ts` | `computeRunwayStats`, `computeGoalProjection`, `computeTravelSimulation`, `computeFireSimulation` | Runway (`lifestyle`/`essential`, reaproveitando `isLaterEntry`), projeção composta, Viagem e FIRE |
+| `src/services/goals/goalImages.ts` | `GOAL_ICON_OPTIONS`, `compressGoalImage`, `resolveGoalImageBlob` | Compressão client-side (WebP/JPEG até `900px`) e leitura de fotos (`IndexedDB → Drive`) |
 | `src/services/categorizer/defaultRules.ts` | `KNOWN_CATEGORIES`, `DEFAULT_CATEGORY_RULES` | Categorias e dicionário inicial genérico (sem nomes pessoais) |
 | `src/services/categorizer/categorizer.ts` | `matchesOwnNameTransfer`, `shouldIgnoreTransaction`, `doesRuleMatch`, `applyCategorization`, `suggestMerchantPattern` | Cadeia de prioridade (`manual → legado → regra → fallback`) e detecção do titular |
-| `src/services/storage/indexedDb.ts` | `loadAllParsedFiles`, `saveParsedFile`, `replaceAllParsedFiles`, `loadLocalMeta`, `saveLocalMeta` | Cache offline `IndexedDB` com fallback em memória |
-| `src/services/drive/driveClient.ts` | `listPdfFilesInFolder`, `downloadFileArrayBuffer`, `uploadPdfToFolder`, `findOrCreateSyncFolder`, `findLegacySheetInFolder`, `exportSheetAsXlsx`, `readSyncStateFile`, `writeSyncStateFile` | Cliente REST v3 do Google Drive |
-| `src/services/sync/syncOrchestrator.ts` | `syncDriveIncremental`, `uploadAndStorePdf`, `pushSyncStateToDrive`, `mergeManualOverrides` | Orquestrador de sync incremental (PDFs + planilha legado) e backup JSON |
+| `src/services/storage/indexedDb.ts` | `loadAllParsedFiles`, `saveParsedFile`, `replaceAllParsedFiles`, `loadLocalMeta`, `saveLocalMeta`, `saveGoalImageBlob`, `loadGoalImageBlob`, `deleteGoalImageBlob` | Cache offline `IndexedDB` v2 (com store `goalImages`) e fallback em memória |
+| `src/services/drive/driveClient.ts` | `listPdfFilesInFolder`, `downloadFileArrayBuffer`, `uploadPdfToFolder`, `findOrCreateSyncFolder`, `findOrCreateSubfolder`, `uploadImageToFolder`, `downloadFileBlob`, `trashDriveFile`, `findLegacySheetInFolder`, `exportSheetAsXlsx`, `readSyncStateFile`, `writeSyncStateFile` | Cliente REST v3 do Google Drive |
+| `src/services/sync/syncOrchestrator.ts` | `syncDriveIncremental`, `uploadAndStorePdf`, `pushSyncStateToDrive`, `mergeManualOverrides`, `mergeGoals`, `pruneOldGoalTombstones` | Orquestrador de sync incremental (PDFs + legado + metas com *tombstones*) e backup JSON |
 | `src/state/SettingsContext.tsx` | `SettingsProvider`, `useSettings` | Preferências globais + `localStorage` + CSS tokens no DOM |
 | `src/state/AuthContext.tsx` | `AuthProvider`, `useAuth` | Estado de autenticação (token em memória) + preview local só em `DEV` |
-| `src/state/FinanceDataContext.tsx` | `FinanceDataProvider`, `useFinanceData` | Estado global de PDFs, histórico legado, transações, regras, overrides e sync Drive |
+| `src/state/FinanceDataContext.tsx` | `FinanceDataProvider`, `useFinanceData`, `GoalUpsertInput` | Estado global de PDFs, histórico legado, transações, regras, overrides, metas (CRUD + fotos) e sync Drive |
 | `src/components/auth/LoginGate.tsx` / `.css` | `LoginGate` | Tela de acesso seguro com botão Google |
 | `src/components/layout/FloatingDock.tsx` / `.css` | `FloatingDock` | Barra flutuante de vidro (topo desktop, base mobile com menu `Mais`) |
 | `src/components/layout/AppShell.tsx` | `AppShell` | Estrutura principal que envolve navegação + página ativa |
@@ -84,9 +86,13 @@
 | `src/features/compare/ComparePage.tsx` / `.css` | `ComparePage` | Comparativo Período A vs B com Auto-Sinc, slider, evolução de saldo e variações |
 | `src/features/installments/InstallmentsTimelineChart.tsx` | `InstallmentsTimelineChart` | Gráfico escalonado de parcelas futuras comprometidas |
 | `src/features/installments/InstallmentsPage.tsx` / `.css` | `InstallmentsPage` | Controle de compras parceladas com KPIs, busca, progresso e auditoria por fatura |
+| `src/features/goals/GoalCoverImage.tsx` | `GoalCoverImage`, `GOAL_ICON_MAP` | Capa de meta com blob Drive/IndexedDB, link HTTPS com fallback ou ícone Lucide |
+| `src/features/goals/GoalFormModal.tsx` | `GoalFormModal` | Modal Liquid Glass de criação/edição de meta com `Vincular ao Saldo Real` e capa (`Foto`/`Link`/`Ícone`) |
+| `src/features/goals/SimulatorsPanel.tsx` | `SimulatorsPanel` | Simulador de Viagem + Calculadora FIRE (pré-preenchida com dados reais) com criação direta de meta |
+| `src/features/goals/GoalsPage.tsx` / `.css` | `GoalsPage` | Runway sempre visível no topo, abas `Objetivos` e `Simuladores`, aporte rápido e filtros |
 | `src/features/upload/UploadAndSyncPage.tsx` / `.css` | `UploadAndSyncPage` | Sync Drive (+ badge histórico), dropzone PDF, Transações, Regras e Arquivos no Drive |
 | `src/features/settings/SettingsPage.tsx` / `.css` | `SettingsPage` | Tema, Liquid Glass, mês fiscal, `cardFiscalBasis`, regras, pastas e planilha legado |
-| `src/features/planned/PlannedModulePage.tsx` / `.css` | `PlannedModulePage` | Card-blueprint minimalista para módulos previstos de `v0.6.0` a `v0.7.0` |
+| `src/features/planned/PlannedModulePage.tsx` / `.css` | `PlannedModulePage` | Card-blueprint minimalista para módulos previstos em `v0.7.0` |
 
 ## Testes & Automação
 
@@ -104,6 +110,7 @@
 | `src/test/reportStats.test.ts` | Testa filtro 12m, mensal/trimestral, fontes, carry-forward e continuidade da projeção |
 | `src/test/compareStats.test.ts` | Testa virada de ano, A vs B mensal/trimestral/anual, % seguro e diferenças por categoria |
 | `src/test/installmentStats.test.ts` | Testa agrupamento `XX/YY`, compras iguais simultâneas, quitação automática e liberações |
+| `src/test/goalStats.test.ts` | Testa Runway (`lifestyle`/`essential`, quarentena e `sequence`), projeção composta, Viagem, FIRE e `mergeGoals` com *tombstones* |
 | `src/test/categorizer.test.ts` | Testa regras, prioridade, overrides manuais e detecção dinâmica do titular |
 | `src/test/driveAndSync.test.ts` | Testa listagem `mimeType='application/pdf'` e merge por `updatedAt` |
 | `.github/workflows/ci.yml` | Roda `typecheck`, `test:run` e `build` em todo Pull Request (Node 24) |

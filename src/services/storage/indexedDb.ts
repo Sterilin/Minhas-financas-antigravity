@@ -2,17 +2,21 @@ import { DEFAULT_CATEGORY_RULES } from '@/services/categorizer/defaultRules';
 import type {
   CachedParsedFile,
   CategoryRule,
+  FinancialGoal,
   ManualTransactionOverride,
 } from '@/types/schemas';
 
 const DB_NAME = 'mf_pro_cache_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_FILES = 'parsedFiles';
 const STORE_META = 'meta';
+const STORE_GOAL_IMAGES = 'goalImages';
 
 export interface LocalFinanceMeta {
   categoryRules: CategoryRule[];
   manualOverrides: Record<string, ManualTransactionOverride>;
+  goals: FinancialGoal[];
+  goalImagesFolderId: string | null;
   lastSyncedAt: string | null;
   syncFolderId: string | null;
   syncFileId: string | null;
@@ -22,6 +26,8 @@ export interface LocalFinanceMeta {
 export const DEFAULT_LOCAL_META: LocalFinanceMeta = {
   categoryRules: DEFAULT_CATEGORY_RULES,
   manualOverrides: {},
+  goals: [],
+  goalImagesFolderId: null,
   lastSyncedAt: null,
   syncFolderId: null,
   syncFileId: null,
@@ -30,6 +36,7 @@ export const DEFAULT_LOCAL_META: LocalFinanceMeta = {
 
 // Fallback em memória caso IndexedDB não esteja disponível (ex.: jsdom ou aba anônima restrita)
 const memoryFiles = new Map<string, CachedParsedFile>();
+const memoryGoalImages = new Map<string, Blob>();
 let memoryMeta: LocalFinanceMeta = { ...DEFAULT_LOCAL_META };
 
 function hasIndexedDb(): boolean {
@@ -46,6 +53,9 @@ function openDatabase(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORE_META)) {
         db.createObjectStore(STORE_META);
+      }
+      if (!db.objectStoreNames.contains(STORE_GOAL_IMAGES)) {
+        db.createObjectStore(STORE_GOAL_IMAGES, { keyPath: 'key' });
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -130,7 +140,10 @@ export async function replaceAllParsedFiles(files: CachedParsedFile[]): Promise<
 
 export async function loadLocalMeta(): Promise<LocalFinanceMeta> {
   if (!hasIndexedDb()) {
-    return { ...memoryMeta };
+    return {
+      ...memoryMeta,
+      goals: Array.isArray(memoryMeta.goals) ? memoryMeta.goals : [],
+    };
   }
   const db = await openDatabase();
   try {
@@ -147,6 +160,8 @@ export async function loadLocalMeta(): Promise<LocalFinanceMeta> {
       ...raw,
       categoryRules: Array.isArray(raw.categoryRules) ? raw.categoryRules : DEFAULT_CATEGORY_RULES,
       manualOverrides: raw.manualOverrides ?? {},
+      goals: Array.isArray(raw.goals) ? raw.goals : [],
+      goalImagesFolderId: raw.goalImagesFolderId ?? null,
     };
   } finally {
     db.close();
@@ -163,6 +178,60 @@ export async function saveLocalMeta(meta: LocalFinanceMeta): Promise<void> {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction(STORE_META, 'readwrite');
       tx.objectStore(STORE_META).put(meta, 'state');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function saveGoalImageBlob(key: string, blob: Blob): Promise<void> {
+  if (!hasIndexedDb()) {
+    memoryGoalImages.set(key, blob);
+    return;
+  }
+  const db = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_GOAL_IMAGES, 'readwrite');
+      tx.objectStore(STORE_GOAL_IMAGES).put({ key, blob });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+  } finally {
+    db.close();
+  }
+}
+
+export async function loadGoalImageBlob(key: string): Promise<Blob | null> {
+  if (!hasIndexedDb()) {
+    return memoryGoalImages.get(key) ?? null;
+  }
+  const db = await openDatabase();
+  try {
+    const entry = await new Promise<{ key: string; blob: Blob } | undefined>((resolve, reject) => {
+      const tx = db.transaction(STORE_GOAL_IMAGES, 'readonly');
+      const req = tx.objectStore(STORE_GOAL_IMAGES).get(key);
+      req.onsuccess = () => resolve(req.result as { key: string; blob: Blob } | undefined);
+      req.onerror = () => reject(req.error);
+    });
+    return entry?.blob ?? null;
+  } finally {
+    db.close();
+  }
+}
+
+export async function deleteGoalImageBlob(key: string): Promise<void> {
+  if (!hasIndexedDb()) {
+    memoryGoalImages.delete(key);
+    return;
+  }
+  const db = await openDatabase();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_GOAL_IMAGES, 'readwrite');
+      tx.objectStore(STORE_GOAL_IMAGES).delete(key);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });

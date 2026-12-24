@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.5.1" },
+    "appVersion": { "type": "string", "const": "0.6.0" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -76,6 +76,12 @@
           "tag": "v0.5.1",
           "date": "2026-12-24",
           "summary": "Auditoria do histórico legado: células de data usadas como valor (R$ 46 mil falsos) vão para quarentena, nova aba Auditoria em Dados (valores suspeitos + saldo calculado x oficial dos PDFs), transferências entre minhas contas ignoradas, Pix enviado/recebido de terceiros contados, desempate de saldo no mesmo dia e planilha legado corrigida."
+        },
+        {
+          "version": "0.6.0",
+          "tag": "v0.6.0",
+          "date": "2026-12-24",
+          "summary": "Metas & Saúde Financeira: Runway de emergência (Padrão de Vida 6m ou Essencial Custos Fixos), objetivos editáveis sincronizados em minhas-financas-sync.json (merge seguro updatedAt + deletedAt), fotos privadas comprimidas em Imagens das Metas/ no Drive com cache IndexedDB, vínculo opcional ao Saldo Real, Simulador de Viagem e Calculadora FIRE."
         }
       ]
     }

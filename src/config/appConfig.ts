@@ -1,6 +1,6 @@
 import type { DriveFolderConfig, UserSettings } from '@/types/schemas';
 
-export const APP_VERSION = '0.5.1';
+export const APP_VERSION = '0.6.0';
 
 export const SCHEMA_COUNT = 7;
 
@@ -22,6 +22,8 @@ export const SETTINGS_STORAGE_KEY = 'mf_pro_settings_v1';
 export const SYNC_FILE_NAME = 'minhas-financas-sync.json';
 
 export const DEFAULT_SYNC_FOLDER_NAME = 'Minhas Finanças Pro (Backup)';
+
+export const GOAL_IMAGES_SUBFOLDER_NAME = 'Imagens das Metas';
 
 export const DEFAULT_LEGACY_SHEET_NAME = 'Historico-Legado-2019-2025';
 
