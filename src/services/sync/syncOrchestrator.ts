@@ -13,6 +13,7 @@ import { parsePdfBuffer, type ParsedPdfResult } from '@/services/pdf';
 import type {
   CachedParsedFile,
   CategoryRule,
+  FinancialGoal,
   ManualTransactionOverride,
   SyncProgress,
   SyncStateFile,
@@ -43,6 +44,46 @@ export function mergeManualOverrides(
   return merged;
 }
 
+/**
+ * Une metas de dois dispositivos (PC ↔ celular) comparando `updatedAt` (ou `createdAt`),
+ * preservando tombstones `deletedAt` para que exclusões também sincronizem sem perder dados.
+ */
+export function mergeGoals(
+  local: FinancialGoal[],
+  remote: FinancialGoal[],
+): FinancialGoal[] {
+  const map = new Map<string, FinancialGoal>();
+  const getTs = (g: FinancialGoal): string => g.updatedAt ?? g.createdAt ?? '';
+
+  for (const g of local) {
+    map.set(g.id, g);
+  }
+  for (const rg of remote) {
+    const existing = map.get(rg.id);
+    if (!existing || getTs(rg) >= getTs(existing)) {
+      map.set(rg.id, rg);
+    }
+  }
+
+  return Array.from(map.values()).sort((a, b) => {
+    const tsA = a.createdAt ?? a.updatedAt ?? '';
+    const tsB = b.createdAt ?? b.updatedAt ?? '';
+    return tsA.localeCompare(tsB);
+  });
+}
+
+export function pruneOldGoalTombstones(
+  goals: FinancialGoal[],
+  maxAgeDays = 90,
+): FinancialGoal[] {
+  const cutoffMs = Date.now() - maxAgeDays * 86_400_000;
+  return goals.filter((g) => {
+    if (!g.deletedAt) return true;
+    const deletedMs = Date.parse(g.deletedAt);
+    return Number.isNaN(deletedMs) || deletedMs >= cutoffMs;
+  });
+}
+
 export interface IncrementalSyncResult {
   files: CachedParsedFile[];
   errors: Array<{ fileName: string; message: string }>;
@@ -52,6 +93,7 @@ export interface IncrementalSyncResult {
   syncFolderId: string;
   syncFileId: string | null;
   remoteState: SyncStateFile | null;
+  remoteIsNewer: boolean;
   syncedAt: string;
 }
 
@@ -75,14 +117,14 @@ export async function syncDriveIncremental(
   const syncFolderId = await findOrCreateSyncFolder(accessToken, settings.syncFolderName);
   let syncFileId: string | null = null;
   let remoteState: SyncStateFile | null = null;
+  let remoteIsNewer = false;
 
   try {
     const remote = await readSyncStateFile(accessToken, syncFolderId);
     if (remote) {
       syncFileId = remote.fileId;
-      if (!localSyncUpdatedAt || remote.state.updatedAt >= localSyncUpdatedAt) {
-        remoteState = remote.state;
-      }
+      remoteState = remote.state;
+      remoteIsNewer = !localSyncUpdatedAt || remote.state.updatedAt >= localSyncUpdatedAt;
     }
   } catch {
     // Continua sincronizando os PDFs mesmo se o JSON de backup ainda não estiver legível
@@ -253,6 +295,7 @@ export async function syncDriveIncremental(
     syncFolderId,
     syncFileId,
     remoteState,
+    remoteIsNewer,
     syncedAt,
   };
 }
@@ -320,6 +363,7 @@ export async function pushSyncStateToDrive(
   manualOverrides: Record<string, ManualTransactionOverride>,
   syncFolderId: string | null,
   syncFileId: string | null,
+  goals: FinancialGoal[] = [],
 ): Promise<{ syncFolderId: string; syncFileId: string; updatedAt: string }> {
   const folderId =
     syncFolderId ?? (await findOrCreateSyncFolder(accessToken, settings.syncFolderName));
@@ -330,6 +374,7 @@ export async function pushSyncStateToDrive(
     settings,
     categoryRules,
     manualOverrides,
+    goals: pruneOldGoalTombstones(goals),
   };
   const fileId = await writeSyncStateFile(accessToken, folderId, syncFileId, payload);
   return { syncFolderId: folderId, syncFileId: fileId, updatedAt };

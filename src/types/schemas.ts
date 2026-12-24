@@ -150,6 +150,12 @@ export interface FinancialGoal {
   priority: GoalPriority;
   icon?: string;
   imageUrl?: string;
+  imageDriveFileId?: string;
+  trackRealBalance?: boolean;
+  notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  deletedAt?: string;
 }
 
 export interface PdfChecksumResult {

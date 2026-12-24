@@ -272,3 +272,103 @@ export async function exportSheetAsXlsx(
   return res.arrayBuffer();
 }
 
+export async function findOrCreateSubfolder(
+  accessToken: string,
+  parentFolderId: string,
+  folderName: string,
+): Promise<string> {
+  const q = encodeURIComponent(
+    `'${escapeQueryLiteral(parentFolderId)}' in parents and name='${escapeQueryLiteral(folderName)}' and mimeType='application/vnd.google-apps.folder' and trashed=false`,
+  );
+  const res = await fetch(`${DRIVE_API_BASE}/files?q=${q}&fields=files(id,name)&pageSize=5`, {
+    headers: authHeaders(accessToken),
+  });
+  if (!res.ok) {
+    throw new Error(`Falha ao localizar subpasta no Drive (${res.status}).`);
+  }
+  const data = (await res.json()) as { files?: Array<{ id: string; name: string }> };
+  if (data.files && data.files.length > 0) {
+    return data.files[0].id;
+  }
+
+  const createRes = await fetch(`${DRIVE_API_BASE}/files?fields=id,name`, {
+    method: 'POST',
+    headers: {
+      ...authHeaders(accessToken),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      name: folderName,
+      mimeType: 'application/vnd.google-apps.folder',
+      parents: [parentFolderId],
+    }),
+  });
+  if (!createRes.ok) {
+    throw new Error(`Falha ao criar subpasta de imagens no Drive (${createRes.status}).`);
+  }
+  const created = (await createRes.json()) as { id: string };
+  return created.id;
+}
+
+export async function uploadImageToFolder(
+  accessToken: string,
+  folderId: string,
+  fileName: string,
+  blob: Blob,
+  mimeType: string,
+): Promise<DriveFileMeta> {
+  const metadata = {
+    name: fileName,
+    mimeType,
+    parents: [folderId],
+  };
+
+  const form = new FormData();
+  form.append('metadata', new Blob([JSON.stringify(metadata)], { type: 'application/json' }));
+  form.append('file', blob, fileName);
+
+  const res = await fetch(
+    `${DRIVE_UPLOAD_BASE}/files?uploadType=multipart&fields=id,name,mimeType,modifiedTime,size`,
+    {
+      method: 'POST',
+      headers: authHeaders(accessToken),
+      body: form,
+    },
+  );
+  if (!res.ok) {
+    throw new Error(`Falha ao salvar foto da meta no Google Drive (${res.status}).`);
+  }
+  return (await res.json()) as DriveFileMeta;
+}
+
+export async function downloadFileBlob(
+  accessToken: string,
+  fileId: string,
+): Promise<Blob> {
+  const res = await fetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}?alt=media`, {
+    headers: authHeaders(accessToken),
+  });
+  if (!res.ok) {
+    throw new Error(`Falha ao baixar imagem do Google Drive (${res.status}).`);
+  }
+  return res.blob();
+}
+
+export async function trashDriveFile(
+  accessToken: string,
+  fileId: string,
+): Promise<void> {
+  const res = await fetch(`${DRIVE_API_BASE}/files/${encodeURIComponent(fileId)}`, {
+    method: 'PATCH',
+    headers: {
+      ...authHeaders(accessToken),
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ trashed: true }),
+  });
+  if (!res.ok && res.status !== 404) {
+    throw new Error(`Falha ao mover imagem antiga para a Lixeira do Drive (${res.status}).`);
+  }
+}
+
+

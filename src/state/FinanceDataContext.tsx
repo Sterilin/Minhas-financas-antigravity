@@ -8,20 +8,31 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { GOAL_IMAGES_SUBFOLDER_NAME } from '@/config/appConfig';
 import { applyCategorization } from '@/services/categorizer/categorizer';
 import { DEFAULT_CATEGORY_RULES } from '@/services/categorizer/defaultRules';
+import {
+  findOrCreateSubfolder,
+  findOrCreateSyncFolder,
+  trashDriveFile,
+  uploadImageToFolder,
+} from '@/services/drive/driveClient';
+import { compressGoalImage } from '@/services/goals/goalImages';
 import { mergePdfAndLegacyTransactions } from '@/services/legacy/mergeSources';
 import type { ParsedPdfResult } from '@/services/pdf';
 import {
+  deleteGoalImageBlob,
   loadAllParsedFiles,
   loadLocalMeta,
   replaceAllParsedFiles,
+  saveGoalImageBlob,
   saveLocalMeta,
   saveParsedFile,
 } from '@/services/storage/indexedDb';
 import {
   buildCachedFileRecord,
   getFolderIdForSource,
+  mergeGoals,
   mergeManualOverrides,
   pushSyncStateToDrive,
   syncDriveIncremental,
@@ -33,12 +44,17 @@ import type {
   AuditDecisionKind,
   CachedParsedFile,
   CategoryRule,
+  FinancialGoal,
   ManualTransactionOverride,
   RawParsedTransaction,
   SyncProgress,
   SyncStatus,
   Transaction,
 } from '@/types/schemas';
+
+export type GoalUpsertInput = Omit<FinancialGoal, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'> & {
+  id?: string;
+};
 
 interface SyncErrorItem {
   fileName: string;
@@ -53,6 +69,7 @@ interface FinanceDataContextValue {
   rawTransactions: RawParsedTransaction[];
   categoryRules: CategoryRule[];
   manualOverrides: Record<string, ManualTransactionOverride>;
+  goals: FinancialGoal[];
   syncStatus: SyncStatus;
   syncProgress: SyncProgress;
   syncErrors: SyncErrorItem[];
@@ -68,6 +85,13 @@ interface FinanceDataContextValue {
   setTransactionCategory: (txId: string, category: string) => void;
   setTransactionIgnored: (txId: string, isIgnored: boolean) => void;
   setAuditDecision: (txId: string, decision: AuditDecisionKind | null, correctedAmount?: number) => void;
+  saveGoal: (
+    input: GoalUpsertInput,
+    newImageFile?: File | null,
+    removeImage?: boolean,
+  ) => Promise<FinancialGoal>;
+  addGoalContribution: (goalId: string, amount: number) => void;
+  deleteGoal: (goalId: string) => Promise<void>;
   loadDevSampleData: () => void;
 }
 
@@ -256,6 +280,50 @@ function createDevFixtureFiles(): CachedParsedFile[] {
   ];
 }
 
+function createDevSampleGoals(): FinancialGoal[] {
+  const now = new Date().toISOString();
+  return [
+    {
+      id: 'dev_goal_emergency',
+      title: 'Reserva de Emergência',
+      targetAmount: 150000,
+      currentAmount: 0,
+      monthlyContribution: 2500,
+      annualYieldPct: 10,
+      priority: 'alta',
+      icon: 'shield',
+      trackRealBalance: true,
+      notes: 'Vinculada automaticamente ao Saldo Real consolidado (Bradesco + Santander).',
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'dev_goal_trip',
+      title: 'Viagem Férias de Verão',
+      targetAmount: 12000,
+      currentAmount: 4200,
+      monthlyContribution: 850,
+      annualYieldPct: 8.5,
+      priority: 'media',
+      icon: 'plane',
+      notes: 'Hospedagem, alimentação e passeios com margem de segurança.',
+      createdAt: now,
+      updatedAt: now,
+    },
+    {
+      id: 'dev_goal_laptop',
+      title: 'Upgrade Notebook Pro',
+      targetAmount: 9500,
+      currentAmount: 6800,
+      monthlyContribution: 600,
+      priority: 'baixa',
+      icon: 'laptop',
+      createdAt: now,
+      updatedAt: now,
+    },
+  ];
+}
+
 export function FinanceDataProvider({ children }: { children: ReactNode }) {
   const { status: authStatus, accessToken, user, isDevPreview } = useAuth();
   const { settings, replaceSettings } = useSettings();
@@ -263,6 +331,8 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
   const [parsedFiles, setParsedFiles] = useState<CachedParsedFile[]>([]);
   const [categoryRules, setCategoryRules] = useState<CategoryRule[]>(DEFAULT_CATEGORY_RULES);
   const [manualOverrides, setManualOverrides] = useState<Record<string, ManualTransactionOverride>>({});
+  const [allGoals, setAllGoals] = useState<FinancialGoal[]>([]);
+  const [goalImagesFolderId, setGoalImagesFolderId] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [syncFolderId, setSyncFolderId] = useState<string | null>(null);
   const [syncFileId, setSyncFileId] = useState<string | null>(null);
@@ -277,6 +347,8 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
   const syncInFlightRef = useRef(false);
   const parsedFilesRef = useRef<CachedParsedFile[]>([]);
   parsedFilesRef.current = parsedFiles;
+  const allGoalsRef = useRef<FinancialGoal[]>([]);
+  allGoalsRef.current = allGoals;
 
   // 1. Hidrata cache local (IndexedDB) ao montar
   useEffect(() => {
@@ -288,6 +360,8 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         setParsedFiles(files);
         setCategoryRules(meta.categoryRules);
         setManualOverrides(meta.manualOverrides);
+        setAllGoals(meta.goals ?? []);
+        setGoalImagesFolderId(meta.goalImagesFolderId ?? null);
         setLastSyncedAt(meta.lastSyncedAt);
         setSyncFolderId(meta.syncFolderId);
         setSyncFileId(meta.syncFileId);
@@ -310,14 +384,26 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     void saveLocalMeta({
       categoryRules,
       manualOverrides,
+      goals: allGoals,
+      goalImagesFolderId,
       lastSyncedAt,
       syncFolderId,
       syncFileId,
       syncUpdatedAt: backupUpdatedAt,
     });
-  }, [isCacheReady, categoryRules, manualOverrides, lastSyncedAt, syncFolderId, syncFileId, backupUpdatedAt]);
+  }, [
+    isCacheReady,
+    categoryRules,
+    manualOverrides,
+    allGoals,
+    goalImagesFolderId,
+    lastSyncedAt,
+    syncFolderId,
+    syncFileId,
+    backupUpdatedAt,
+  ]);
 
-  // 3. Sincronização incremental com Google Drive (PDFs + Planilha Histórico Legado)
+  // 3. Sincronização incremental com Google Drive (PDFs + Planilha Histórico Legado + Metas)
   const syncDrive = useCallback(
     async (options?: { forceReprocess?: boolean }) => {
       if (!accessToken || isDevPreview || syncInFlightRef.current) return;
@@ -343,17 +429,24 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         setSyncErrors(result.errors);
 
         if (result.remoteState) {
-          replaceSettings(result.remoteState.settings);
-          setCategoryRules(
-            Array.isArray(result.remoteState.categoryRules)
-              ? result.remoteState.categoryRules
-              : DEFAULT_CATEGORY_RULES,
-          );
+          // Sempre mescla ajustes manuais e metas com segurança (por updatedAt/deletedAt)
           setManualOverrides((prev) =>
             mergeManualOverrides(prev, result.remoteState?.manualOverrides ?? {}),
           );
-          setBackupUpdatedAt(result.remoteState.updatedAt);
-          isDirtyRef.current = false;
+          if (Array.isArray(result.remoteState.goals)) {
+            setAllGoals((prev) => mergeGoals(prev, result.remoteState?.goals ?? []));
+          }
+
+          if (result.remoteIsNewer) {
+            replaceSettings(result.remoteState.settings);
+            setCategoryRules(
+              Array.isArray(result.remoteState.categoryRules)
+                ? result.remoteState.categoryRules
+                : DEFAULT_CATEGORY_RULES,
+            );
+            setBackupUpdatedAt(result.remoteState.updatedAt);
+            isDirtyRef.current = false;
+          }
         }
 
         setSyncStatus(result.errors.length > 0 ? 'error' : 'synced');
@@ -392,7 +485,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     }
   }, [isCacheReady, authStatus, accessToken, isDevPreview, syncDrive]);
 
-  // 5. Push com debounce de configurações/regras/ajustes para minhas-financas-sync.json
+  // 5. Push com debounce de configurações/regras/ajustes/metas para minhas-financas-sync.json
   useEffect(() => {
     if (
       !isCacheReady ||
@@ -412,6 +505,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         manualOverrides,
         syncFolderId,
         syncFileId,
+        allGoals,
       )
         .then((res) => {
           setSyncFolderId(res.syncFolderId);
@@ -433,6 +527,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     settings,
     categoryRules,
     manualOverrides,
+    allGoals,
     syncFolderId,
     syncFileId,
   ]);
@@ -474,6 +569,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     if (!import.meta.env.DEV) return;
     const sample = createDevFixtureFiles();
     setParsedFiles(sample);
+    setAllGoals((prev) => (prev.length > 0 ? prev : createDevSampleGoals()));
     setLastSyncedAt(new Date().toISOString());
   }, []);
 
@@ -548,6 +644,151 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const trashOldGoalImageIfAny = useCallback(
+    async (oldFileId?: string) => {
+      if (!oldFileId) return;
+      await deleteGoalImageBlob(oldFileId).catch(() => {});
+      if (accessToken && !isDevPreview && !oldFileId.startsWith('local_img_')) {
+        await trashDriveFile(accessToken, oldFileId).catch(() => {});
+      }
+    },
+    [accessToken, isDevPreview],
+  );
+
+  const saveGoal = useCallback(
+    async (
+      input: GoalUpsertInput,
+      newImageFile?: File | null,
+      removeImage?: boolean,
+    ): Promise<FinancialGoal> => {
+      const now = new Date().toISOString();
+      const existing = input.id
+        ? allGoalsRef.current.find((g) => g.id === input.id)
+        : undefined;
+      const id =
+        existing?.id ??
+        input.id ??
+        `goal_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      let nextImageDriveFileId = removeImage ? undefined : (input.imageDriveFileId ?? existing?.imageDriveFileId);
+      let nextImageUrl = removeImage ? undefined : input.imageUrl;
+
+      if (newImageFile) {
+        const compressed = await compressGoalImage(newImageFile, 900, 0.82);
+        const safeName = `meta-${id}-${Date.now()}.${compressed.extension}`;
+        let uploadedKey = `local_img_${id}_${Date.now()}`;
+
+        if (accessToken && !isDevPreview) {
+          const parentFolderId =
+            syncFolderId ?? (await findOrCreateSyncFolder(accessToken, settings.syncFolderName));
+          if (!syncFolderId) setSyncFolderId(parentFolderId);
+
+          const imagesFolderId =
+            goalImagesFolderId ??
+            (await findOrCreateSubfolder(accessToken, parentFolderId, GOAL_IMAGES_SUBFOLDER_NAME));
+          if (!goalImagesFolderId) setGoalImagesFolderId(imagesFolderId);
+
+          const uploaded = await uploadImageToFolder(
+            accessToken,
+            imagesFolderId,
+            safeName,
+            compressed.blob,
+            compressed.mimeType,
+          );
+          uploadedKey = uploaded.id;
+        }
+
+        await saveGoalImageBlob(uploadedKey, compressed.blob);
+        if (existing?.imageDriveFileId && existing.imageDriveFileId !== uploadedKey) {
+          await trashOldGoalImageIfAny(existing.imageDriveFileId);
+        }
+        nextImageDriveFileId = uploadedKey;
+        nextImageUrl = undefined;
+      } else if (
+        existing?.imageDriveFileId &&
+        (removeImage || (nextImageUrl && !nextImageDriveFileId))
+      ) {
+        await trashOldGoalImageIfAny(existing.imageDriveFileId);
+        nextImageDriveFileId = undefined;
+      }
+
+      const savedGoal: FinancialGoal = {
+        id,
+        title: input.title.trim(),
+        targetAmount: Math.max(0.01, Number(input.targetAmount)),
+        currentAmount: input.trackRealBalance ? 0 : Math.max(0, Number(input.currentAmount || 0)),
+        monthlyContribution:
+          input.monthlyContribution !== undefined && input.monthlyContribution > 0
+            ? Number(input.monthlyContribution)
+            : undefined,
+        targetDate: input.targetDate?.trim() || undefined,
+        annualYieldPct:
+          input.annualYieldPct !== undefined && input.annualYieldPct > 0
+            ? Number(input.annualYieldPct)
+            : undefined,
+        priority: input.priority,
+        icon: input.icon?.trim() || 'target',
+        imageUrl: nextImageUrl?.trim() || undefined,
+        imageDriveFileId: nextImageDriveFileId,
+        trackRealBalance: Boolean(input.trackRealBalance),
+        notes: input.notes?.trim() || undefined,
+        createdAt: existing?.createdAt ?? now,
+        updatedAt: now,
+      };
+
+      isDirtyRef.current = true;
+      setAllGoals((prev) => {
+        const exists = prev.some((g) => g.id === savedGoal.id);
+        return exists
+          ? prev.map((g) => (g.id === savedGoal.id ? savedGoal : g))
+          : [...prev, savedGoal];
+      });
+
+      return savedGoal;
+    },
+    [accessToken, isDevPreview, syncFolderId, goalImagesFolderId, settings.syncFolderName, trashOldGoalImageIfAny],
+  );
+
+  const addGoalContribution = useCallback((goalId: string, amount: number) => {
+    const cleanAmount = Number(amount);
+    if (!Number.isFinite(cleanAmount) || cleanAmount === 0) return;
+    isDirtyRef.current = true;
+    const now = new Date().toISOString();
+    setAllGoals((prev) =>
+      prev.map((g) =>
+        g.id === goalId
+          ? {
+              ...g,
+              currentAmount: Math.max(0, Math.round((g.currentAmount + cleanAmount) * 100) / 100),
+              updatedAt: now,
+            }
+          : g,
+      ),
+    );
+  }, []);
+
+  const deleteGoal = useCallback(
+    async (goalId: string) => {
+      const target = allGoalsRef.current.find((g) => g.id === goalId);
+      const now = new Date().toISOString();
+      isDirtyRef.current = true;
+      setAllGoals((prev) =>
+        prev.map((g) =>
+          g.id === goalId ? { ...g, deletedAt: now, updatedAt: now } : g,
+        ),
+      );
+      if (target?.imageDriveFileId) {
+        await trashOldGoalImageIfAny(target.imageDriveFileId);
+      }
+    },
+    [trashOldGoalImageIfAny],
+  );
+
+  const activeGoals = useMemo(
+    () => allGoals.filter((g) => !g.deletedAt),
+    [allGoals],
+  );
+
   const pdfFileCount = useMemo(
     () => parsedFiles.filter((f) => f.origin !== 'legacy_sheet').length,
     [parsedFiles],
@@ -584,6 +825,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       rawTransactions,
       categoryRules,
       manualOverrides,
+      goals: activeGoals,
       syncStatus,
       syncProgress,
       syncErrors,
@@ -599,6 +841,9 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       setTransactionCategory,
       setTransactionIgnored,
       setAuditDecision,
+      saveGoal,
+      addGoalContribution,
+      deleteGoal,
       loadDevSampleData,
     }),
     [
@@ -609,6 +854,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       rawTransactions,
       categoryRules,
       manualOverrides,
+      activeGoals,
       syncStatus,
       syncProgress,
       syncErrors,
@@ -624,6 +870,9 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       setTransactionCategory,
       setTransactionIgnored,
       setAuditDecision,
+      saveGoal,
+      addGoalContribution,
+      deleteGoal,
       loadDevSampleData,
     ],
   );

@@ -90,15 +90,15 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     label: 'Metas',
     shortLabel: 'Metas',
     plannedVersion: 'v0.6.0',
-    status: 'planned',
+    status: 'active',
     schema: 'schemas/goal.schema.json',
     description:
-      'Cobertura de emergência (Runway), objetivos editáveis direto no site (sem Google Sheets) e simulador de viagem interativo.',
+      'Cobertura de emergência (Runway), objetivos editáveis com fotos privadas no Drive (sem planilha), Simulador de Viagem e Calculadora FIRE.',
     features: [
-      'Runway de Emergência com faixas Crítico, Saudável (6 meses) e Excelente (12+)',
-      'Cadastro e edição de objetivos com prioridade e rendimento estimado',
-      'Filtro por prioridade (Alta, Média e Baixa)',
-      'Simulador de Viagem (por aporte mensal ou data limite + margem de segurança)',
+      'Runway de Emergência (Padrão de Vida 6m ou Essencial Custos Fixos)',
+      'Objetivos sincronizados no Drive com fotos privadas, rendimento % a.a. e vínculo opcional ao Saldo Real',
+      'Aporte rápido inline e filtro por prioridade (Alta, Média e Baixa)',
+      'Simulador de Viagem e Calculadora FIRE com criação direta de meta',
     ],
   },
   {
@@ -183,16 +183,16 @@ export const ROADMAP_MILESTONES: RoadmapMilestone[] = [
   {
     version: 'v0.6.0',
     title: 'Metas & Simuladores',
-    summary: 'Runway de emergência, objetivos sem planilha e simulador de viagem.',
+    summary: 'Runway de emergência, objetivos com fotos privadas no Drive, Simulador de Viagem e FIRE.',
     targetModule: 'goals',
-    state: 'next',
+    state: 'done',
   },
   {
     version: 'v0.7.0',
     title: 'Dados & Auditoria',
     summary: 'Raio-X fiscal, tabelas completas com busca, edição inline e backup JSON.',
     targetModule: 'data',
-    state: 'upcoming',
+    state: 'next',
   },
 ];
 
