@@ -2,7 +2,7 @@
 
 Aplicativo pessoal de organização financeira reconstruído do zero com **React + TypeScript + Vite + CSS Modular (Apple Liquid Glass)**, **Login Google OAuth obrigatório** e integração direta com o **Google Drive** (zero dados financeiros no repositório).
 
-> **Versão atual:** `v0.3.0` — Resumo completo (Saldo Real, 4 KPIs, Raízes do Consumo 12m, Pareto 80/20, Clima Diário interativo) e histórico legado 2019–2025 via cópia privada no Google Drive.
+> **Versão atual:** `v0.4.0` — Relatórios multi-ano com filtros avançados (`12 Meses`, `Todos`, `Mensal`/`Trimestral`, Fonte e seleção por período), Fluxo de Caixa Detalhado e projeção estatística **Holt-Winters Aditivo** real (95% confiança).
 > **Publicado em:** https://sterilin.github.io/Minhas-financas-antigravity/
 
 ## Navegação Rápida

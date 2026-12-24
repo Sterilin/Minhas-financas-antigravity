@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.3.0" },
+    "appVersion": { "type": "string", "const": "0.4.0" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -58,6 +58,12 @@
           "tag": "v0.3.0",
           "date": "2026-12-23",
           "summary": "Resumo completo (Saldo Real, 4 KPIs com Renda Disponível corrigida, Raízes do Consumo 12m, Pareto 80/20, Clima Diário interativo e Últimas Transações) + histórico legado 2019–2025 via cópia privada no Google Drive sem sobreposição com os PDFs de 2026."
+        },
+        {
+          "version": "0.4.0",
+          "tag": "v0.4.0",
+          "date": "2026-12-24",
+          "summary": "Relatórios completos com filtros avançados multi-ano (12 Meses, Todos, Mensal/Trimestral, Fonte e seleção por período), gráfico de Fluxo de Caixa com divisórias de ano e projeção estatística Holt-Winters Aditivo ETS(A,A,A) real com intervalo de confiança 95% e cenários Base/Otimista/Conservador."
         }
       ]
     }

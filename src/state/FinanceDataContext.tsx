@@ -81,8 +81,8 @@ const FinanceDataContext = createContext<FinanceDataContextValue | null>(null);
 function createDevFixtureFiles(): CachedParsedFile[] {
   const now = new Date().toISOString();
   const months: Array<{ y: number; m: number; bm: string; factor: number }> = [];
-  // 14 meses fictícios (Set 2025 → Out 2026) só para teste visual em DEV
-  for (let i = 13; i >= 0; i -= 1) {
+  // 28 meses fictícios (Jul 2024 → Out 2026) com sazonalidade realista só para teste visual em DEV
+  for (let i = 27; i >= 0; i -= 1) {
     let y = 2026;
     let m = 9 - i; // termina em Out/2026 (m=9)
     while (m < 0) {
@@ -90,28 +90,30 @@ function createDevFixtureFiles(): CachedParsedFile[] {
       y -= 1;
     }
     const bm = `${y}-${String(m + 1).padStart(2, '0')}`;
-    months.push({ y, m, bm, factor: 0.85 + ((i * 7) % 5) * 0.08 });
+    const seasonal = m === 11 ? 1.24 : m === 0 || m === 6 ? 1.09 : 0.94 + ((i * 7) % 5) * 0.04;
+    months.push({ y, m, bm, factor: seasonal });
   }
 
   const bradTxs: RawParsedTransaction[] = [];
   const santAccTxs: RawParsedTransaction[] = [];
   const santCardTxs: RawParsedTransaction[] = [];
 
-  let bradBal = 21000;
-  let santBal = 2800;
+  let bradBal = 12000;
+  let santBal = 1800;
 
   for (const { y, m, bm, factor } of months) {
     const mm = String(m + 1).padStart(2, '0');
     const isLegacy = y < 2026;
     const origin = isLegacy ? 'legacy_sheet' : 'pdf';
+    const monthlyIncome = m === 11 ? 7400 : 4800; // 13º salário fictício em dezembro
 
-    bradBal += 4800 - 2000;
+    bradBal += monthlyIncome - 2000;
     bradTxs.push({
       id: `dev_brad_sal_${bm}`,
       date: `${y}-${mm}-28`,
       billingMonth: bm,
       description: 'SALARIO EXEMPLO EMPRESA',
-      amount: 4800,
+      amount: monthlyIncome,
       balanceAfter: bradBal,
       type: 'income',
       source: 'bradesco',
@@ -119,13 +121,14 @@ function createDevFixtureFiles(): CachedParsedFile[] {
       legacyCategory: isLegacy ? 'Salário' : undefined,
     });
 
-    santBal += 2000 - 1250;
+    const rentCost = y === 2024 ? 1180 : y === 2025 ? 1220 : 1250;
+    santBal += 2000 - rentCost;
     santAccTxs.push({
       id: `dev_sant_rent_${bm}`,
       date: `${y}-${mm}-15`,
       billingMonth: bm,
       description: 'ALUGUEL APARTAMENTO EXEMPLO',
-      amount: 1250,
+      amount: rentCost,
       balanceAfter: santBal,
       type: 'expense',
       source: 'santander_account',
@@ -171,7 +174,7 @@ function createDevFixtureFiles(): CachedParsedFile[] {
       referenceMonth: 9,
       billingMonth: '2026-10',
       closingBalance: bradBal,
-      checksum: { matched: true, parsedCredits: 67200, parsedDebits: 28000, parsedBalance: bradBal },
+      checksum: { matched: true, parsedCredits: 139600, parsedDebits: 56000, parsedBalance: bradBal },
       transactions: bradTxs,
       parsedAt: now,
     },

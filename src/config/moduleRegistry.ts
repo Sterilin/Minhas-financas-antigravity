@@ -40,7 +40,7 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     label: 'Relatórios',
     shortLabel: 'Relat.',
     plannedVersion: 'v0.4.0',
-    status: 'planned',
+    status: 'active',
     schema: 'schemas/transaction.schema.json',
     description:
       'Todos os filtros avançados do protótipo antigo combinados com projeção estatística Holt-Winters Aditivo real.',
@@ -171,14 +171,14 @@ export const ROADMAP_MILESTONES: RoadmapMilestone[] = [
     title: 'Relatórios & Projeção',
     summary: 'Filtros avançados multi-ano e modelo Holt-Winters Aditivo com intervalo 95%.',
     targetModule: 'reports',
-    state: 'next',
+    state: 'done',
   },
   {
     version: 'v0.5.0',
     title: 'Comparativo & Parcelas',
     summary: 'Período A vs B com Auto-Sinc/slider + controle automático de parcelamentos.',
     targetModule: 'compare',
-    state: 'upcoming',
+    state: 'next',
   },
   {
     version: 'v0.6.0',
