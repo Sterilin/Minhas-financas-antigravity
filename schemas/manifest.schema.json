@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.5.0" },
+    "appVersion": { "type": "string", "const": "0.5.1" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -70,6 +70,12 @@
           "tag": "v0.5.0",
           "date": "2026-12-24",
           "summary": "Comparativo Período A vs B (Mensal, Trimestral, Anual, Auto Sinc., slider de distância, gráfico divergente, evolução do saldo e variações %) + Controle automático de Parcelas do Cartão Santander com agrupamento inteligente, projeção escalonada e auditoria por fatura."
+        },
+        {
+          "version": "0.5.1",
+          "tag": "v0.5.1",
+          "date": "2026-12-24",
+          "summary": "Auditoria do histórico legado: células de data usadas como valor (R$ 46 mil falsos) vão para quarentena, nova aba Auditoria em Dados (valores suspeitos + saldo calculado x oficial dos PDFs), transferências entre minhas contas ignoradas, Pix enviado/recebido de terceiros contados, desempate de saldo no mesmo dia e planilha legado corrigida."
         }
       ]
     }

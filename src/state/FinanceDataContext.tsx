@@ -30,6 +30,7 @@ import {
 import { useAuth } from '@/state/AuthContext';
 import { useSettings } from '@/state/SettingsContext';
 import type {
+  AuditDecisionKind,
   CachedParsedFile,
   CategoryRule,
   ManualTransactionOverride,
@@ -66,6 +67,7 @@ interface FinanceDataContextValue {
   resetCategoryRules: () => void;
   setTransactionCategory: (txId: string, category: string) => void;
   setTransactionIgnored: (txId: string, isIgnored: boolean) => void;
+  setAuditDecision: (txId: string, decision: AuditDecisionKind | null, correctedAmount?: number) => void;
   loadDevSampleData: () => void;
 }
 
@@ -524,6 +526,28 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const setAuditDecision = useCallback(
+    (txId: string, decision: AuditDecisionKind | null, correctedAmount?: number) => {
+      isDirtyRef.current = true;
+      setManualOverrides((prev) => {
+        const next = { ...prev[txId], updatedAt: new Date().toISOString() };
+        if (decision === null) {
+          delete next.auditDecision;
+          delete next.correctedAmount;
+        } else {
+          next.auditDecision = decision;
+          if (decision === 'corrected' && typeof correctedAmount === 'number') {
+            next.correctedAmount = correctedAmount;
+          } else {
+            delete next.correctedAmount;
+          }
+        }
+        return { ...prev, [txId]: next };
+      });
+    },
+    [],
+  );
+
   const pdfFileCount = useMemo(
     () => parsedFiles.filter((f) => f.origin !== 'legacy_sheet').length,
     [parsedFiles],
@@ -574,6 +598,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       resetCategoryRules,
       setTransactionCategory,
       setTransactionIgnored,
+      setAuditDecision,
       loadDevSampleData,
     }),
     [
@@ -598,6 +623,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       resetCategoryRules,
       setTransactionCategory,
       setTransactionIgnored,
+      setAuditDecision,
       loadDevSampleData,
     ],
   );

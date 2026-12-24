@@ -220,7 +220,7 @@ export function parseBradescoPages(pages: PdfPageData[]): ParsedPdfResult {
 
   // Gera IDs determinísticos (tratando lançamentos idênticos no mesmo dia)
   const occurrenceMap = new Map<string, number>();
-  const transactions: RawParsedTransaction[] = rawRows.map((row) => {
+  const transactions: RawParsedTransaction[] = rawRows.map((row, rowIdx) => {
     const occKey = `${row.dateIso}|${row.description.toLowerCase()}|${row.amount.toFixed(2)}|${row.type}`;
     const occurrenceIndex = occurrenceMap.get(occKey) ?? 0;
     occurrenceMap.set(occKey, occurrenceIndex + 1);
@@ -235,6 +235,7 @@ export function parseBradescoPages(pages: PdfPageData[]): ParsedPdfResult {
       type: row.type,
       source: 'bradesco',
       occurrenceIndex,
+      sequence: rowIdx,
     };
   });
 

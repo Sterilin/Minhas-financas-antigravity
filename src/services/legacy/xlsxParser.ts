@@ -1,4 +1,6 @@
 import { unzipSync, strFromU8 } from 'fflate';
+import { detectAmountOutliers } from '@/services/audit/auditRules';
+import { normalizeLegacyCategory } from '@/services/legacy/legacyCategories';
 import {
   buildDeterministicTxId,
   computeFiscalPeriod,
@@ -10,6 +12,7 @@ import {
 } from '@/services/pdf/pdfUtils';
 import type {
   CachedParsedFile,
+  AuditFlag,
   RawParsedTransaction,
   TransactionInstallment,
   TransactionSource,
@@ -104,17 +107,60 @@ function readSharedStrings(files: Record<string, Uint8Array>): string[] {
   return result;
 }
 
+const BUILTIN_DATE_FMT_IDS = new Set<number>([
+  14, 15, 16, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 45, 46, 47, 50, 51,
+  52, 53, 54, 55, 56, 57, 58,
+]);
+
+/** Índices `s=` (cellXfs) cujo formato numérico representa data/hora. */
+function readDateStyleIndexes(files: Record<string, Uint8Array>): Set<number> {
+  const result = new Set<number>();
+  const bytes = files['xl/styles.xml'];
+  if (!bytes) return result;
+  const doc = parseXml(strFromU8(bytes));
+
+  const customDateFmtIds = new Set<number>();
+  const fmts = doc.getElementsByTagName('numFmt');
+  for (let i = 0; i < fmts.length; i += 1) {
+    const id = Number(fmts[i].getAttribute('numFmtId'));
+    const code = (fmts[i].getAttribute('formatCode') ?? '')
+      .replace(/"[^"]*"/g, '')
+      .replace(/\\./g, '')
+      .replace(/\[[^\]]*\]/g, '');
+    if (/[dmyDMY]/.test(code) && !/[0#]/.test(code)) customDateFmtIds.add(id);
+  }
+
+  const cellXfs = doc.getElementsByTagName('cellXfs')[0];
+  if (!cellXfs) return result;
+  const xfs = cellXfs.getElementsByTagName('xf');
+  for (let i = 0; i < xfs.length; i += 1) {
+    const fmtId = Number(xfs[i].getAttribute('numFmtId') ?? '0');
+    if (BUILTIN_DATE_FMT_IDS.has(fmtId) || customDateFmtIds.has(fmtId)) result.add(i);
+  }
+  return result;
+}
+
+interface SheetRowMeta {
+  /** Número da linha na planilha (1-indexado), para o relatório de auditoria. */
+  excelRow: number;
+  /** Colunas cujo formato é data (valor monetário lido como data = erro de digitação). */
+  dateCols: Set<number>;
+}
+
 function readSheetRows(
   sheetBytes: Uint8Array,
   sharedStrings: string[],
-): string[][] {
+  dateStyles: Set<number>,
+): { rows: string[][]; meta: SheetRowMeta[] } {
   const doc = parseXml(strFromU8(sheetBytes));
   const rowNodes = doc.getElementsByTagName('row');
   const rows: string[][] = [];
+  const meta: SheetRowMeta[] = [];
 
   for (let i = 0; i < rowNodes.length; i += 1) {
     const cells = rowNodes[i].getElementsByTagName('c');
     const values: string[] = [];
+    const dateCols = new Set<number>();
     let hasContent = false;
 
     for (let j = 0; j < cells.length; j += 1) {
@@ -122,6 +168,10 @@ function readSheetRows(
       const ref = cell.getAttribute('r') ?? '';
       const colIdx = ref ? colRefToIndex(ref) : j;
       const cellType = cell.getAttribute('t');
+      const styleIdx = Number(cell.getAttribute('s') ?? '-1');
+      if (dateStyles.has(styleIdx) && cellType !== 's' && cellType !== 'inlineStr') {
+        dateCols.add(colIdx);
+      }
 
       let val = '';
       if (cellType === 'inlineStr') {
@@ -145,10 +195,11 @@ function readSheetRows(
         if (values[idx] === undefined) values[idx] = '';
       }
       rows.push(values);
+      meta.push({ excelRow: Number(rowNodes[i].getAttribute('r') ?? i + 1), dateCols });
     }
   }
 
-  return rows;
+  return { rows, meta };
 }
 
 function parseNumericCell(raw: string): number {
@@ -182,6 +233,7 @@ export function parseLegacyXlsx(
   const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
   const unzipped = unzipSync(bytes);
   const sharedStrings = readSharedStrings(unzipped);
+  const dateStyles = readDateStyleIndexes(unzipped);
 
   const wbBytes = unzipped['xl/workbook.xml'];
   const relsBytes = unzipped['xl/_rels/workbook.xml.rels'];
@@ -223,7 +275,7 @@ export function parseLegacyXlsx(
     const sheetBytes = findZipEntry(unzipped, target);
     if (!sheetBytes) continue;
 
-    const rows = readSheetRows(sheetBytes, sharedStrings);
+    const { rows, meta: rowMeta } = readSheetRows(sheetBytes, sharedStrings, dateStyles);
     if (rows.length < 2) continue;
 
     const headers = rows[0].map((h) => stripDiacritics(h).toLowerCase().trim());
@@ -240,6 +292,7 @@ export function parseLegacyXlsx(
 
     const occurrenceMap = new Map<string, number>();
     const transactions: RawParsedTransaction[] = [];
+    const excelRows: number[] = [];
     let latestDate = '';
     let latestBalance: number | undefined;
     let parsedCredits = 0;
@@ -250,8 +303,26 @@ export function parseLegacyXlsx(
       const dateIso = parseExcelDate(row[idx.date] ?? '');
       if (!dateIso) continue;
 
-      const rawVal = parseNumericCell(row[idx.val] ?? '');
+      let rawVal = parseNumericCell(row[idx.val] ?? '');
       if (!Number.isFinite(rawVal) || rawVal === 0) continue;
+
+      // Auditoria: valor monetário gravado em célula formatada como DATA (ex.: "13.11" lido
+      // como 13/nov). Nunca vira dinheiro bruto: reconstruímos o valor sugerido dia,mês.
+      let audit: AuditFlag | undefined;
+      if (rowMeta[r]?.dateCols.has(idx.val)) {
+        const asDate = parseExcelDate(String(rawVal));
+        const sign = rawVal < 0 ? -1 : 1;
+        const suggested = asDate
+          ? sign * (Number(asDate.slice(8, 10)) + Number(asDate.slice(5, 7)) / 100)
+          : 0;
+        audit = {
+          reason: 'date_format',
+          sheetName,
+          excelRow: rowMeta[r].excelRow,
+          rawValue: `${asDate ? asDate.split('-').reverse().join('/') : String(rawVal)} (célula formatada como data)`,
+        };
+        rawVal = suggested !== 0 ? suggested : 0.01;
+      }
 
       const typeLabel = idx.type >= 0 ? stripDiacritics(row[idx.type] ?? '').toLowerCase() : '';
       let type: 'income' | 'expense';
@@ -275,7 +346,7 @@ export function parseLegacyXlsx(
         idx.installment >= 0 ? parseInstallment(row[idx.installment] ?? '') : undefined;
 
       let balanceAfter: number | undefined;
-      if (idx.balance >= 0) {
+      if (idx.balance >= 0 && !rowMeta[r]?.dateCols.has(idx.balance)) {
         const b = parseNumericCell(row[idx.balance] ?? '');
         if (Number.isFinite(b)) {
           balanceAfter = round2(b);
@@ -320,7 +391,10 @@ export function parseLegacyXlsx(
         sourceFileId: `legacy_sheet:${source}`,
         sourceFileName: `${meta.fileName} (${sheetName})`,
         occurrenceIndex,
+        audit,
+        sequence: r,
       });
+      excelRows.push(rowMeta[r].excelRow);
 
       if (dateIso >= latestDate) {
         latestDate = dateIso;
@@ -329,6 +403,27 @@ export function parseLegacyXlsx(
     }
 
     if (transactions.length === 0) continue;
+
+    // Auditoria 2: valores muito acima do esperado (limite absoluto ou vs. mediana da categoria)
+    const outliers = detectAmountOutliers(
+      transactions
+        .map((t, i) => ({
+          index: i,
+          amount: t.amount,
+          category: normalizeLegacyCategory(t.legacyCategory).category ?? t.legacyCategory ?? '',
+          skip: normalizeLegacyCategory(t.legacyCategory).forceIgnore || t.audit !== undefined,
+        }))
+        .filter((item) => !item.skip),
+    );
+    for (const o of outliers) {
+      transactions[o.index].audit = {
+        reason: o.reason,
+        sheetName,
+        excelRow: excelRows[o.index],
+        rawValue: `R$ ${transactions[o.index].amount.toFixed(2).replace('.', ',')}`,
+        categoryMedian: o.categoryMedian,
+      };
+    }
 
     const refYear = Number(latestDate.slice(0, 4));
     const refMonth = Number(latestDate.slice(5, 7)) - 1;

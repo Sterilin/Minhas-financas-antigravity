@@ -3,6 +3,17 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.5.1] - 2026-12-24
+
+### Corrigido
+- **Gastos falsos de ~R$ 46 mil em abr/mai de 2025:** duas compras de cartão (R$ 13,11 e R$ 8,02) estavam em células da planilha formatadas como **data** e eram lidas como R$ 46.339 e R$ 46.061. O leitor agora detecta o formato de data, nunca o trata como dinheiro e sugere o valor (dia,mês).
+- Planilha `Historico-Legado-2019-2025` corrigida no Drive (2 valores do cartão + Pix recebido de R$ 3.082,00 de 01/12/2025 que faltava no Santander). Backup da versão anterior no Drive.
+- **Transferências:** somente as feitas entre minhas contas (Santander ↔ Bradesco, inclusive `237/2297/…`) são ignoradas. Pix/TED enviados a terceiros voltam a contar como gasto, recebidos de terceiros como receita, e o crédito de salário (`TRANSF SALDO C/SAL`) deixa de ser ignorado. Padrões antigos salvos nas configurações são filtrados automaticamente.
+- **Saldo no mesmo dia:** o último saldo do dia passa a seguir a ordem real do extrato (`sequence`), e não o menor valor.
+
+### Adicionado
+- **Aba `Auditoria` na página Dados:** lista valores suspeitos (célula de data, ≥ R$ 10.000 ou > 10× a mediana da categoria a partir de R$ 5.000) em **quarentena** (fora dos totais) com *Aprovar*, *Corrigir valor* ou *Descartar*, e tabela **saldo calculado × saldo oficial dos PDFs** (só confere, não ajusta).
+
 ## [0.5.0] - 2026-12-24
 
 ### Adicionado

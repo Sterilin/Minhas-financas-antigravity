@@ -229,7 +229,7 @@ export function parseSantanderAccountPages(pages: PdfPageData[]): ParsedPdfResul
   }
 
   const occurrenceMap = new Map<string, number>();
-  const transactions: RawParsedTransaction[] = rawRows.map((row) => {
+  const transactions: RawParsedTransaction[] = rawRows.map((row, rowIdx) => {
     const occKey = `${row.dateIso}|${row.description.toLowerCase()}|${row.amount.toFixed(2)}|${row.type}`;
     const occurrenceIndex = occurrenceMap.get(occKey) ?? 0;
     occurrenceMap.set(occKey, occurrenceIndex + 1);
@@ -251,6 +251,7 @@ export function parseSantanderAccountPages(pages: PdfPageData[]): ParsedPdfResul
       type: row.type,
       source: 'santander_account',
       occurrenceIndex,
+      sequence: rowIdx,
     };
   });
 

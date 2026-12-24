@@ -57,6 +57,21 @@ export interface TransactionInstallment {
   total: number;
 }
 
+export type AuditReason = 'date_format' | 'outlier_abs' | 'outlier_median';
+
+/** Sinal de auditoria: valor suspeito lido do histórico legado (fica em quarentena até decisão). */
+export interface AuditFlag {
+  reason: AuditReason;
+  sheetName: string;
+  excelRow: number;
+  /** Texto do valor original lido (ex.: "13/11/2026 (célula formatada como data)"). */
+  rawValue: string;
+  /** Mediana da categoria (quando o motivo é `outlier_median`). */
+  categoryMedian?: number;
+}
+
+export type AuditDecisionKind = 'approved' | 'corrected' | 'rejected';
+
 export interface RawParsedTransaction {
   id: string;
   date: string;
@@ -73,6 +88,9 @@ export interface RawParsedTransaction {
   sourceFileName?: string;
   occurrenceIndex?: number;
   cardLast4?: string;
+  /** Posição do lançamento dentro do extrato/aba (desempate de saldo no mesmo dia). */
+  sequence?: number;
+  audit?: AuditFlag;
 }
 
 export interface Transaction {
@@ -96,6 +114,10 @@ export interface Transaction {
   sourceFileName?: string;
   occurrenceIndex?: number;
   cardLast4?: string;
+  sequence?: number;
+  audit?: AuditFlag;
+  /** `true` enquanto o valor suspeito não foi aprovado/corrigido na aba Auditoria. */
+  quarantined?: boolean;
 }
 
 export interface CategoryRule {
@@ -110,6 +132,10 @@ export interface CategoryRule {
 export interface ManualTransactionOverride {
   category?: string;
   isIgnored?: boolean;
+  /** Decisão da aba Auditoria para valores suspeitos do histórico legado. */
+  auditDecision?: AuditDecisionKind;
+  /** Valor digitado pelo usuário quando `auditDecision === 'corrected'`. */
+  correctedAmount?: number;
   updatedAt: string;
 }
 

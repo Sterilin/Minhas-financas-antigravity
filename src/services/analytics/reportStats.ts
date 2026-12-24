@@ -1,5 +1,5 @@
 import { MONTHS_SHORT_PT } from '@/config/appConfig';
-import { getLatestPeriod } from '@/services/analytics/dashboardStats';
+import { getLatestPeriod, isLaterEntry } from '@/services/analytics/dashboardStats';
 import {
   computeHoltWintersForecast,
   type HoltWintersResult,
@@ -80,6 +80,8 @@ interface MonthlyBucket {
   activeCount: number;
   endBradesco?: number;
   endBradescoDate?: string;
+  endBradescoSeq?: number;
+  endSantanderSeq?: number;
   endSantander?: number;
   endSantanderDate?: string;
 }
@@ -216,14 +218,16 @@ export function computeReportSummary(
     // Saldo bancário continua sendo rastreado mesmo em linhas ignoradas (ex.: transferência)
     if (tx.balanceAfter !== undefined) {
       if (tx.source === 'bradesco') {
-        if (!bucket.endBradescoDate || tx.date >= bucket.endBradescoDate) {
+        if (isLaterEntry(tx.date, tx.sequence, bucket.endBradescoDate, bucket.endBradescoSeq)) {
           bucket.endBradesco = tx.balanceAfter;
           bucket.endBradescoDate = tx.date;
+          bucket.endBradescoSeq = tx.sequence;
         }
       } else if (tx.source === 'santander_account') {
-        if (!bucket.endSantanderDate || tx.date >= bucket.endSantanderDate) {
+        if (isLaterEntry(tx.date, tx.sequence, bucket.endSantanderDate, bucket.endSantanderSeq)) {
           bucket.endSantander = tx.balanceAfter;
           bucket.endSantanderDate = tx.date;
+          bucket.endSantanderSeq = tx.sequence;
         }
       }
     }

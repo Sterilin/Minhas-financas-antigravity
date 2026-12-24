@@ -91,20 +91,38 @@ export function getLatestPeriod(transactions: Transaction[]): YearMonthPeriod {
   return periods[periods.length - 1];
 }
 
+/**
+ * Decide se um lançamento é "mais recente" que o atual guardado. No mesmo dia usa a posição
+ * (`sequence`) dentro do extrato; sem posição, mantém o critério antigo (o último percorrido vence).
+ */
+export function isLaterEntry(
+  date: string,
+  seq: number | undefined,
+  currentDate: string | undefined,
+  currentSeq: number | undefined,
+): boolean {
+  if (currentDate === undefined || currentDate === '') return true;
+  if (date !== currentDate) return date > currentDate;
+  if (seq !== undefined && currentSeq !== undefined) return seq > currentSeq;
+  return true;
+}
+
 function getLatestBalanceUpTo(
   transactions: Transaction[],
   source: 'bradesco' | 'santander_account',
   endDateIso: string,
 ): { balance: number; date: string | null } {
   let latestDate = '';
+  let latestSeq: number | undefined;
   let latestBalance = 0;
   let found = false;
 
   for (const tx of transactions) {
     if (tx.source !== source || tx.balanceAfter === undefined) continue;
     if (tx.date > endDateIso) continue;
-    if (!found || tx.date >= latestDate) {
+    if (!found || isLaterEntry(tx.date, tx.sequence, latestDate, latestSeq)) {
       latestDate = tx.date;
+      latestSeq = tx.sequence;
       latestBalance = tx.balanceAfter;
       found = true;
     }

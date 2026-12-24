@@ -1,6 +1,6 @@
 import type { DriveFolderConfig, UserSettings } from '@/types/schemas';
 
-export const APP_VERSION = '0.5.0';
+export const APP_VERSION = '0.5.1';
 
 export const SCHEMA_COUNT = 7;
 
@@ -55,7 +55,6 @@ export const DEFAULT_IGNORE_PATTERNS: string[] = [
   'pagamento cartao credito',
   'transf conta',
   'transf. para',
-  'transf saldo c/sal',
   'transf tit',
   'aplicacao',
   'apl.invest',
@@ -65,9 +64,6 @@ export const DEFAULT_IGNORE_PATTERNS: string[] = [
   'resgate inv fac',
   'pix bradesco',
   'pix santander',
-  'transfe pix',
-  'transfe.pix',
-  'pix des',
 ];
 
 export const DEFAULT_SETTINGS: UserSettings = {

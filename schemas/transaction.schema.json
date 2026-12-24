@@ -48,6 +48,19 @@
     "sourceFileId": { "type": "string", "description": "ID do PDF original no Google Drive." },
     "sourceFileName": { "type": "string", "description": "Nome do arquivo PDF original." },
     "occurrenceIndex": { "type": "integer", "minimum": 0 },
+    "sequence": { "type": "integer", "minimum": 0, "description": "Posição do lançamento no extrato/aba (desempate de saldo no mesmo dia)." },
+    "quarantined": { "type": "boolean", "description": "Valor suspeito aguardando decisão na aba Auditoria (fora dos totais)." },
+    "audit": {
+      "type": "object",
+      "required": ["reason", "sheetName", "excelRow", "rawValue"],
+      "properties": {
+        "reason": { "type": "string", "enum": ["date_format", "outlier_abs", "outlier_median"] },
+        "sheetName": { "type": "string" },
+        "excelRow": { "type": "integer", "minimum": 1 },
+        "rawValue": { "type": "string" },
+        "categoryMedian": { "type": "number" }
+      }
+    },
     "cardLast4": { "type": "string", "pattern": "^[0-9]{4}$" }
   }
 }

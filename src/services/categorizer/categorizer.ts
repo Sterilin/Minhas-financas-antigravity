@@ -1,5 +1,5 @@
 import { normalizeLegacyCategory } from '@/services/legacy/legacyCategories';
-import { computeFiscalPeriod, stripDiacritics } from '@/services/pdf/pdfUtils';
+import { computeFiscalPeriod, round2, stripDiacritics } from '@/services/pdf/pdfUtils';
 import type {
   CategoryRule,
   ManualTransactionOverride,
@@ -45,6 +45,25 @@ export function matchesOwnNameTransfer(description: string, userName?: string): 
   );
 }
 
+/**
+ * Padrões antigos que ignoravam QUALQUER Pix/TED enviado ou o crédito de salário.
+ * Desde a v0.5.1 só transferências entre as contas do próprio titular são ignoradas;
+ * configurações salvas antes disso são filtradas aqui para não esconder gastos/receitas reais.
+ */
+export const DEPRECATED_IGNORE_PATTERNS = new Set<string>([
+  'pix des',
+  'transfe pix',
+  'transfe.pix',
+  'transf saldo c/sal',
+]);
+
+/** Referência "banco/agência/" do Bradesco que aparece em Pix recebidos das próprias contas (ex.: `237/2297/…`). */
+const OWN_ACCOUNT_REFS = [/\b237\/2297\//];
+
+export function matchesOwnAccountReference(description: string): boolean {
+  return OWN_ACCOUNT_REFS.some((re) => re.test(description));
+}
+
 export function shouldIgnoreTransaction(
   description: string,
   ignorePatterns: string[],
@@ -53,11 +72,12 @@ export function shouldIgnoreTransaction(
   const normDesc = normalizeText(description);
   if (ignorePatterns.some((pattern) => {
     const normPat = normalizeText(pattern);
+    if (DEPRECATED_IGNORE_PATTERNS.has(normPat)) return false;
     return normPat.length > 0 && normDesc.includes(normPat);
   })) {
     return true;
   }
-  return matchesOwnNameTransfer(description, userName);
+  return matchesOwnAccountReference(description) || matchesOwnNameTransfer(description, userName);
 }
 
 export function doesRuleMatch(description: string, rule: CategoryRule): boolean {
@@ -132,6 +152,14 @@ export function applyCategorization(
       let category: string;
       let categorySource: Transaction['categorySource'];
 
+      // Auditoria: valor suspeito fica em quarentena (fora dos totais) até decisão do usuário
+      const decision = override?.auditDecision;
+      const isQuarantined = raw.audit !== undefined && decision === undefined;
+      let amount = raw.amount;
+      if (raw.audit && decision === 'corrected' && typeof override?.correctedAmount === 'number') {
+        amount = round2(Math.abs(override.correctedAmount));
+      }
+
       if (override?.category) {
         category = override.category;
         categorySource = 'manual';
@@ -149,14 +177,17 @@ export function applyCategorization(
         }
       }
 
-      const isIgnored =
+      let isIgnored =
         typeof override?.isIgnored === 'boolean'
           ? override.isIgnored
           : legacyInfo.forceIgnore ||
             shouldIgnoreTransaction(raw.description, settings.ignorePatterns, userName);
+      if (isQuarantined || (raw.audit && decision === 'rejected')) isIgnored = true;
 
       return {
         ...raw,
+        amount,
+        quarantined: isQuarantined || undefined,
         fiscalYear,
         fiscalMonth,
         category,
@@ -166,6 +197,9 @@ export function applyCategorization(
     })
     .sort((a, b) => {
       if (b.date !== a.date) return b.date.localeCompare(a.date);
+      if (a.sequence !== undefined && b.sequence !== undefined && a.sequence !== b.sequence) {
+        return b.sequence - a.sequence;
+      }
       return b.amount - a.amount;
     });
 }

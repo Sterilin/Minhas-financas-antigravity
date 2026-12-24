@@ -2,7 +2,7 @@
 
 Aplicativo pessoal de organização financeira reconstruído do zero com **React + TypeScript + Vite + CSS Modular (Apple Liquid Glass)**, **Login Google OAuth obrigatório** e integração direta com o **Google Drive** (zero dados financeiros no repositório).
 
-> **Versão atual:** `v0.5.0` — Comparativo Período A vs B (Auto-Sinc, slider temporal, gráfico divergente) e Controle automático de Parcelas do Cartão Santander com projeção de liberações.
+> **Versão atual:** `v0.5.1` — Comparativo Período A vs B (Auto-Sinc, slider temporal, gráfico divergente) e Controle automático de Parcelas do Cartão Santander com projeção de liberações.
 > **Publicado em:** https://sterilin.github.io/Minhas-financas-antigravity/
 
 ## Navegação Rápida
