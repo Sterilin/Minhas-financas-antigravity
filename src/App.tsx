@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { LoginGate } from '@/components/auth/LoginGate';
 import { AppShell } from '@/components/layout/AppShell';
+import { ComparePage } from '@/features/compare/ComparePage';
+import { InstallmentsPage } from '@/features/installments/InstallmentsPage';
 import { PlannedModulePage } from '@/features/planned/PlannedModulePage';
 import { ReportsPage } from '@/features/reports/ReportsPage';
 import { SettingsPage } from '@/features/settings/SettingsPage';
@@ -23,10 +25,14 @@ function AppRouter() {
     <AppShell activeModule={activeModule} onSelectModule={setActiveModule}>
       {activeModule === 'summary' && <SummaryPage onNavigate={setActiveModule} />}
       {activeModule === 'reports' && <ReportsPage onNavigate={setActiveModule} />}
+      {activeModule === 'compare' && <ComparePage onNavigate={setActiveModule} />}
+      {activeModule === 'installments' && <InstallmentsPage onNavigate={setActiveModule} />}
       {activeModule === 'upload' && <UploadAndSyncPage />}
       {activeModule === 'settings' && <SettingsPage />}
       {activeModule !== 'summary' &&
         activeModule !== 'reports' &&
+        activeModule !== 'compare' &&
+        activeModule !== 'installments' &&
         activeModule !== 'upload' &&
         activeModule !== 'settings' && (
           <PlannedModulePage moduleId={activeModule} onNavigate={setActiveModule} />

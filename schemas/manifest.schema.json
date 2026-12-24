@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.4.0" },
+    "appVersion": { "type": "string", "const": "0.5.0" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -64,6 +64,12 @@
           "tag": "v0.4.0",
           "date": "2026-12-24",
           "summary": "Relatórios completos com filtros avançados multi-ano (12 Meses, Todos, Mensal/Trimestral, Fonte e seleção por período), gráfico de Fluxo de Caixa com divisórias de ano e projeção estatística Holt-Winters Aditivo ETS(A,A,A) real com intervalo de confiança 95% e cenários Base/Otimista/Conservador."
+        },
+        {
+          "version": "0.5.0",
+          "tag": "v0.5.0",
+          "date": "2026-12-24",
+          "summary": "Comparativo Período A vs B (Mensal, Trimestral, Anual, Auto Sinc., slider de distância, gráfico divergente, evolução do saldo e variações %) + Controle automático de Parcelas do Cartão Santander com agrupamento inteligente, projeção escalonada e auditoria por fatura."
         }
       ]
     }

@@ -31,9 +31,9 @@ Reconstrução completa de todas as páginas, funções e filtros complexos do p
   - Gráfico *Fluxo de Caixa Detalhado* com separadores visuais de ano
   - Projeção estatística **Holt-Winters Aditivo** (`ETS(A,A,A)` / `ETS(A,Ad,A)`) real com otimização em grade, slider de horizonte, cenários Base, Otimista e Conservador (95% confiança) e painel de diagnóstico
 
-- [ ] **`v0.5.0` — Comparativo & Controle de Parcelas**
-  - Comparativo Período A vs B (`Mensal`, `Trimestral`, `Anual`), chave `Auto Sinc.`, slider de diferença temporal, gráfico divergente, evolução de saldo e badges de variação %
-  - Nova página **Parcelas** alimentada automaticamente pela coluna `Parcela` (`XX/YY`) dos PDFs do Cartão Santander, mostrando compras ativas, saldo restante e projeção futura
+- [x] **`v0.5.0` — Comparativo & Controle de Parcelas**
+  - Comparativo Período A vs B (`Mensal`, `Trimestral`, `Anual`), fonte (`Todos`, `Conta`, `Fatura`), chave `Auto Sinc.`, slider de diferença temporal, inversão `A ↔ B`, gráfico divergente, evolução de saldo, badges de variação % (seguros para saldo negativo) e diferenças por categoria
+  - Nova página **Parcelas** alimentada automaticamente pela coluna `Parcela` (`XX/YY`) das faturas do Cartão Santander e histórico legado, com agrupamento inteligente, saldo restante, projeção escalonada de liberações e auditoria dos lançamentos por fatura
 
 - [ ] **`v0.6.0` — Metas & Saúde Financeira**
   - Cobertura de Emergência (*Runway*) com barra de saúde (`Crítico`, `Saudável 6m`, `Excelente 12m+`)

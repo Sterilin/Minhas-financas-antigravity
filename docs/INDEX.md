@@ -19,7 +19,7 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.4.0`) e lista de checkpoints | `0.4.0` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.5.0`) e lista de checkpoints | `0.5.0` |
 | `schemas/transaction.schema.json` | Transação normalizada (bancos, cartão, `legacyCategory`, `origin`, mês fiscal, `billingMonth`, parcela) | `0.3.0` |
 | `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `cardFiscalBasis`, Drive, backup, `legacySheetName`) | `0.3.0` |
 | `schemas/category-rule.schema.json` | Regra de categorização automática por palavra-chave | `0.1.0` |
@@ -58,6 +58,8 @@
 | `src/services/analytics/dashboardStats.ts` | `getAvailablePeriods`, `getLatestPeriod`, `computeDashboardStats` | Motor de KPIs, Saldo Real, Raízes 12m, Pareto 80/20 e Clima Diário |
 | `src/services/analytics/holtWinters.ts` | `computeHoltWintersForecast` | Motor real Holt-Winters Aditivo `ETS(A,A,A)` / `ETS(A,Ad,A)` com otimização e IC 95% |
 | `src/services/analytics/reportStats.ts` | `getAvailableYears`, `buildLast12MonthsFilter`, `buildAllYearsFilter`, `computeReportSummary`, `buildProjectionTimeline` | Agregação multi-ano/mensal/trimestral, filtros de fonte, carry-forward e cenários |
+| `src/services/analytics/compareStats.ts` | `shiftComparePeriod`, `computeStepDifference`, `formatCompareLabel`, `buildInitialCompareSelection`, `computeComparison` | Comparativo Período A vs B, deslocamento temporal, % seguro e diferenças por categoria |
+| `src/services/analytics/installmentStats.ts` | `normalizeMerchantName`, `formatBillingMonthShort`, `computeInstallmentsSummary` | Agrupamento inteligente de parcelas `XX/YY`, status e projeção escalonada de liberações |
 | `src/services/categorizer/defaultRules.ts` | `KNOWN_CATEGORIES`, `DEFAULT_CATEGORY_RULES` | Categorias e dicionário inicial genérico (sem nomes pessoais) |
 | `src/services/categorizer/categorizer.ts` | `matchesOwnNameTransfer`, `shouldIgnoreTransaction`, `doesRuleMatch`, `applyCategorization`, `suggestMerchantPattern` | Cadeia de prioridade (`manual → legado → regra → fallback`) e detecção do titular |
 | `src/services/storage/indexedDb.ts` | `loadAllParsedFiles`, `saveParsedFile`, `replaceAllParsedFiles`, `loadLocalMeta`, `saveLocalMeta` | Cache offline `IndexedDB` com fallback em memória |
@@ -75,9 +77,13 @@
 | `src/features/reports/CashFlowChart.tsx` | `CashFlowChart` | Gráfico misto de Receita/Gastos + linha de Saldo Consolidado |
 | `src/features/reports/ProjectionChart.tsx` | `ProjectionChart` | Gráfico de projeção Holt-Winters com cone de confiança 95% |
 | `src/features/reports/ReportsPage.tsx` / `.css` | `ReportsPage` | Página Relatórios com filtros multi-ano, KPIs, Fluxo de Caixa, projeção e diagnóstico |
+| `src/features/compare/DivergentFlowChart.tsx` | `DivergentFlowChart` | Gráfico divergente Receita (+) vs Gastos (−) comparando A e B |
+| `src/features/compare/ComparePage.tsx` / `.css` | `ComparePage` | Comparativo Período A vs B com Auto-Sinc, slider, evolução de saldo e variações |
+| `src/features/installments/InstallmentsTimelineChart.tsx` | `InstallmentsTimelineChart` | Gráfico escalonado de parcelas futuras comprometidas |
+| `src/features/installments/InstallmentsPage.tsx` / `.css` | `InstallmentsPage` | Controle de compras parceladas com KPIs, busca, progresso e auditoria por fatura |
 | `src/features/upload/UploadAndSyncPage.tsx` / `.css` | `UploadAndSyncPage` | Sync Drive (+ badge histórico), dropzone PDF, Transações, Regras e Arquivos no Drive |
 | `src/features/settings/SettingsPage.tsx` / `.css` | `SettingsPage` | Tema, Liquid Glass, mês fiscal, `cardFiscalBasis`, regras, pastas e planilha legado |
-| `src/features/planned/PlannedModulePage.tsx` / `.css` | `PlannedModulePage` | Card-blueprint minimalista para módulos previstos de `v0.5.0` a `v0.7.0` |
+| `src/features/planned/PlannedModulePage.tsx` / `.css` | `PlannedModulePage` | Card-blueprint minimalista para módulos previstos de `v0.6.0` a `v0.7.0` |
 
 ## Testes & Automação
 
@@ -93,6 +99,8 @@
 | `src/test/dashboardStats.test.ts` | Testa Saldo Real, Renda Disponível corrigida, Raízes 12m, Pareto 80/20, Clima Diário e escopo |
 | `src/test/holtWinters.test.ts` | Testa recuperação sazonal aditiva `m=4`/`m=12`, pico de dezembro, IC 95% crescente e fallbacks |
 | `src/test/reportStats.test.ts` | Testa filtro 12m, mensal/trimestral, fontes, carry-forward e continuidade da projeção |
+| `src/test/compareStats.test.ts` | Testa virada de ano, A vs B mensal/trimestral/anual, % seguro e diferenças por categoria |
+| `src/test/installmentStats.test.ts` | Testa agrupamento `XX/YY`, compras iguais simultâneas, quitação automática e liberações |
 | `src/test/categorizer.test.ts` | Testa regras, prioridade, overrides manuais e detecção dinâmica do titular |
 | `src/test/driveAndSync.test.ts` | Testa listagem `mimeType='application/pdf'` e merge por `updatedAt` |
 | `.github/workflows/ci.yml` | Roda `typecheck`, `test:run` e `build` em todo Pull Request (Node 24) |

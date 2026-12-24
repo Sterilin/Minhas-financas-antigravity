@@ -162,6 +162,50 @@ function createDevFixtureFiles(): CachedParsedFile[] {
     }
   }
 
+  // Parcelamentos fictícios (3 ativos em Out/2026 + 2 quitados) apenas em Modo DEV
+  const devInstallmentPlans: Array<{
+    desc: string;
+    cat: string;
+    amount: number;
+    total: number;
+    startYear: number;
+    startMonth0: number;
+    emitted: number;
+    cardLast4: string;
+  }> = [
+    { desc: 'NOTEBOOK LOJA TECH', cat: 'Lojas', amount: 349.9, total: 10, startYear: 2026, startMonth0: 6, emitted: 4, cardLast4: '4953' },
+    { desc: 'PASSAGEM AEREA EXEMPLO', cat: 'Lazer', amount: 285.0, total: 5, startYear: 2026, startMonth0: 7, emitted: 3, cardLast4: '4953' },
+    { desc: 'MOVEIS CASA EXEMPLO', cat: 'Moradia', amount: 189.5, total: 6, startYear: 2026, startMonth0: 5, emitted: 5, cardLast4: '8120' },
+    { desc: 'FONE BLUETOOTH EXEMPLO', cat: 'Lojas', amount: 119.9, total: 3, startYear: 2026, startMonth0: 5, emitted: 3, cardLast4: '4953' },
+    { desc: 'CURSO ONLINE EXEMPLO', cat: 'Serviços', amount: 145.0, total: 4, startYear: 2026, startMonth0: 1, emitted: 4, cardLast4: '8120' },
+  ];
+
+  for (const plan of devInstallmentPlans) {
+    for (let k = 0; k < plan.emitted; k += 1) {
+      let iy = plan.startYear;
+      let im = plan.startMonth0 + k;
+      while (im > 11) {
+        im -= 12;
+        iy += 1;
+      }
+      const bm = `${iy}-${String(im + 1).padStart(2, '0')}`;
+      const mm = String(im + 1).padStart(2, '0');
+      santCardTxs.push({
+        id: `dev_inst_${plan.desc.replace(/\s+/g, '_')}_${k + 1}`,
+        date: `${iy}-${mm}-06`,
+        billingMonth: bm,
+        description: plan.desc,
+        amount: plan.amount,
+        type: 'expense',
+        source: 'santander_card',
+        origin: 'pdf',
+        installment: { current: k + 1, total: plan.total },
+        cardLast4: plan.cardLast4,
+        legacyCategory: plan.cat,
+      });
+    }
+  }
+
   return [
     {
       fileId: 'dev_sample_brad',
