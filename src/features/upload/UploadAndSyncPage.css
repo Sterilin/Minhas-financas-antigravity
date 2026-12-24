@@ -404,3 +404,29 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Aba Auditoria (v0.5.1) */
+.audit-help {
+  margin: 0 0 12px;
+  color: var(--text-secondary);
+  font-size: 0.85rem;
+}
+
+.audit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.audit-input {
+  width: 110px;
+}
+
+.audit-badge {
+  margin-left: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  vertical-align: middle;
+}

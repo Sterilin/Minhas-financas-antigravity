@@ -19,7 +19,7 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.5.0`) e lista de checkpoints | `0.5.0` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.5.1`) e lista de checkpoints | `0.5.1` |
 | `schemas/transaction.schema.json` | Transação normalizada (bancos, cartão, `legacyCategory`, `origin`, mês fiscal, `billingMonth`, parcela) | `0.3.0` |
 | `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `cardFiscalBasis`, Drive, backup, `legacySheetName`) | `0.3.0` |
 | `schemas/category-rule.schema.json` | Regra de categorização automática por palavra-chave | `0.1.0` |
@@ -52,7 +52,10 @@
 | `src/services/pdf/santanderCardParser.ts` | `parseSantanderCardPages` | Leitor `Cartão Santander` 2 colunas, parcelas, estornos e conferência |
 | `src/services/pdf/index.ts` | `parsePdfPages`, `parsePdfBuffer` | Ponto de entrada unificado do motor de PDFs |
 | `src/services/legacy/legacyCategories.ts` | `LEGACY_IGNORED_CATEGORIES`, `normalizeLegacyCategory` | Normalização e regras de descarte para categorias legado 2019–2025 |
-| `src/services/legacy/xlsxParser.ts` | `parseLegacyXlsx` | Leitor `.xlsx` via `fflate` + `DOMParser` com datas UTC (ignora abas auxiliares) |
+| `src/services/legacy/xlsxParser.ts` | `parseLegacyXlsx` | Leitor `.xlsx` via `fflate` + `DOMParser` com datas UTC; detecta células de data usadas como valor e outliers (ignora abas auxiliares) |
+| `src/services/audit/auditRules.ts` | `detectAmountOutliers`, `compareOfficialBalances` | Regras da Auditoria: valores suspeitos (≥ R$ 10 mil / 10× mediana) e saldo calculado × oficial dos PDFs |
+| `src/features/upload/AuditPanel.tsx` | `AuditPanel` | Aba Auditoria em Dados: quarentena (aprovar/corrigir/descartar) e conferência de saldos |
+| `src/test/auditLegacy.test.ts` | — | Testes de quarentena, decisões, outliers, transferências e saldo oficial |
 | `src/services/legacy/mergeSources.ts` | `mergePdfAndLegacyTransactions` | Mescla PDFs e histórico legado garantindo zero sobreposição (PDFs vencem) |
 | `src/services/analytics/categoryColors.ts` | `getCategoryColor` | Paleta de cores de categorias (Claro / Escuro Antigravity, sem roxo/violeta) |
 | `src/services/analytics/dashboardStats.ts` | `getAvailablePeriods`, `getLatestPeriod`, `computeDashboardStats` | Motor de KPIs, Saldo Real, Raízes 12m, Pareto 80/20 e Clima Diário |

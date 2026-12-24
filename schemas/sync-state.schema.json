@@ -20,6 +20,8 @@
         "properties": {
           "category": { "type": "string", "minLength": 1 },
           "isIgnored": { "type": "boolean" },
+          "auditDecision": { "type": "string", "enum": ["approved", "corrected", "rejected"] },
+          "correctedAmount": { "type": "number", "exclusiveMinimum": 0 },
           "updatedAt": { "type": "string", "format": "date-time" }
         }
       }

@@ -33,9 +33,10 @@ import { useAuth } from '@/state/AuthContext';
 import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
 import type { CategoryRule, Transaction, TransactionSource } from '@/types/schemas';
+import { AuditPanel } from './AuditPanel';
 import './UploadAndSyncPage.css';
 
-type UploadTab = 'transactions' | 'rules' | 'files';
+type UploadTab = 'transactions' | 'rules' | 'files' | 'audit';
 
 interface QueueItem {
   queueId: string;
@@ -120,6 +121,11 @@ export function UploadAndSyncPage() {
   const [ruleMatchType, setRuleMatchType] = useState<CategoryRule['matchType']>('contains');
   const [ruleCategory, setRuleCategory] = useState<string>('Restaurante');
   const [rulePriority, setRulePriority] = useState<number>(85);
+
+  const auditPendingCount = useMemo(
+    () => transactions.filter((tx) => tx.quarantined).length,
+    [transactions],
+  );
 
   const pdfFiles = useMemo(
     () => parsedFiles.filter((f) => f.origin !== 'legacy_sheet'),
@@ -710,6 +716,16 @@ export function UploadAndSyncPage() {
             PDFs no Drive ({pdfFileCount}
             {legacyFileCount > 0 ? ` + ${legacyFileCount} hist.` : ''})
           </button>
+          <button
+            id="upload-tab-audit"
+            type="button"
+            className="segmented-btn"
+            aria-pressed={activeTab === 'audit'}
+            onClick={() => setActiveTab('audit')}
+          >
+            Auditoria
+            {auditPendingCount > 0 ? ` (${auditPendingCount})` : ''}
+          </button>
         </nav>
 
         {/* Painel 1: Transações Lidas */}
@@ -991,6 +1007,8 @@ export function UploadAndSyncPage() {
             </div>
           </section>
         )}
+
+        {activeTab === 'audit' && <AuditPanel />}
 
         {/* Painel 3: PDFs no Drive & Histórico Legado */}
         {activeTab === 'files' && (
