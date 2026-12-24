@@ -3,6 +3,21 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.4.0] - 2026-12-24
+
+### Adicionado
+- **Página `Relatórios & Projeção` (`ReportsPage`) completa:**
+  - **Filtros avançados multi-ano:** atalhos `12 Meses` e `Todos`, seleção independente de anos, agrupamento `Mensal` / `Trimestral`, fonte (`Todos`, `Somente Conta`, `Somente Fatura`) e botões individuais por mês ou trimestre dentro de cada ano (com recolhimento automático opcional acima de 2 anos).
+  - **4 KPIs acumulados do período:** *Receita do Período*, *Gastos do Período* (fatura líquida com estornos abatidos), *Poupança do Período* (+ fluxo líquido) e *Saldo no Fim do Período* (Bradesco + Santander).
+  - **Fluxo de Caixa Detalhado (`CashFlowChart`):** barras de Receita e Gastos + linha de Saldo Consolidado, eixo secundário de anos e divisórias tracejadas na virada de ano, com rolagem horizontal suave em períodos longos.
+- **Projeção Estatística Holt-Winters Real (`holtWinters.ts` + `ProjectionChart`):**
+  - Substitui a aproximação linear simples do protótipo pelo modelo real **Holt-Winters Aditivo (`ETS(A,A,A)` / `ETS(A,Ad,A)`)** com otimização em grade de `(α, β, γ, φ)` e variância exata multi-passos para o **intervalo de confiança de 95%**.
+  - Treinado sempre sobre toda a série histórica contínua de saldo consolidado (com *carry-forward* em meses sem movimentação), mesmo quando o gráfico acima está filtrado em `12 Meses`.
+  - Fallback gracioso para **Holt Linear (`ETS(A,A,N)`)** quando há menos de 2 ciclos completos e para **Base Constante** em séries muito curtas.
+  - Slider interativo de horizonte (`1–12 Meses` / `1–4 Trimestres`), 3 cards de cenários (`Base`, `Otimista`, `Conservador`) e caixa transparente de diagnóstico com parâmetros ajustados, `RMSE` e `σ`.
+- **Fixtures DEV expandidas:** ampliadas de 14 para 28 meses (`Jul 2024 → Out 2026`) com sazonalidade realista (13º salário/dezembro e lazer em jan/jul) exclusivamente em `import.meta.env.DEV` para validar o modo sazonal completo.
+- **Testes & Schemas:** novas suítes `holtWinters.test.ts` e `reportStats.test.ts`, e atualização de `package.json`, `APP_VERSION`, `manifest.schema.json`, `moduleRegistry.ts` e documentação.
+
 ## [0.3.0] - 2026-12-23
 
 ### Adicionado

@@ -25,11 +25,11 @@ Reconstrução completa de todas as páginas, funções e filtros complexos do p
   - *Clima Diário* (Heatmap interativo colorido pela categoria dominante do dia) + *Últimas Transações do Mês*
   - Cópia privada da planilha legado (`Historico-Legado-2019-2025`) na pasta de backup do Drive, mesclada sem sobreposição com os PDFs de 2026
 
-- [ ] **`v0.4.0` — Relatórios, Filtros Avançados & Projeção Holt-Winters Real**
+- [x] **`v0.4.0` — Relatórios, Filtros Avançados & Projeção Holt-Winters Real**
   - Todos os filtros do protótipo: `12 Meses`, `Todos`, multi-ano, `Mensal` / `Trimestral`, Fonte (`Todos`, `Somente Conta`, `Somente Fatura`) e botões individuais de cada mês/trimestre
-  - Acumulados do período (Receita, Gastos, Poupança %, Saldo do Período)
+  - Acumulados do período (Receita, Gastos, Poupança %, Saldo no Fim do Período)
   - Gráfico *Fluxo de Caixa Detalhado* com separadores visuais de ano
-  - Projeção estatística **Holt-Winters Aditivo** real com slider e cenários Base, Otimista e Conservador (95% confiança)
+  - Projeção estatística **Holt-Winters Aditivo** (`ETS(A,A,A)` / `ETS(A,Ad,A)`) real com otimização em grade, slider de horizonte, cenários Base, Otimista e Conservador (95% confiança) e painel de diagnóstico
 
 - [ ] **`v0.5.0` — Comparativo & Controle de Parcelas**
   - Comparativo Período A vs B (`Mensal`, `Trimestral`, `Anual`), chave `Auto Sinc.`, slider de diferença temporal, gráfico divergente, evolução de saldo e badges de variação %

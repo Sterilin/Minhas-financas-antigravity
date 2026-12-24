@@ -19,7 +19,7 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.3.0`) e lista de checkpoints | `0.3.0` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.4.0`) e lista de checkpoints | `0.4.0` |
 | `schemas/transaction.schema.json` | Transação normalizada (bancos, cartão, `legacyCategory`, `origin`, mês fiscal, `billingMonth`, parcela) | `0.3.0` |
 | `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `cardFiscalBasis`, Drive, backup, `legacySheetName`) | `0.3.0` |
 | `schemas/category-rule.schema.json` | Regra de categorização automática por palavra-chave | `0.1.0` |
@@ -56,6 +56,8 @@
 | `src/services/legacy/mergeSources.ts` | `mergePdfAndLegacyTransactions` | Mescla PDFs e histórico legado garantindo zero sobreposição (PDFs vencem) |
 | `src/services/analytics/categoryColors.ts` | `getCategoryColor` | Paleta de cores de categorias (Claro / Escuro Antigravity, sem roxo/violeta) |
 | `src/services/analytics/dashboardStats.ts` | `getAvailablePeriods`, `getLatestPeriod`, `computeDashboardStats` | Motor de KPIs, Saldo Real, Raízes 12m, Pareto 80/20 e Clima Diário |
+| `src/services/analytics/holtWinters.ts` | `computeHoltWintersForecast` | Motor real Holt-Winters Aditivo `ETS(A,A,A)` / `ETS(A,Ad,A)` com otimização e IC 95% |
+| `src/services/analytics/reportStats.ts` | `getAvailableYears`, `buildLast12MonthsFilter`, `buildAllYearsFilter`, `computeReportSummary`, `buildProjectionTimeline` | Agregação multi-ano/mensal/trimestral, filtros de fonte, carry-forward e cenários |
 | `src/services/categorizer/defaultRules.ts` | `KNOWN_CATEGORIES`, `DEFAULT_CATEGORY_RULES` | Categorias e dicionário inicial genérico (sem nomes pessoais) |
 | `src/services/categorizer/categorizer.ts` | `matchesOwnNameTransfer`, `shouldIgnoreTransaction`, `doesRuleMatch`, `applyCategorization`, `suggestMerchantPattern` | Cadeia de prioridade (`manual → legado → regra → fallback`) e detecção do titular |
 | `src/services/storage/indexedDb.ts` | `loadAllParsedFiles`, `saveParsedFile`, `replaceAllParsedFiles`, `loadLocalMeta`, `saveLocalMeta` | Cache offline `IndexedDB` com fallback em memória |
@@ -69,9 +71,13 @@
 | `src/components/layout/AppShell.tsx` | `AppShell` | Estrutura principal que envolve navegação + página ativa |
 | `src/features/summary/ConsumptionRootsChart.tsx` | `ConsumptionRootsChart` | Gráfico Chart.js de barras empilhadas (Raízes do Consumo 12 meses) |
 | `src/features/summary/SummaryPage.tsx` / `.css` | `SummaryPage` | Dashboard Resumo completo (Saldo Real, KPIs, Raízes, Pareto, Clima Diário, Recentes) |
+| `src/features/reports/chartPlugins.ts` | `generateYearAxisLabels`, `createYearSeparatorPlugin` | Eixo secundário de anos e divisórias tracejadas Chart.js |
+| `src/features/reports/CashFlowChart.tsx` | `CashFlowChart` | Gráfico misto de Receita/Gastos + linha de Saldo Consolidado |
+| `src/features/reports/ProjectionChart.tsx` | `ProjectionChart` | Gráfico de projeção Holt-Winters com cone de confiança 95% |
+| `src/features/reports/ReportsPage.tsx` / `.css` | `ReportsPage` | Página Relatórios com filtros multi-ano, KPIs, Fluxo de Caixa, projeção e diagnóstico |
 | `src/features/upload/UploadAndSyncPage.tsx` / `.css` | `UploadAndSyncPage` | Sync Drive (+ badge histórico), dropzone PDF, Transações, Regras e Arquivos no Drive |
 | `src/features/settings/SettingsPage.tsx` / `.css` | `SettingsPage` | Tema, Liquid Glass, mês fiscal, `cardFiscalBasis`, regras, pastas e planilha legado |
-| `src/features/planned/PlannedModulePage.tsx` / `.css` | `PlannedModulePage` | Card-blueprint minimalista para módulos previstos de `v0.4.0` a `v0.7.0` |
+| `src/features/planned/PlannedModulePage.tsx` / `.css` | `PlannedModulePage` | Card-blueprint minimalista para módulos previstos de `v0.5.0` a `v0.7.0` |
 
 ## Testes & Automação
 
@@ -85,6 +91,8 @@
 | `src/test/pdfParsers.test.ts` | Testa os 3 parsers com fixtures sintéticas, parcelas, virada de ano e estornos |
 | `src/test/legacySheetParser.test.ts` | Testa normalização legado, parser `.xlsx` sintético (datas UTC) e merge sem sobreposição |
 | `src/test/dashboardStats.test.ts` | Testa Saldo Real, Renda Disponível corrigida, Raízes 12m, Pareto 80/20, Clima Diário e escopo |
+| `src/test/holtWinters.test.ts` | Testa recuperação sazonal aditiva `m=4`/`m=12`, pico de dezembro, IC 95% crescente e fallbacks |
+| `src/test/reportStats.test.ts` | Testa filtro 12m, mensal/trimestral, fontes, carry-forward e continuidade da projeção |
 | `src/test/categorizer.test.ts` | Testa regras, prioridade, overrides manuais e detecção dinâmica do titular |
 | `src/test/driveAndSync.test.ts` | Testa listagem `mimeType='application/pdf'` e merge por `updatedAt` |
 | `.github/workflows/ci.yml` | Roda `typecheck`, `test:run` e `build` em todo Pull Request (Node 24) |
