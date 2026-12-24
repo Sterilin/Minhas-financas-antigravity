@@ -57,7 +57,7 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     label: 'Comparativo',
     shortLabel: 'Comp.',
     plannedVersion: 'v0.5.0',
-    status: 'planned',
+    status: 'active',
     schema: 'schemas/transaction.schema.json',
     description:
       'Compare qualquer Período A contra Período B com sincronização automática e controle visual da diferença de tempo.',
@@ -74,7 +74,7 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     label: 'Parcelas',
     shortLabel: 'Parc.',
     plannedVersion: 'v0.5.0',
-    status: 'planned',
+    status: 'active',
     schema: 'schemas/transaction.schema.json',
     description:
       'Acompanhamento automático de compras parceladas extraídas da coluna Parcela (ex.: 02/03) da fatura do Cartão Santander.',
@@ -178,14 +178,14 @@ export const ROADMAP_MILESTONES: RoadmapMilestone[] = [
     title: 'Comparativo & Parcelas',
     summary: 'Período A vs B com Auto-Sinc/slider + controle automático de parcelamentos.',
     targetModule: 'compare',
-    state: 'next',
+    state: 'done',
   },
   {
     version: 'v0.6.0',
     title: 'Metas & Simuladores',
     summary: 'Runway de emergência, objetivos sem planilha e simulador de viagem.',
     targetModule: 'goals',
-    state: 'upcoming',
+    state: 'next',
   },
   {
     version: 'v0.7.0',

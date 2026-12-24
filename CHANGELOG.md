@@ -3,6 +3,23 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.5.0] - 2026-12-24
+
+### Adicionado
+- **Página `Comparativo` (`ComparePage`):**
+  - Comparação lado a lado de qualquer **Período A vs B** nos modos **`Mensal`**, **`Trimestral`** e **`Anual`**, com filtro de fonte (`Todos`, `Conta`, `Fatura`) e botão rápido de inversão **`A ↔ B`**.
+  - Chave **`Auto Sinc.`** + slider de diferença temporal (`1–12 Meses` ou `1–4 Trimestres`) que recalcula automaticamente o Período B ao mudar o Período A (e exibe `Personalizado` quando a diferença sai da faixa do slider).
+  - **Gráfico Divergente (`DivergentFlowChart`):** receitas positivas (verde) e gastos negativos (vermelho) a partir do eixo zero, com legenda HTML fora do canvas para nunca cortar no celular.
+  - **Evolução do Saldo:** colunas verticais animadas (Ref. A em azul Apple e Comp. B em grafite neutro, zero roxo/violeta).
+  - **Badges de Variação %** (cálculo seguro com módulo no denominador para saldos negativos e lógica invertida para Gastos) + lista das **6 categorias** com maior variação absoluta.
+- **Página `Parcelas` (`InstallmentsPage`):**
+  - Motor de agrupamento inteligente (`installmentStats.ts`) que consolida automaticamente compras parceladas (`XX/YY`) do Cartão Santander sem misturar compras simultâneas iguais e marcando parcelas históricas expiradas como **Quitadas**.
+  - **4 KPIs:** *Parcelas Ativas*, *Comprometido Próx. Mês*, *Saldo Total Restante* e *Próxima Liberação* (mês e valor liberado por mês).
+  - **Projeção Escalonada (`InstallmentsTimelineChart`):** gráfico mensal mostrando o comprometimento caindo em degraus conforme cada compra chega à última parcela.
+  - Explorador com abas (`Ativas`, `Quitadas`, `Todas`), busca instantânea, ordenação (`Maior saldo restante`, `Termina mais cedo`, `Maior parcela mensal`), barra de progresso e lista expansível de ocorrências por fatura.
+- **Fixtures DEV:** adicionados 5 parcelamentos fictícios (3 ativos e 2 quitados) exclusivamente em `import.meta.env.DEV`.
+- **Testes & Schemas:** novas suítes `compareStats.test.ts` e `installmentStats.test.ts`, e atualização de `package.json`, `APP_VERSION`, `manifest.schema.json`, `moduleRegistry.ts` e documentação.
+
 ## [0.4.0] - 2026-12-24
 
 ### Adicionado

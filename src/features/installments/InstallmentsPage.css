@@ -1,0 +1,366 @@
+/* Installments Page — Apple Liquid Glass Pure Modular CSS */
+
+.inst-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.inst-kpi-card {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.inst-kpi-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.inst-kpi-label {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.inst-kpi-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.inst-tone-balance {
+  background: var(--color-balance-soft);
+  color: var(--color-balance);
+}
+
+.inst-tone-income {
+  background: var(--color-income-soft);
+  color: var(--color-income);
+}
+
+.inst-tone-expense {
+  background: var(--color-expense-soft);
+  color: var(--color-expense);
+}
+
+.inst-tone-neutral {
+  background: var(--bg-subtle);
+  color: var(--text-primary);
+}
+
+.inst-kpi-value {
+  font-size: clamp(1.25rem, 2.2vw, 1.52rem);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.inst-kpi-value-balance {
+  color: var(--color-balance);
+}
+
+.inst-kpi-value-income {
+  color: var(--color-income);
+}
+
+.inst-kpi-note {
+  font-size: 0.74rem;
+  color: var(--text-tertiary);
+}
+
+/* Panel Cards & Chart */
+.inst-panel {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.inst-chart-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.inst-chart-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding-bottom: 4px;
+}
+
+.inst-chart-inner {
+  position: relative;
+  width: 100%;
+}
+
+.inst-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+}
+
+.inst-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.inst-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* Filter Toolbar */
+.inst-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inst-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  border: 1px solid rgba(var(--glass-border-rgb), calc(var(--glass-border-alpha) * 0.85));
+}
+
+.inst-segmented-btn {
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  transition:
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.inst-segmented-btn[aria-pressed='true'] {
+  background: var(--accent-solid-bg);
+  color: var(--accent-solid-fg);
+  font-weight: 600;
+}
+
+.inst-search-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.inst-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 180px;
+  max-width: 300px;
+}
+
+.inst-sort-select {
+  width: auto;
+  min-width: 190px;
+}
+
+/* Plan Cards */
+.inst-plan-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.inst-plan-card {
+  padding: 18px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid rgba(var(--glass-border-rgb), calc(var(--glass-border-alpha) * 0.85));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.inst-plan-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inst-plan-left {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.inst-plan-merchant {
+  font-size: 0.94rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
+.inst-plan-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.inst-plan-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.inst-plan-monthly {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.inst-plan-remaining {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.inst-progress-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--bg-subtle-hover);
+  overflow: hidden;
+}
+
+.inst-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 380ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.inst-progress-active {
+  background: var(--color-balance);
+}
+
+.inst-progress-completed {
+  background: var(--color-income);
+}
+
+.inst-plan-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.76rem;
+  color: var(--text-secondary);
+}
+
+.inst-occurrences-box {
+  padding-top: 10px;
+  border-top: 1px dashed var(--divider-color);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inst-occ-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+}
+
+.inst-empty-card {
+  padding: 36px 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+@media (max-width: 1024px) {
+  .inst-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .inst-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .inst-panel {
+    padding: 18px;
+  }
+
+  .inst-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .inst-segmented {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .inst-segmented-btn {
+    flex: 1;
+    text-align: center;
+    padding: 6px 8px;
+    font-size: 0.74rem;
+  }
+
+  .inst-search-sort {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .inst-search-wrap {
+    max-width: none;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .inst-sort-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .inst-plan-right {
+    text-align: left;
+  }
+}
