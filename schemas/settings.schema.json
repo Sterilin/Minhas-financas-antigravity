@@ -59,6 +59,11 @@
     "ignorePatterns": {
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
+    },
+    "accounts": {
+      "type": "array",
+      "description": "Cadastro extensível de contas bancárias, investimentos e cartões de crédito (v0.7.0).",
+      "items": { "$ref": "account.schema.json" }
     }
   }
 }

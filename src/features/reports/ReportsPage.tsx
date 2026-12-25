@@ -12,6 +12,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { APP_VERSION, MONTHS_SHORT_PT } from '@/config/appConfig';
+import { ensureAccountsFromSettings } from '@/services/accounts/accountRegistry';
 import { CashFlowChart } from '@/features/reports/CashFlowChart';
 import { ProjectionChart } from '@/features/reports/ProjectionChart';
 import {
@@ -52,8 +53,9 @@ interface ReportsPageProps {
 }
 
 export function ReportsPage({ onNavigate }: ReportsPageProps) {
-  const { resolvedTheme } = useSettings();
+  const { settings, resolvedTheme } = useSettings();
   const { transactions, pdfFileCount, legacyFileCount, loadDevSampleData } = useFinanceData();
+  const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
 
   const availableYears = useMemo(() => getAvailableYears(transactions), [transactions]);
   const dataSignature = useMemo(() => {
@@ -82,8 +84,8 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
   }, [dataSignature, transactions]);
 
   const summary = useMemo(
-    () => computeReportSummary(transactions, filter),
-    [transactions, filter],
+    () => computeReportSummary(transactions, filter, accounts),
+    [transactions, filter, accounts],
   );
 
   const projection = useMemo(
@@ -533,14 +535,15 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
             {currencyFmt.format(summary.endingBalance)}
           </div>
           <span className="report-kpi-note">
-            Brad:{' '}
-            <span className="tabular-nums privacy-value">
-              {currencyFmt.format(summary.endingBradescoBalance)}
-            </span>{' '}
-            · Sant:{' '}
-            <span className="tabular-nums privacy-value">
-              {currencyFmt.format(summary.endingSantanderBalance)}
-            </span>
+            {summary.endingBalancesByAccount.map((acc, idx) => (
+              <span key={acc.accountId}>
+                {idx > 0 ? ' · ' : ''}
+                {acc.name.replace(/^Banco\s+/i, '').slice(0, 8)}:{' '}
+                <span className="tabular-nums privacy-value">
+                  {currencyFmt.format(acc.balance)}
+                </span>
+              </span>
+            ))}
           </span>
         </article>
       </section>

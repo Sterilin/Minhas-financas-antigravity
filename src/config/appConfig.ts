@@ -1,8 +1,13 @@
-import type { DriveFolderConfig, UserSettings } from '@/types/schemas';
+import type {
+  DriveFolderConfig,
+  FinancialAccount,
+  TransactionSource,
+  UserSettings,
+} from '@/types/schemas';
 
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.7.0';
 
-export const SCHEMA_COUNT = 7;
+export const SCHEMA_COUNT = 8;
 
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
@@ -25,6 +30,8 @@ export const DEFAULT_SYNC_FOLDER_NAME = 'Minhas Finanças Pro (Backup)';
 
 export const GOAL_IMAGES_SUBFOLDER_NAME = 'Imagens das Metas';
 
+export const ACCOUNTS_SUBFOLDER_NAME = 'Contas';
+
 export const DEFAULT_LEGACY_SHEET_NAME = 'Historico-Legado-2019-2025';
 
 export const DEFAULT_DRIVE_FOLDERS: DriveFolderConfig = {
@@ -32,6 +39,42 @@ export const DEFAULT_DRIVE_FOLDERS: DriveFolderConfig = {
   santanderAccount: '1pONsRhK4UJki2_byyAC-TCisNrU4agkp',
   santanderCard: '1kMku59oSYSKKb1Bolh0XkbLLOArazn_s',
 };
+
+export const DEFAULT_ACCOUNTS: FinancialAccount[] = [
+  {
+    id: 'bradesco',
+    name: 'Banco Bradesco',
+    institution: 'Bradesco',
+    kind: 'checking',
+    parser: 'bradesco_pdf',
+    driveFolderId: DEFAULT_DRIVE_FOLDERS.bradesco,
+    includeInRealBalance: true,
+    archived: false,
+    colorToken: 'expense',
+  },
+  {
+    id: 'santander_account',
+    name: 'Santander Conta',
+    institution: 'Santander',
+    kind: 'checking',
+    parser: 'santander_account_pdf',
+    driveFolderId: DEFAULT_DRIVE_FOLDERS.santanderAccount,
+    includeInRealBalance: true,
+    archived: false,
+    colorToken: 'income',
+  },
+  {
+    id: 'santander_card',
+    name: 'Cartão Santander',
+    institution: 'Santander',
+    kind: 'credit_card',
+    parser: 'santander_card_pdf',
+    driveFolderId: DEFAULT_DRIVE_FOLDERS.santanderCard,
+    includeInRealBalance: false,
+    archived: false,
+    colorToken: 'balance',
+  },
+];
 
 export const DEFAULT_FIXED_COST_CATEGORIES: string[] = [
   'Moradia',
@@ -80,6 +123,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   syncFolderName: DEFAULT_SYNC_FOLDER_NAME,
   legacySheetName: DEFAULT_LEGACY_SHEET_NAME,
   driveFolders: { ...DEFAULT_DRIVE_FOLDERS },
+  accounts: DEFAULT_ACCOUNTS.map((acc) => ({ ...acc })),
   fixedCostCategories: [...DEFAULT_FIXED_COST_CATEGORIES],
   ignorePatterns: [...DEFAULT_IGNORE_PATTERNS],
 };
@@ -114,8 +158,10 @@ export const MONTHS_FULL_PT = [
   'Dezembro',
 ] as const;
 
-export const SOURCE_LABELS: Record<'bradesco' | 'santander_account' | 'santander_card', string> = {
+export const SOURCE_LABELS: Record<TransactionSource, string> = {
   bradesco: 'Banco Bradesco',
   santander_account: 'Santander Conta',
   santander_card: 'Cartão Santander',
+  generic_account: 'Conta (OFX/CSV)',
+  generic_card: 'Cartão (OFX/CSV)',
 };

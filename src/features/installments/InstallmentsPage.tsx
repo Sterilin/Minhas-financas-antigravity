@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { APP_VERSION } from '@/config/appConfig';
 import { InstallmentsTimelineChart } from '@/features/installments/InstallmentsTimelineChart';
+import { ensureAccountsFromSettings } from '@/services/accounts/accountRegistry';
 import { getCategoryColor } from '@/services/analytics/categoryColors';
 import {
   computeInstallmentsSummary,
@@ -42,15 +43,20 @@ interface InstallmentsPageProps {
 }
 
 export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
-  const { resolvedTheme } = useSettings();
+  const { settings, resolvedTheme } = useSettings();
   const { transactions, pdfFileCount, legacyFileCount, loadDevSampleData } = useFinanceData();
+  const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
 
   const [statusTab, setStatusTab] = useState<StatusTab>('active');
+  const [cardFilter, setCardFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<SortKey>('remaining_desc');
   const [expandedPlanIds, setExpandedPlanIds] = useState<Record<string, boolean>>({});
 
-  const summary = useMemo(() => computeInstallmentsSummary(transactions), [transactions]);
+  const summary = useMemo(
+    () => computeInstallmentsSummary(transactions, accounts, cardFilter),
+    [transactions, accounts, cardFilter],
+  );
 
   const filteredPlans = useMemo(() => {
     const base =
@@ -336,6 +342,23 @@ export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
                     onChange={(e) => setSearch(e.target.value)}
                   />
                 </div>
+
+                {summary.availableCards.length > 1 && (
+                  <select
+                    id="inst-card-filter"
+                    className="glass-input inst-sort-select"
+                    aria-label="Filtrar por cartão"
+                    value={cardFilter}
+                    onChange={(e) => setCardFilter(e.target.value)}
+                  >
+                    <option value="all">Todos os cartões</option>
+                    {summary.availableCards.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                )}
 
                 <select
                   id="inst-sort-select"

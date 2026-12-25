@@ -40,10 +40,11 @@ Reconstrução completa de todas as páginas, funções e filtros complexos do p
   - Objetivos editáveis sincronizados em `minhas-financas-sync.json` com merge seguro (`updatedAt` + `deletedAt`), fotos privadas comprimidas em `Imagens das Metas/` no Drive + cache offline `IndexedDB`, aporte rápido inline, rendimento `% a.a.` e vínculo opcional ao Saldo Real
   - Simulador interativo de Viagem e Calculadora FIRE (pré-preenchida com dados reais) com criação direta de meta
 
-- [ ] **`v0.7.0` — Dados, Auditoria & Polimento Final**
-  - *Raio-X do Mês Fiscal* (`Receitas` vs `Gastos` que entram exatamente no cálculo, sem itens ignorados)
-  - Tabelas completas (`Bradesco`, `Santander Conta`, `Fatura Santander`) com busca instantânea, filtros por banco/categoria/período/ignorado e edição rápida de categoria na linha
-  - Exportar e importar backup completo em JSON + revisão de acessibilidade e performance
+- [x] **`v0.7.0` — Dados, Auditoria, Contas/Cartões & Polimento Final**
+  - Sistema extensível de **Contas & Cartões** em Configurações (`account.schema.json`): Conta Corrente, Cartão de Crédito e Poupança/Investimento, pasta própria ou compartilhada (`cardLast4`), importador genérico **OFX/CSV** e arquivamento sem perda de histórico
+  - Adaptação dinâmica de todas as telas (Resumo, Relatórios, Comparativo, Parcelas com filtro por cartão, Metas/Runway e Auditoria)
+  - Nova página **Dados & Auditoria**: *Raio-X do Mês Fiscal*, tabelas dinâmicas por conta/cartão com busca e edição inline, Auditoria contra saldos oficiais e **Backup JSON Seguro** (espelho sanitizado de `minhas-financas-sync.json`, sem tokens, sem `allowedEmail` sobrescrito e sem extratos brutos)
+  - Code-splitting (`React.lazy` + `manualChunks`), anonimização 100% dos testes e revisão de acessibilidade
 
 - [ ] **`v1.0.0` — Lançamento Oficial (declarado por você)**
   - Apenas quando você validar todas as telas com seus PDFs reais no PC e no celular.

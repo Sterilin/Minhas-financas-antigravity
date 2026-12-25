@@ -9,6 +9,7 @@ import {
 import { APP_VERSION, MONTHS_SHORT_PT } from '@/config/appConfig';
 import { DivergentFlowChart } from '@/features/compare/DivergentFlowChart';
 import { getCategoryColor } from '@/services/analytics/categoryColors';
+import { ensureAccountsFromSettings } from '@/services/accounts/accountRegistry';
 import {
   buildInitialCompareSelection,
   computeComparison,
@@ -52,8 +53,9 @@ interface ComparePageProps {
 }
 
 export function ComparePage({ onNavigate }: ComparePageProps) {
-  const { resolvedTheme } = useSettings();
+  const { settings, resolvedTheme } = useSettings();
   const { transactions, pdfFileCount, legacyFileCount, loadDevSampleData } = useFinanceData();
+  const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
 
   const availableYears = useMemo(() => getAvailableYears(transactions), [transactions]);
   const dataSignature = useMemo(() => {
@@ -180,8 +182,9 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
         sourceFilter,
         periodA,
         periodB,
+        accounts,
       }),
-    [transactions, granularity, sourceFilter, periodA, periodB],
+    [transactions, granularity, sourceFilter, periodA, periodB, accounts],
   );
 
   const sliderMax = granularity === 'monthly' ? 12 : 4;

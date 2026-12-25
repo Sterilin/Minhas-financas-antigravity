@@ -14,6 +14,19 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-charts': ['chart.js'],
+          'vendor-pdf': ['pdfjs-dist'],
+          'vendor-icons': ['lucide-react'],
+          'vendor-zip': ['fflate'],
+        },
+      },
+    },
+  },
   test: {
     globals: true,
     environment: 'jsdom',

@@ -1,3 +1,8 @@
+import {
+  ensureAccountsFromSettings,
+  isCreditCardTx,
+  resolveTransactionAccountId,
+} from '@/services/accounts/accountRegistry';
 import { normalizeLegacyCategory } from '@/services/legacy/legacyCategories';
 import { computeFiscalPeriod, round2, stripDiacritics } from '@/services/pdf/pdfUtils';
 import type {
@@ -112,9 +117,10 @@ export function findMatchingRule(description: string, rules: CategoryRule[]): Ca
   return null;
 }
 
-export function fallbackCategoryFor(raw: RawParsedTransaction): string {
+export function fallbackCategoryFor(raw: RawParsedTransaction, isCard?: boolean): string {
   const normDesc = normalizeText(raw.description);
-  if (raw.source === 'santander_card') return raw.type === 'income' ? 'Receita' : 'Cartão';
+  const card = isCard !== undefined ? isCard : isCreditCardTx(raw);
+  if (card) return raw.type === 'income' ? 'Receita' : 'Cartão';
   if (raw.type === 'income') return 'Receita';
   if (normDesc.includes('pix')) return 'Pix';
   return 'Outros';
@@ -137,8 +143,12 @@ export function applyCategorization(
   manualOverrides: Record<string, ManualTransactionOverride>,
   userName?: string,
 ): Transaction[] {
+  const accounts = ensureAccountsFromSettings(settings);
+
   return rawTransactions
     .map<Transaction>((raw) => {
+      const accountId = resolveTransactionAccountId(raw, accounts);
+      const isCard = isCreditCardTx({ ...raw, accountId }, accounts);
       const override = manualOverrides[raw.id];
       const legacyInfo = normalizeLegacyCategory(raw.legacyCategory);
       const { fiscalYear, fiscalMonth } = computeFiscalPeriod(
@@ -147,6 +157,7 @@ export function applyCategorization(
         raw.source,
         raw.billingMonth,
         settings.cardFiscalBasis,
+        isCard,
       );
 
       let category: string;
@@ -172,7 +183,7 @@ export function applyCategorization(
           category = matched.category;
           categorySource = 'rule';
         } else {
-          category = fallbackCategoryFor(raw);
+          category = fallbackCategoryFor(raw, isCard);
           categorySource = 'fallback';
         }
       }
@@ -186,6 +197,7 @@ export function applyCategorization(
 
       return {
         ...raw,
+        accountId,
         amount,
         quarantined: isQuarantined || undefined,
         fiscalYear,

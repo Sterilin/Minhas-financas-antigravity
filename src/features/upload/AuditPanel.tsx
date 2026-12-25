@@ -1,8 +1,13 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Undo2, X } from 'lucide-react';
-import { SOURCE_LABELS } from '@/config/appConfig';
+import {
+  ensureAccountsFromSettings,
+  getAccountLabel,
+  resolveTransactionAccountId,
+} from '@/services/accounts/accountRegistry';
 import { compareOfficialBalances } from '@/services/audit/auditRules';
 import { useFinanceData } from '@/state/FinanceDataContext';
+import { useSettings } from '@/state/SettingsContext';
 import type { AuditReason, Transaction } from '@/types/schemas';
 
 const currencyFmt = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -23,18 +28,23 @@ function formatMonthPt(bm: string): string {
   return y && m ? `${m}/${y}` : bm;
 }
 
-/** Aba "Auditoria": valores suspeitos em quarentena + saldos calculados × oficiais dos PDFs. */
+/** Aba "Auditoria": valores suspeitos em quarentena + saldos calculados × oficiais dos extratos. */
 export function AuditPanel() {
+  const { settings } = useSettings();
   const { transactions, parsedFiles, manualOverrides, setAuditDecision } = useFinanceData();
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
+  const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
   const flagged = useMemo(
     () => transactions.filter((tx) => tx.audit !== undefined),
     [transactions],
   );
   const pending = flagged.filter((tx) => tx.quarantined);
   const decided = flagged.filter((tx) => !tx.quarantined);
-  const balanceRows = useMemo(() => compareOfficialBalances(parsedFiles), [parsedFiles]);
+  const balanceRows = useMemo(
+    () => compareOfficialBalances(parsedFiles, accounts),
+    [parsedFiles, accounts],
+  );
   const divergent = balanceRows.filter((row) => !row.ok);
 
   function renderRow(tx: Transaction, isPending: boolean) {
@@ -44,6 +54,7 @@ export function AuditPanel() {
     const draft = drafts[tx.id] ?? '';
     const parsedDraft = Number(draft.replace(/\./g, '').replace(',', '.'));
     const canCorrect = draft.trim() !== '' && Number.isFinite(parsedDraft) && parsedDraft > 0;
+    const accId = resolveTransactionAccountId(tx, accounts);
 
     return (
       <tr key={tx.id} className={isPending ? '' : 'tx-row-ignored'}>
@@ -55,7 +66,7 @@ export function AuditPanel() {
             {tx.description}
           </div>
           <div className="tx-submeta">
-            <span>{SOURCE_LABELS[tx.source]}</span>
+            <span>{getAccountLabel(accId, accounts)}</span>
             <span>
               · aba “{audit.sheetName}”, linha {audit.excelRow}
             </span>
@@ -165,7 +176,7 @@ export function AuditPanel() {
       )}
 
       <h2 className="section-heading" style={{ marginTop: 24 }}>
-        Saldos calculados × saldo oficial dos PDFs
+        Saldos calculados × saldo oficial dos extratos
         {divergent.length > 0 && (
           <span className="glass-pill glass-pill-expense audit-badge">
             <AlertTriangle size={13} /> {divergent.length} divergência(s)
@@ -173,11 +184,14 @@ export function AuditPanel() {
         )}
       </h2>
       <p className="audit-help">
-        Saldo anterior + créditos − débitos do extrato, comparado ao saldo final impresso no PDF.
-        Apenas confere — nada é alterado automaticamente. Tolerância de R$ 0,02.
+        Saldo anterior + créditos − débitos do extrato, comparado ao saldo final impresso no
+        arquivo oficial (PDF/OFX/CSV). Apenas confere — nada é alterado automaticamente. Tolerância
+        de R$ 0,02.
       </p>
       {balanceRows.length === 0 ? (
-        <div className="empty-state">Sincronize os PDFs de Bradesco/Santander para conferir os saldos.</div>
+        <div className="empty-state">
+          Sincronize os extratos das suas contas para conferir os saldos oficiais.
+        </div>
       ) : (
         <div className="tx-table-wrap">
           <table className="tx-table">
@@ -187,15 +201,15 @@ export function AuditPanel() {
                 <th>Conta</th>
                 <th style={{ textAlign: 'right' }}>Saldo anterior</th>
                 <th style={{ textAlign: 'right' }}>Calculado</th>
-                <th style={{ textAlign: 'right' }}>Oficial (PDF)</th>
+                <th style={{ textAlign: 'right' }}>Oficial</th>
                 <th style={{ textAlign: 'right' }}>Diferença</th>
               </tr>
             </thead>
             <tbody>
               {balanceRows.map((row) => (
-                <tr key={`${row.source}-${row.billingMonth}`}>
+                <tr key={`${row.accountId}-${row.billingMonth}`}>
                   <td className="tabular-nums">{formatMonthPt(row.billingMonth)}</td>
-                  <td>{SOURCE_LABELS[row.source]}</td>
+                  <td>{getAccountLabel(row.accountId, accounts)}</td>
                   <td className="tabular-nums privacy-value" style={{ textAlign: 'right' }}>
                     {row.previousBalance === null ? '—' : currencyFmt.format(row.previousBalance)}
                     <span className="tx-submeta">

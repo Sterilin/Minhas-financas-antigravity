@@ -2,7 +2,7 @@
 
 Aplicativo pessoal de organização financeira reconstruído do zero com **React + TypeScript + Vite + CSS Modular (Apple Liquid Glass)**, **Login Google OAuth obrigatório** e integração direta com o **Google Drive** (zero dados financeiros no repositório).
 
-> **Versão atual:** `v0.6.0` — Metas & Saúde Financeira (Runway de emergência, objetivos sincronizados no Drive com fotos privadas, Simulador de Viagem e Calculadora FIRE).
+> **Versão atual:** `v0.7.0` — Dados, Auditoria, Sistema Multi-Contas/Cartões (OFX/CSV), Backup JSON Seguro e Polimento Final (code-splitting e acessibilidade).
 > **Publicado em:** https://sterilin.github.io/Minhas-financas-antigravity/
 
 ## Navegação Rápida

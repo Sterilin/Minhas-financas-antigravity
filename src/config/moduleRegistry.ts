@@ -106,16 +106,15 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     label: 'Dados',
     shortLabel: 'Dados',
     plannedVersion: 'v0.7.0',
-    status: 'planned',
+    status: 'active',
     schema: 'schemas/transaction.schema.json',
     description:
-      'Auditoria transparente do mês fiscal (Raio-X) e tabelas completas de todos os extratos com busca e categorização rápida.',
+      'Raio-X do mês fiscal, tabelas por conta/cartão com busca e edição rápida, auditoria contra extratos oficiais e backup JSON seguro.',
     features: [
-      'Raio-X do mês fiscal separando Receitas e Gastos contabilizados',
-      'Tabelas completas para Bradesco, Santander Conta e Fatura Santander',
-      'Busca instantânea e filtros por categoria, período e status ignorado',
-      'Edição rápida de categoria na própria linha',
-      'Exportação e importação de backup JSON',
+      'Raio-X do mês fiscal (Receitas vs Gastos contabilizados e itens ignorados/quarentena)',
+      'Tabelas dinâmicas por conta/cartão com busca, filtros, edição inline e memorizar regra',
+      'Auditoria de valores suspeitos e conferência saldo calculado × saldo oficial',
+      'Exportação e importação sanitizada de backup JSON (espelho de minhas-financas-sync.json)',
     ],
   },
   {
@@ -126,12 +125,12 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     status: 'active',
     schema: 'schemas/settings.schema.json',
     description:
-      'Tema claro/escuro, controle Apple Liquid Glass (estilo iPhone), privacidade, mês fiscal, padrões ignorados e pastas do Drive.',
+      'Tema claro/escuro, controle Apple Liquid Glass, privacidade, mês fiscal, regras e gerenciador completo de Contas & Cartões.',
     features: [
       'Alternância Claro (branco), Escuro (preto Antigravity) ou Sistema',
       'Presets e slider contínuo Liquid Glass / Fosco com prévia ao vivo',
-      'Dia de início do mês fiscal configurável (1 a 28)',
-      'Edição de Custos Fixos, Padrões Ignorados e IDs do Google Drive',
+      'Cadastro extensível de Contas & Cartões (PDF, OFX/CSV e pastas do Drive)',
+      'Dia de início do mês fiscal, Custos Fixos e Padrões Ignorados',
     ],
   },
 ];
@@ -189,9 +188,16 @@ export const ROADMAP_MILESTONES: RoadmapMilestone[] = [
   },
   {
     version: 'v0.7.0',
-    title: 'Dados & Auditoria',
-    summary: 'Raio-X fiscal, tabelas completas com busca, edição inline e backup JSON.',
+    title: 'Dados, Contas & Auditoria',
+    summary: 'Multi-contas/cartões (OFX/CSV), Raio-X fiscal, tabelas inline, Auditoria e Backup JSON seguro.',
     targetModule: 'data',
+    state: 'done',
+  },
+  {
+    version: 'v1.0.0',
+    title: 'Lançamento Oficial',
+    summary: 'Declarado por você após validar todas as telas com extratos reais no PC e celular.',
+    targetModule: 'summary',
     state: 'next',
   },
 ];

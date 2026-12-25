@@ -63,6 +63,53 @@ export async function listPdfFilesInFolder(
   return results;
 }
 
+export async function listStatementFilesInFolder(
+  accessToken: string,
+  folderId: string,
+  includeOfxCsv = false,
+): Promise<DriveFileMeta[]> {
+  if (!includeOfxCsv) {
+    return listPdfFilesInFolder(accessToken, folderId);
+  }
+
+  const q = encodeURIComponent(
+    `'${escapeQueryLiteral(folderId)}' in parents and trashed=false and mimeType!='application/vnd.google-apps.folder'`,
+  );
+  const fields = encodeURIComponent('nextPageToken,files(id,name,mimeType,modifiedTime,size)');
+
+  const results: DriveFileMeta[] = [];
+  let pageToken: string | undefined;
+
+  do {
+    const tokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+    const res = await fetch(
+      `${DRIVE_API_BASE}/files?q=${q}&fields=${fields}&pageSize=100${tokenParam}`,
+      { headers: authHeaders(accessToken) },
+    );
+    if (!res.ok) {
+      throw new Error(`Falha ao listar arquivos do Google Drive (${res.status}).`);
+    }
+    const data = (await res.json()) as { files?: DriveFileMeta[]; nextPageToken?: string };
+    if (Array.isArray(data.files)) {
+      for (const f of data.files) {
+        const lower = f.name.toLowerCase();
+        if (
+          f.mimeType === 'application/pdf' ||
+          lower.endsWith('.pdf') ||
+          lower.endsWith('.ofx') ||
+          lower.endsWith('.qfx') ||
+          lower.endsWith('.csv')
+        ) {
+          results.push(f);
+        }
+      }
+    }
+    pageToken = data.nextPageToken;
+  } while (pageToken);
+
+  return results;
+}
+
 export async function downloadFileArrayBuffer(
   accessToken: string,
   fileId: string,
@@ -76,15 +123,16 @@ export async function downloadFileArrayBuffer(
   return res.arrayBuffer();
 }
 
-export async function uploadPdfToFolder(
+export async function uploadFileToFolder(
   accessToken: string,
   folderId: string,
   fileName: string,
   fileBlob: Blob,
+  mimeType: string,
 ): Promise<DriveFileMeta> {
   const metadata = {
     name: fileName,
-    mimeType: 'application/pdf',
+    mimeType,
     parents: [folderId],
   };
 
@@ -105,10 +153,19 @@ export async function uploadPdfToFolder(
   );
 
   if (!res.ok) {
-    throw new Error(`Falha ao enviar PDF para o Google Drive (${res.status}).`);
+    throw new Error(`Falha ao enviar arquivo para o Google Drive (${res.status}).`);
   }
 
   return (await res.json()) as DriveFileMeta;
+}
+
+export async function uploadPdfToFolder(
+  accessToken: string,
+  folderId: string,
+  fileName: string,
+  fileBlob: Blob,
+): Promise<DriveFileMeta> {
+  return uploadFileToFolder(accessToken, folderId, fileName, fileBlob, 'application/pdf');
 }
 
 export async function findOrCreateSyncFolder(

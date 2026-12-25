@@ -276,7 +276,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
 
         <div className="runway-footer-grid">
           <div className="runway-stat-box">
-            <span className="section-caption">Saldo Real Consolidado (Bradesco + Santander)</span>
+            <span className="section-caption">Saldo Real Consolidado (Contas ativas)</span>
             <strong id="goal-total-balance" className="runway-stat-val tabular-nums privacy-value">
               {currencyFmt.format(runway.realBalance)}
             </strong>
@@ -551,7 +551,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
                       <div className="goal-quick-row">
                         {goal.trackRealBalance ? (
                           <span className="section-caption">
-                            Valor atualizado automaticamente pelo Saldo Real (Bradesco + Santander).
+                            Valor atualizado automaticamente pelas contas incluídas no Saldo Real.
                           </span>
                         ) : isQuickOpen ? (
                           <>

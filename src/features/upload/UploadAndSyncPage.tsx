@@ -1,27 +1,32 @@
 import { useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
 import {
   AlertTriangle,
-  BookmarkPlus,
   CheckCircle2,
-  Eye,
-  EyeOff,
+  Database,
   FileText,
   FileUp,
   FolderSync,
+  Landmark,
   Plus,
   RefreshCw,
   RotateCcw,
-  Search,
   Trash2,
   X,
 } from 'lucide-react';
-import { APP_VERSION, MONTHS_SHORT_PT, SOURCE_LABELS } from '@/config/appConfig';
+import { APP_VERSION, MONTHS_SHORT_PT } from '@/config/appConfig';
 import {
-  doesRuleMatch,
-  normalizeText,
-  suggestMerchantPattern,
-} from '@/services/categorizer/categorizer';
+  defaultSourceForAccount,
+  ensureAccountsFromSettings,
+  getAccountDotCssVar,
+  getAccountLabel,
+} from '@/services/accounts/accountRegistry';
+import { doesRuleMatch } from '@/services/categorizer/categorizer';
 import { KNOWN_CATEGORIES } from '@/services/categorizer/defaultRules';
+import {
+  detectStatementFileType,
+  parseCsvText,
+  parseOfxText,
+} from '@/services/importers/ofxCsvParser';
 import {
   buildSuggestedFileName,
   extractPdfPages,
@@ -32,17 +37,23 @@ import {
 import { useAuth } from '@/state/AuthContext';
 import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
-import type { CategoryRule, Transaction, TransactionSource } from '@/types/schemas';
-import { AuditPanel } from './AuditPanel';
+import type {
+  CategoryRule,
+  DataOrigin,
+  FinancialAccount,
+  ModuleId,
+} from '@/types/schemas';
 import './UploadAndSyncPage.css';
 
-type UploadTab = 'transactions' | 'rules' | 'files' | 'audit';
+type UploadTab = 'rules' | 'files';
 
 interface QueueItem {
   queueId: string;
   file: File;
+  fileType: 'pdf' | 'ofx' | 'csv';
+  mimeType: string;
   pages: PdfPageData[] | null;
-  source: TransactionSource;
+  accountId: string;
   suggestedName: string;
   parsed: ParsedPdfResult | null;
   error: string | null;
@@ -50,15 +61,8 @@ interface QueueItem {
   uploaded: boolean;
 }
 
-const currencyFmt = new Intl.NumberFormat('pt-BR', {
-  style: 'currency',
-  currency: 'BRL',
-});
-
-function formatDatePt(iso: string): string {
-  const [y, m, d] = iso.split('-');
-  if (!y || !m || !d) return iso;
-  return `${d}/${m}/${y}`;
+interface UploadAndSyncPageProps {
+  onNavigate?: (moduleId: ModuleId) => void;
 }
 
 function formatBillingMonthLabel(bm: string): string {
@@ -79,7 +83,12 @@ function formatTimestampPt(iso: string | null): string {
   });
 }
 
-export function UploadAndSyncPage() {
+const currencyFmt = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+});
+
+export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
   const { isDevPreview } = useAuth();
   const { settings } = useSettings();
   const {
@@ -94,27 +103,24 @@ export function UploadAndSyncPage() {
     lastSyncedAt,
     backupUpdatedAt,
     syncDrive,
-    uploadPdfToDrive,
+    uploadStatementFile,
     addCategoryRule,
     toggleCategoryRule,
     deleteCategoryRule,
     resetCategoryRules,
-    setTransactionCategory,
-    setTransactionIgnored,
   } = useFinanceData();
 
+  const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
+  const activeAccounts = useMemo(() => accounts.filter((a) => !a.archived), [accounts]);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [activeTab, setActiveTab] = useState<UploadTab>('transactions');
+  const [activeTab, setActiveTab] = useState<UploadTab>('rules');
   const [isDragging, setIsDragging] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [queueMessage, setQueueMessage] = useState<string | null>(null);
-
-  // Filtros de Transações Lidas
-  const [txSearch, setTxSearch] = useState('');
-  const [txSourceFilter, setTxSourceFilter] = useState<'all' | TransactionSource>('all');
-  const [txCategoryFilter, setTxCategoryFilter] = useState<string>('all');
-  const [showIgnored, setShowIgnored] = useState(false);
-  const [recentRuleTip, setRecentRuleTip] = useState<string | null>(null);
+  const [defaultTargetAccountId, setDefaultTargetAccountId] = useState<string>(
+    () => activeAccounts[0]?.id ?? 'santander_card',
+  );
 
   // Formulário de nova regra
   const [rulePattern, setRulePattern] = useState('');
@@ -127,7 +133,7 @@ export function UploadAndSyncPage() {
     [transactions],
   );
 
-  const pdfFiles = useMemo(
+  const statementFiles = useMemo(
     () => parsedFiles.filter((f) => f.origin !== 'legacy_sheet'),
     [parsedFiles],
   );
@@ -136,17 +142,9 @@ export function UploadAndSyncPage() {
     [parsedFiles],
   );
 
-  const countsBySource = useMemo(() => {
-    return {
-      bradesco: pdfFiles.filter((f) => f.source === 'bradesco').length,
-      santander_account: pdfFiles.filter((f) => f.source === 'santander_account').length,
-      santander_card: pdfFiles.filter((f) => f.source === 'santander_card').length,
-    };
-  }, [pdfFiles]);
-
   const existingFileNames = useMemo(
-    () => new Set(pdfFiles.map((f) => f.fileName.trim().toLowerCase())),
-    [pdfFiles],
+    () => new Set(statementFiles.map((f) => f.fileName.trim().toLowerCase())),
+    [statementFiles],
   );
 
   const availableCategories = useMemo(() => {
@@ -155,20 +153,6 @@ export function UploadAndSyncPage() {
     for (const t of transactions) set.add(t.category);
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   }, [categoryRules, transactions]);
-
-  const filteredTransactions = useMemo(() => {
-    const query = normalizeText(txSearch);
-    return transactions.filter((tx) => {
-      if (!showIgnored && tx.isIgnored) return false;
-      if (txSourceFilter !== 'all' && tx.source !== txSourceFilter) return false;
-      if (txCategoryFilter !== 'all' && tx.category !== txCategoryFilter) return false;
-      if (query) {
-        const hay = normalizeText(`${tx.description} ${tx.category} ${tx.sourceFileName ?? ''}`);
-        if (!hay.includes(query)) return false;
-      }
-      return true;
-    });
-  }, [transactions, txSearch, txSourceFilter, txCategoryFilter, showIgnored]);
 
   const newRulePreviewCount = useMemo(() => {
     if (!rulePattern.trim()) return 0;
@@ -183,9 +167,31 @@ export function UploadAndSyncPage() {
     return transactions.filter((tx) => doesRuleMatch(tx.description, tempRule)).length;
   }, [transactions, rulePattern, ruleMatchType, ruleCategory, rulePriority]);
 
+  const findAccountById = (id: string): FinancialAccount =>
+    activeAccounts.find((a) => a.id === id) ?? activeAccounts[0] ?? accounts[0];
+
+  const parseFileForAccount = async (
+    file: File,
+    fileType: 'pdf' | 'ofx' | 'csv',
+    account: FinancialAccount,
+    cachedPages: PdfPageData[] | null,
+  ): Promise<{ parsed: ParsedPdfResult; pages: PdfPageData[] | null }> => {
+    if (fileType === 'pdf') {
+      const pages = cachedPages ?? (await extractPdfPages(await file.arrayBuffer()));
+      const source =
+        account.parser === 'ofx_csv_generic' ? undefined : defaultSourceForAccount(account);
+      const parsed = parsePdfPages(pages, source);
+      return { parsed, pages };
+    }
+    const text = await file.text();
+    const parsed =
+      fileType === 'ofx' ? parseOfxText(text, account) : parseCsvText(text, account);
+    return { parsed, pages: null };
+  };
+
   const processSelectedFiles = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList).filter(
-      (f) => f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf'),
+      (f) => detectStatementFileType(f.name, f.type) !== 'unknown',
     );
     if (files.length === 0) return;
 
@@ -194,20 +200,42 @@ export function UploadAndSyncPage() {
 
     for (const file of files) {
       const queueId = `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const fileType = detectStatementFileType(file.name, file.type);
+      if (fileType === 'unknown') continue;
+
+      const mimeType =
+        fileType === 'pdf'
+          ? 'application/pdf'
+          : fileType === 'ofx'
+            ? 'application/x-ofx'
+            : 'text/csv';
+
+      let targetAcc = findAccountById(defaultTargetAccountId);
+
       try {
-        const buffer = await file.arrayBuffer();
-        const pages = await extractPdfPages(buffer);
-        const parsed = parsePdfPages(pages);
+        const { parsed, pages } = await parseFileForAccount(file, fileType, targetAcc, null);
+
+        // Para PDFs, se o detector reconhecer uma das 3 contas canônicas, já pré-seleciona
+        if (fileType === 'pdf') {
+          const detectedAcc = activeAccounts.find((a) => defaultSourceForAccount(a) === parsed.source);
+          if (detectedAcc) targetAcc = detectedAcc;
+        }
+
         const suggestedName = buildSuggestedFileName(
           parsed.source,
           parsed.referenceYear,
           parsed.referenceMonth,
+          targetAcc.name,
+          fileType,
         );
+
         additions.push({
           queueId,
           file,
+          fileType,
+          mimeType,
           pages,
-          source: parsed.source,
+          accountId: targetAcc.id,
           suggestedName,
           parsed,
           error: null,
@@ -218,14 +246,16 @@ export function UploadAndSyncPage() {
         additions.push({
           queueId,
           file,
+          fileType,
+          mimeType,
           pages: null,
-          source: 'santander_card',
+          accountId: targetAcc.id,
           suggestedName: file.name,
           parsed: null,
           error:
             err instanceof Error
               ? err.message
-              : 'Não foi possível ler este PDF automaticamente.',
+              : 'Não foi possível ler este arquivo automaticamente.',
           uploading: false,
           uploaded: false,
         });
@@ -250,64 +280,76 @@ export function UploadAndSyncPage() {
     }
   };
 
-  const handleChangeQueueSource = (queueId: string, nextSource: TransactionSource) => {
-    setQueue((prev) =>
-      prev.map((item) => {
-        if (item.queueId !== queueId) return item;
-        if (!item.pages) {
-          return { ...item, source: nextSource };
-        }
-        try {
-          const reparsed = parsePdfPages(item.pages, nextSource);
-          return {
-            ...item,
-            source: nextSource,
-            parsed: reparsed,
-            suggestedName: buildSuggestedFileName(
-              nextSource,
-              reparsed.referenceYear,
-              reparsed.referenceMonth,
-            ),
-            error: null,
-          };
-        } catch (err) {
-          return {
-            ...item,
-            source: nextSource,
-            parsed: null,
-            error: err instanceof Error ? err.message : 'Erro ao reprocessar PDF.',
-          };
-        }
-      }),
-    );
-  };
-
-  const handleChangeQueueName = (queueId: string, suggestedName: string) => {
-    setQueue((prev) =>
-      prev.map((item) => (item.queueId === queueId ? { ...item, suggestedName } : item)),
-    );
-  };
-
   const handleRemoveQueueItem = (queueId: string) => {
     setQueue((prev) => prev.filter((item) => item.queueId !== queueId));
   };
 
-  const handleUploadAll = async () => {
-    const pending = queue.filter((item) => item.parsed && !item.uploaded);
-    if (pending.length === 0) return;
+  const handleChangeQueueAccount = async (queueId: string, nextAccountId: string) => {
+    const targetAcc = findAccountById(nextAccountId);
+    const currentItem = queue.find((q) => q.queueId === queueId);
+    if (!currentItem) return;
 
-    let okCount = 0;
-    for (const item of pending) {
-      if (!item.parsed) continue;
+    try {
+      const { parsed, pages } = await parseFileForAccount(
+        currentItem.file,
+        currentItem.fileType,
+        targetAcc,
+        currentItem.pages,
+      );
+      const suggestedName = buildSuggestedFileName(
+        parsed.source,
+        parsed.referenceYear,
+        parsed.referenceMonth,
+        targetAcc.name,
+        currentItem.fileType,
+      );
+      setQueue((prev) =>
+        prev.map((q) =>
+          q.queueId === queueId
+            ? { ...q, accountId: nextAccountId, parsed, pages, suggestedName, error: null }
+            : q,
+        ),
+      );
+    } catch (err) {
+      setQueue((prev) =>
+        prev.map((q) =>
+          q.queueId === queueId
+            ? {
+                ...q,
+                accountId: nextAccountId,
+                error: err instanceof Error ? err.message : 'Erro ao reler para esta conta.',
+              }
+            : q,
+        ),
+      );
+    }
+  };
+
+  const handleChangeQueueName = (queueId: string, nextName: string) => {
+    setQueue((prev) =>
+      prev.map((item) => (item.queueId === queueId ? { ...item, suggestedName: nextName } : item)),
+    );
+  };
+
+  const handleUploadAll = async () => {
+    let successCount = 0;
+    for (const item of queue) {
+      if (!item.parsed || item.uploaded || item.uploading) continue;
       setQueue((prev) =>
         prev.map((q) => (q.queueId === item.queueId ? { ...q, uploading: true, error: null } : q)),
       );
       try {
-        const finalName = item.suggestedName.trim().toLowerCase().endsWith('.pdf')
-          ? item.suggestedName.trim()
-          : `${item.suggestedName.trim()}.pdf`;
-        await uploadPdfToDrive(finalName, item.file, item.parsed);
-        okCount += 1;
+        const targetAcc = findAccountById(item.accountId);
+        const origin: DataOrigin = item.fileType;
+        await uploadStatementFile(
+          targetAcc,
+          item.suggestedName.trim() || item.file.name,
+          item.file,
+          item.parsed,
+          origin,
+          item.mimeType,
+        );
+        successCount += 1;
         setQueue((prev) =>
           prev.map((q) =>
             q.queueId === item.queueId ? { ...q, uploading: false, uploaded: true } : q,
@@ -320,101 +362,92 @@ export function UploadAndSyncPage() {
               ? {
                   ...q,
                   uploading: false,
-                  error: err instanceof Error ? err.message : 'Falha ao enviar PDF.',
+                  error: err instanceof Error ? err.message : 'Erro ao enviar arquivo.',
                 }
               : q,
           ),
         );
       }
     }
-
-    if (okCount > 0) {
+    if (successCount > 0) {
       setQueueMessage(
-        isDevPreview
-          ? `${okCount} PDF(s) importado(s) localmente no cache do navegador (Modo DEV).`
-          : `${okCount} PDF(s) enviado(s) para o Google Drive e importado(s) com sucesso!`,
+        `${successCount} arquivo(s) importado(s)${
+          isDevPreview ? ' localmente (Modo DEV).' : ' e salvo(s) na pasta da conta no Google Drive!'
+        }`,
       );
     }
   };
 
-  const handleQuickCreateRuleFromTx = (tx: Transaction) => {
-    const pattern = suggestMerchantPattern(tx.description);
-    if (!pattern) return;
-    addCategoryRule({
-      pattern,
-      matchType: 'contains',
-      category: tx.category,
-      priority: 88,
-      enabled: true,
-    });
-    setRecentRuleTip(`Regra memorizada: "${pattern}" → ${tx.category}`);
-    window.setTimeout(() => setRecentRuleTip(null), 3200);
-  };
-
   const handleCreateRuleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    if (!rulePattern.trim() || !ruleCategory.trim()) return;
+    if (!rulePattern.trim()) return;
     addCategoryRule({
       pattern: rulePattern.trim(),
       matchType: ruleMatchType,
-      category: ruleCategory.trim(),
-      priority: rulePriority,
+      category: ruleCategory,
+      priority: Number(rulePriority) || 80,
       enabled: true,
     });
     setRulePattern('');
   };
 
   const syncPct =
-    syncProgress.total > 0 ? Math.round((syncProgress.current / syncProgress.total) * 100) : 0;
+    syncProgress.total > 0 ? Math.min(100, Math.round((syncProgress.current / syncProgress.total) * 100)) : 0;
 
   return (
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <span className="glass-pill glass-pill-income" style={{ marginBottom: 12 }}>
-            Ativo na v{APP_VERSION}
+          <span className="glass-pill glass-pill-balance" style={{ marginBottom: 12 }}>
+            <FileUp size={12} />
+            v{APP_VERSION} · PDF, OFX &amp; CSV
           </span>
-          <h1 className="page-title">Enviar PDF & Sincronização</h1>
+          <h1 className="page-title">Enviar Extratos &amp; Sync</h1>
           <p className="page-subtitle">
-            Lê automaticamente seus extratos do <strong>Bradesco</strong>,{' '}
-            <strong>Santander Conta</strong> e <strong>Cartão Santander</strong> direto no seu
-            Google Drive, com conferência centavo a centavo.
+            Sincronize suas pastas do Google Drive, envie novos extratos em <strong>PDF</strong>,{' '}
+            <strong>OFX</strong> ou <strong>CSV</strong> (qualquer banco) e gerencie suas regras de
+            categorização automática.
           </p>
         </div>
+
+        {onNavigate && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+            <button
+              id="btn-upload-open-data"
+              type="button"
+              className="glass-button"
+              onClick={() => onNavigate('data')}
+            >
+              <Database size={15} />
+              <span>
+                Dados &amp; Auditoria{auditPendingCount > 0 ? ` (${auditPendingCount})` : ''}
+              </span>
+            </button>
+            <button
+              id="btn-upload-manage-accounts"
+              type="button"
+              className="glass-button"
+              onClick={() => onNavigate('settings')}
+            >
+              <Landmark size={15} />
+              <span>Contas &amp; Cartões</span>
+            </button>
+          </div>
+        )}
       </header>
 
-      <div className="upload-grid">
-        {/* Card 1: Status da Sincronização Incremental */}
+      <div className="upload-stack">
+        {/* Card 1: Status & Sincronização Google Drive */}
         <section className="glass-card sync-card" aria-labelledby="sync-status-heading">
           <div className="sync-card-top">
             <div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                <h2 id="sync-status-heading" className="section-heading">
-                  Google Drive
-                </h2>
-                <span
-                  className={`glass-pill ${
-                    syncStatus === 'syncing'
-                      ? 'glass-pill-balance'
-                      : syncStatus === 'error'
-                        ? 'glass-pill-expense'
-                        : isDevPreview
-                          ? 'glass-pill-warning'
-                          : 'glass-pill-income'
-                  }`}
-                >
-                  {isDevPreview
-                    ? 'Modo DEV (cache local)'
-                    : syncStatus === 'syncing'
-                      ? 'Sincronizando...'
-                      : syncStatus === 'error'
-                        ? 'Atenção'
-                        : 'Conectado'}
-                </span>
-              </div>
-              <p className="section-caption" style={{ marginTop: 4 }}>
-                Lê apenas PDFs novos ou alterados; os já processados ficam em cache local
-                instantâneo.
+              <h2 id="sync-status-heading" className="section-heading">
+                Sincronização com Google Drive
+              </h2>
+              <p className="section-caption">
+                {isDevPreview
+                  ? 'Modo DEV: conectado apenas a dados locais de teste (sem acessar seu Drive real).'
+                  : 'Lê automaticamente as pastas das suas contas ativas (reaproveitando o cache local).'}
               </p>
             </div>
 
@@ -443,22 +476,27 @@ export function UploadAndSyncPage() {
           </div>
 
           <div className="sync-stats-row">
-            <div className="sync-stat">
-              <span className="sync-stat-label">Bradesco</span>
-              <span className="sync-stat-value tabular-nums">{countsBySource.bradesco} PDFs</span>
-            </div>
-            <div className="sync-stat">
-              <span className="sync-stat-label">Santander Conta</span>
-              <span className="sync-stat-value tabular-nums">
-                {countsBySource.santander_account} PDFs
-              </span>
-            </div>
-            <div className="sync-stat">
-              <span className="sync-stat-label">Cartão Santander</span>
-              <span className="sync-stat-value tabular-nums">
-                {countsBySource.santander_card} PDFs
-              </span>
-            </div>
+            {activeAccounts.map((acc) => {
+              const count = statementFiles.filter(
+                (f) => (f.accountId ?? f.source) === acc.id,
+              ).length;
+              return (
+                <div key={acc.id} className="sync-stat">
+                  <span className="sync-stat-label" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <span
+                      style={{
+                        width: 7,
+                        height: 7,
+                        borderRadius: '50%',
+                        backgroundColor: getAccountDotCssVar(acc.colorToken),
+                      }}
+                    />
+                    {acc.name}
+                  </span>
+                  <span className="sync-stat-value tabular-nums">{count} arq.</span>
+                </div>
+              );
+            })}
             <div className="sync-stat">
               <span className="sync-stat-label">Histórico 2019–2025</span>
               <span className="sync-stat-value tabular-nums">
@@ -499,23 +537,41 @@ export function UploadAndSyncPage() {
           </div>
         </section>
 
-        {/* Card 2: Dropzone + Prévia Inteligente */}
+        {/* Card 2: Dropzone Multi-Formato (PDF, OFX, CSV) */}
         <section className="glass-card dropzone-card" aria-labelledby="upload-dropzone-heading">
-          <div>
-            <h2 id="upload-dropzone-heading" className="section-heading">
-              Enviar novos PDFs
-            </h2>
-            <p className="section-caption">
-              Escolha um ou mais PDFs no celular ou computador. O site identifica o banco, confere o
-              total contra o PDF e salva na pasta certa do Drive.
-            </p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, alignItems: 'flex-end' }}>
+            <div>
+              <h2 id="upload-dropzone-heading" className="section-heading">
+                Enviar novos extratos (PDF, OFX ou CSV)
+              </h2>
+              <p className="section-caption">
+                Aceita PDFs nativos (Bradesco/Santander) e arquivos universais{' '}
+                <strong>OFX / CSV</strong> de Nubank, Itaú, Inter, C6, BTG e outros bancos.
+              </p>
+            </div>
+
+            <label className="settings-field" style={{ minWidth: 220 }}>
+              <span className="section-caption">Conta / Cartão padrão (OFX/CSV)</span>
+              <select
+                id="upload-default-account-select"
+                className="glass-input"
+                value={defaultTargetAccountId}
+                onChange={(e) => setDefaultTargetAccountId(e.target.value)}
+              >
+                {activeAccounts.map((acc) => (
+                  <option key={acc.id} value={acc.id}>
+                    {getAccountLabel(acc.id, accounts)}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           <input
             ref={fileInputRef}
             id="pdf-file-input"
             type="file"
-            accept="application/pdf,.pdf"
+            accept="application/pdf,.pdf,.ofx,.OFX,.qfx,.QFX,.csv,.CSV,text/csv"
             multiple
             className="sr-only"
             onChange={handleFileInputChange}
@@ -543,10 +599,10 @@ export function UploadAndSyncPage() {
               <FileUp size={20} />
             </span>
             <strong style={{ fontSize: '0.95rem' }}>
-              Toque para selecionar PDFs ou arraste aqui
+              Toque para selecionar arquivos ou arraste aqui
             </strong>
             <span className="section-caption">
-              Suporta Bradesco Celular, Santander Extrato Consolidado e Fatura Cartão Santander
+              PDF (Bradesco Celular, Santander Conta, Fatura Santander) · OFX · CSV
             </span>
           </div>
 
@@ -569,6 +625,9 @@ export function UploadAndSyncPage() {
                       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                         <FileText size={16} />
                         <strong style={{ fontSize: '0.88rem' }}>{item.file.name}</strong>
+                        <span className="glass-pill" style={{ textTransform: 'uppercase' }}>
+                          {item.fileType}
+                        </span>
                       </div>
                       <button
                         type="button"
@@ -582,21 +641,20 @@ export function UploadAndSyncPage() {
 
                     <div className="queue-fields">
                       <label className="settings-field">
-                        <span className="section-caption">Banco / Cartão</span>
+                        <span className="section-caption">Conta / Cartão de destino</span>
                         <select
                           className="glass-input"
-                          value={item.source}
+                          value={item.accountId}
                           disabled={item.uploading || item.uploaded}
                           onChange={(e) =>
-                            handleChangeQueueSource(
-                              item.queueId,
-                              e.target.value as TransactionSource,
-                            )
+                            void handleChangeQueueAccount(item.queueId, e.target.value)
                           }
                         >
-                          <option value="bradesco">Banco Bradesco</option>
-                          <option value="santander_account">Santander Conta</option>
-                          <option value="santander_card">Cartão Santander</option>
+                          {activeAccounts.map((acc) => (
+                            <option key={acc.id} value={acc.id}>
+                              {getAccountLabel(acc.id, accounts)}
+                            </option>
+                          ))}
                         </select>
                       </label>
 
@@ -634,14 +692,14 @@ export function UploadAndSyncPage() {
                           )}
                           <span>
                             {item.parsed.checksum.matched
-                              ? 'Bateu 100% com o PDF'
+                              ? 'Validado'
                               : 'Conferir totais'}
                           </span>
                         </span>
                         {isDuplicate && !item.uploaded && (
                           <span className="glass-pill glass-pill-warning">
                             <AlertTriangle size={13} />
-                            <span>Já existe arquivo com esse nome no Drive</span>
+                            <span>Já existe arquivo com esse nome</span>
                           </span>
                         )}
                         {item.uploaded && (
@@ -686,20 +744,13 @@ export function UploadAndSyncPage() {
           )}
         </section>
 
-        {/* Sub-abas: Transações Lidas | Regras | PDFs no Drive */}
-        <nav className="upload-subtabs" aria-label="Visualização dos dados importados">
-          <button
-            id="upload-tab-transactions"
-            type="button"
-            className="segmented-btn"
-            aria-pressed={activeTab === 'transactions'}
-            onClick={() => setActiveTab('transactions')}
-          >
-            Transações Lidas ({filteredTransactions.length})
-          </button>
+        {/* Sub-abas enxutas: Regras de Categorização | Arquivos no Drive */}
+        <nav className="upload-subtabs" role="tablist" aria-label="Regras e arquivos sincronizados">
           <button
             id="upload-tab-rules"
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'rules'}
             className="segmented-btn"
             aria-pressed={activeTab === 'rules'}
             onClick={() => setActiveTab('rules')}
@@ -709,198 +760,18 @@ export function UploadAndSyncPage() {
           <button
             id="upload-tab-files"
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'files'}
             className="segmented-btn"
             aria-pressed={activeTab === 'files'}
             onClick={() => setActiveTab('files')}
           >
-            PDFs no Drive ({pdfFileCount}
+            Arquivos no Drive ({pdfFileCount}
             {legacyFileCount > 0 ? ` + ${legacyFileCount} hist.` : ''})
-          </button>
-          <button
-            id="upload-tab-audit"
-            type="button"
-            className="segmented-btn"
-            aria-pressed={activeTab === 'audit'}
-            onClick={() => setActiveTab('audit')}
-          >
-            Auditoria
-            {auditPendingCount > 0 ? ` (${auditPendingCount})` : ''}
           </button>
         </nav>
 
-        {/* Painel 1: Transações Lidas */}
-        {activeTab === 'transactions' && (
-          <section className="glass-card upload-panel" aria-label="Transações lidas">
-            <div className="tx-filters">
-              <div style={{ position: 'relative' }}>
-                <Search
-                  size={15}
-                  style={{
-                    position: 'absolute',
-                    left: 12,
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    color: 'var(--text-tertiary)',
-                  }}
-                />
-                <input
-                  id="tx-search-input"
-                  type="search"
-                  className="glass-input"
-                  style={{ paddingLeft: 34 }}
-                  placeholder="Buscar estabelecimento, categoria ou PDF..."
-                  value={txSearch}
-                  onChange={(e) => setTxSearch(e.target.value)}
-                />
-              </div>
-
-              <select
-                id="tx-filter-source"
-                className="glass-input"
-                aria-label="Filtrar por banco"
-                value={txSourceFilter}
-                onChange={(e) => setTxSourceFilter(e.target.value as 'all' | TransactionSource)}
-              >
-                <option value="all">Todos os bancos</option>
-                <option value="bradesco">Banco Bradesco</option>
-                <option value="santander_account">Santander Conta</option>
-                <option value="santander_card">Cartão Santander</option>
-              </select>
-
-              <select
-                id="tx-filter-category"
-                className="glass-input"
-                aria-label="Filtrar por categoria"
-                value={txCategoryFilter}
-                onChange={(e) => setTxCategoryFilter(e.target.value)}
-              >
-                <option value="all">Todas as categorias</option>
-                {availableCategories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-
-              <button
-                id="tx-toggle-ignored"
-                type="button"
-                className="glass-button"
-                aria-pressed={showIgnored}
-                onClick={() => setShowIgnored((prev) => !prev)}
-              >
-                {showIgnored ? <Eye size={14} /> : <EyeOff size={14} />}
-                <span>{showIgnored ? 'Ocultar ignorados' : 'Mostrar ignorados'}</span>
-              </button>
-            </div>
-
-            {recentRuleTip && (
-              <div className="glass-pill glass-pill-income" style={{ alignSelf: 'flex-start' }}>
-                <CheckCircle2 size={14} />
-                <span>{recentRuleTip}</span>
-              </div>
-            )}
-
-            {filteredTransactions.length === 0 ? (
-              <div className="empty-state">
-                {transactions.length === 0
-                  ? 'Nenhuma transação em cache ainda. Clique em "Sincronizar Drive" (no site real) ou envie PDFs acima para começar.'
-                  : 'Nenhuma transação corresponde aos filtros atuais.'}
-              </div>
-            ) : (
-              <div className="tx-table-wrap">
-                <table className="tx-table">
-                  <thead>
-                    <tr>
-                      <th>Data</th>
-                      <th>Descrição</th>
-                      <th>Categoria</th>
-                      <th style={{ textAlign: 'right' }}>Valor</th>
-                      <th>Ações</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredTransactions.slice(0, 150).map((tx) => (
-                      <tr key={tx.id} className={tx.isIgnored ? 'tx-row-ignored' : ''}>
-                        <td className="tabular-nums" style={{ whiteSpace: 'nowrap' }}>
-                          {formatDatePt(tx.date)}
-                        </td>
-                        <td>
-                          <div className="tx-desc" title={tx.description}>
-                            {tx.description}
-                          </div>
-                          <div className="tx-submeta">
-                            <span>{SOURCE_LABELS[tx.source]}</span>
-                            {tx.billingMonth && (
-                              <span>· Fatura/Ref {formatBillingMonthLabel(tx.billingMonth)}</span>
-                            )}
-                            {tx.installment && (
-                              <span className="glass-pill glass-pill-balance" style={{ padding: '1px 7px', fontSize: '0.68rem' }}>
-                                {String(tx.installment.current).padStart(2, '0')}/
-                                {String(tx.installment.total).padStart(2, '0')}
-                              </span>
-                            )}
-                            {tx.isIgnored && <span>· Ignorada</span>}
-                          </div>
-                        </td>
-                        <td>
-                          <div className="tx-cat-cell">
-                            <select
-                              className="glass-input tx-cat-select"
-                              aria-label={`Categoria de ${tx.description}`}
-                              value={tx.category}
-                              onChange={(e) => setTransactionCategory(tx.id, e.target.value)}
-                            >
-                              {availableCategories.map((cat) => (
-                                <option key={cat} value={cat}>
-                                  {cat}
-                                </option>
-                              ))}
-                            </select>
-                            {tx.categorySource === 'manual' && (
-                              <button
-                                type="button"
-                                className="glass-icon-btn"
-                                title="Memorizar regra para este estabelecimento"
-                                aria-label="Memorizar regra para este estabelecimento"
-                                onClick={() => handleQuickCreateRuleFromTx(tx)}
-                              >
-                                <BookmarkPlus size={15} />
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                        <td
-                          className={`tx-amount tabular-nums privacy-value ${
-                            tx.type === 'income' ? 'tx-amount-income' : 'tx-amount-expense'
-                          }`}
-                        >
-                          {tx.type === 'income' ? '+' : '-'}
-                          {currencyFmt.format(tx.amount)}
-                        </td>
-                        <td>
-                          <button
-                            type="button"
-                            className="glass-icon-btn"
-                            title={tx.isIgnored ? 'Voltar a contabilizar' : 'Ignorar transação'}
-                            aria-label={
-                              tx.isIgnored ? 'Voltar a contabilizar' : 'Ignorar transação'
-                            }
-                            onClick={() => setTransactionIgnored(tx.id, !tx.isIgnored)}
-                          >
-                            {tx.isIgnored ? <Eye size={15} /> : <EyeOff size={15} />}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Painel 2: Regras de Categorização */}
+        {/* Painel 1: Regras de Categorização */}
         {activeTab === 'rules' && (
           <section className="glass-card upload-panel" aria-label="Regras de categorização">
             <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
@@ -979,7 +850,7 @@ export function UploadAndSyncPage() {
                   className={`rule-row ${rule.enabled ? '' : 'rule-row-disabled'}`}
                 >
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                    <span className="rule-pattern">"{rule.pattern}"</span>
+                    <span className="rule-pattern">&ldquo;{rule.pattern}&rdquo;</span>
                     <span className="glass-pill">{rule.matchType}</span>
                     <span className="glass-pill glass-pill-balance">{rule.category}</span>
                     <span className="section-caption tabular-nums">P{rule.priority}</span>
@@ -1008,15 +879,13 @@ export function UploadAndSyncPage() {
           </section>
         )}
 
-        {activeTab === 'audit' && <AuditPanel />}
-
-        {/* Painel 3: PDFs no Drive & Histórico Legado */}
+        {/* Painel 2: Arquivos no Drive & Histórico Legado */}
         {activeTab === 'files' && (
           <section className="glass-card upload-panel" aria-label="Arquivos sincronizados">
-            {pdfFiles.length === 0 && legacyFiles.length === 0 ? (
+            {statementFiles.length === 0 && legacyFiles.length === 0 ? (
               <div className="empty-state">
                 Nenhum arquivo listado ainda. Clique em <strong>Sincronizar Drive</strong> para ler
-                suas 3 pastas existentes e a planilha de histórico legado no Google Drive.
+                as pastas das suas contas e a planilha de histórico legado.
               </div>
             ) : (
               <>
@@ -1034,8 +903,8 @@ export function UploadAndSyncPage() {
                               {file.fileName}
                             </div>
                             <div className="section-caption">
-                              {SOURCE_LABELS[file.source]} · {file.transactions.length} registros
-                              (PDFs têm prioridade)
+                              {getAccountLabel(file.accountId ?? file.source, accounts)} ·{' '}
+                              {file.transactions.length} registros (extratos oficiais têm prioridade)
                             </div>
                           </div>
                         </div>
@@ -1055,59 +924,59 @@ export function UploadAndSyncPage() {
                   </div>
                 )}
 
-                {(['bradesco', 'santander_account', 'santander_card'] as TransactionSource[]).map(
-                  (sourceKey) => {
-                    const files = pdfFiles
-                      .filter((f) => f.source === sourceKey)
-                      .sort((a, b) => b.billingMonth.localeCompare(a.billingMonth));
-                    return (
-                      <div key={sourceKey} className="pdf-group">
-                        <h3 className="section-heading">
-                          {SOURCE_LABELS[sourceKey]} ({files.length})
-                        </h3>
-                        {files.length === 0 ? (
-                          <span className="section-caption">Nenhum PDF neste grupo.</span>
-                        ) : (
-                          files.map((file) => (
-                            <div key={file.fileId} className="pdf-file-row">
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                <FileText size={15} />
-                                <div>
-                                  <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
-                                    {file.fileName}
-                                  </div>
-                                  <div className="section-caption">
-                                    {formatBillingMonthLabel(file.billingMonth)} ·{' '}
-                                    {file.transactions.length} transações
-                                  </div>
+                {accounts.map((acc) => {
+                  const files = statementFiles
+                    .filter((f) => (f.accountId ?? f.source) === acc.id)
+                    .sort((a, b) => b.billingMonth.localeCompare(a.billingMonth));
+                  if (files.length === 0 && acc.archived) return null;
+                  return (
+                    <div key={acc.id} className="pdf-group">
+                      <h3 className="section-heading">
+                        {getAccountLabel(acc.id, accounts)} ({files.length})
+                      </h3>
+                      {files.length === 0 ? (
+                        <span className="section-caption">Nenhum arquivo neste grupo.</span>
+                      ) : (
+                        files.map((file) => (
+                          <div key={file.fileId} className="pdf-file-row">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <FileText size={15} />
+                              <div>
+                                <div style={{ fontSize: '0.86rem', fontWeight: 600 }}>
+                                  {file.fileName}
+                                </div>
+                                <div className="section-caption">
+                                  {formatBillingMonthLabel(file.billingMonth)} ·{' '}
+                                  {(file.origin ?? 'pdf').toUpperCase()} ·{' '}
+                                  {file.transactions.length} transações
                                 </div>
                               </div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                                {file.closingBalance !== undefined && (
-                                  <span
-                                    className="tabular-nums privacy-value"
-                                    style={{ fontSize: '0.83rem', fontWeight: 600 }}
-                                  >
-                                    {currencyFmt.format(file.closingBalance)}
-                                  </span>
-                                )}
-                                <span
-                                  className={`glass-pill ${
-                                    file.checksum.matched
-                                      ? 'glass-pill-income'
-                                      : 'glass-pill-warning'
-                                  }`}
-                                >
-                                  {file.checksum.matched ? 'OK' : 'Conferir'}
-                                </span>
-                              </div>
                             </div>
-                          ))
-                        )}
-                      </div>
-                    );
-                  },
-                )}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              {file.closingBalance !== undefined && (
+                                <span
+                                  className="tabular-nums privacy-value"
+                                  style={{ fontSize: '0.83rem', fontWeight: 600 }}
+                                >
+                                  {currencyFmt.format(file.closingBalance)}
+                                </span>
+                              )}
+                              <span
+                                className={`glass-pill ${
+                                  file.checksum.matched
+                                    ? 'glass-pill-income'
+                                    : 'glass-pill-warning'
+                                }`}
+                              >
+                                {file.checksum.matched ? 'OK' : 'Conferir'}
+                              </span>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  );
+                })}
               </>
             )}
           </section>
