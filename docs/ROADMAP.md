@@ -46,5 +46,19 @@ Reconstrução completa de todas as páginas, funções e filtros complexos do p
   - Nova página **Dados & Auditoria**: *Raio-X do Mês Fiscal*, tabelas dinâmicas por conta/cartão com busca e edição inline, Auditoria contra saldos oficiais e **Backup JSON Seguro** (espelho sanitizado de `minhas-financas-sync.json`, sem tokens, sem `allowedEmail` sobrescrito e sem extratos brutos)
   - Code-splitting (`React.lazy` + `manualChunks`), anonimização 100% dos testes e revisão de acessibilidade
 
+- [x] **`v0.8.0` — Alocação Mensal & Poupança Privada**
+  - Separação entre aplicações automáticas da conta (`invest fac` / `invest.fac` / `resgate inv fac`) e aportes/resgates intencionais da poupança privada (regras editáveis + botão manual em *Dados*)
+  - Regra de Alocação `50% / 20% / 30%` editável (com presets) e barra empilhada (*Aporte Real efetivado* + *Sobra ainda em conta*) no *Resumo* e em *Relatórios*
+  - Aba *Alocação & Orçamento* em *Relatórios*: Tetos por Categoria (`Sugerir média 3m`, `−10% nas variáveis` e impacto em meses na meta) + *Capacidade Real de Aporte* dinâmica até quitar todas as parcelas ativas
+  - Indicador de *Taxa de Aporte Real* no *Comparativo* (Período A vs B)
+  - Evolução de *Metas* → **Patrimônio & Metas** com piso de Runway (`3m/6m/9m/12m`) e zero dupla contagem (`Balde Manual`, `Conta Específica`, `Excedente do Runway`)
+  - Skills atualizadas via `/learn` (`minhas-financas-workflow` + nova `wealth-and-home-planning`)
+
+- [ ] **`v0.9.0` — Carteira Diversificada & Consolidada**
+  - Novo `schemas/portfolio.schema.json` privado no Drive, classes de ativos (Liquidez, Renda Fixa Pós, IPCA+, Prefixado, FIIs, Ações, ETFs/Exterior), Alvo vs Real e rebalanceamento por novos aportes
+
+- [ ] **`v0.10.0` — Planejamento da Casa Própria**
+  - Meta composta em fases (Entrada, ITBI/Escritura/Registro, Reforma/Mobília, Reserva Pós-Compra), reajuste INCC/IPCA, simulador SAC × PRICE + FGTS + amortização e comparativo *Alugar + Investir × Comprar*
+
 - [ ] **`v1.0.0` — Lançamento Oficial (declarado por você)**
   - Apenas quando você validar todas as telas com seus PDFs reais no PC e no celular.

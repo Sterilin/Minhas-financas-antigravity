@@ -59,6 +59,7 @@ import type {
   DataOrigin,
   FinancialAccount,
   FinancialGoal,
+  InvestmentFlowOverride,
   ManualTransactionOverride,
   RawParsedTransaction,
   SyncProgress,
@@ -108,6 +109,7 @@ interface FinanceDataContextValue {
   resetCategoryRules: () => void;
   setTransactionCategory: (txId: string, category: string) => void;
   setTransactionIgnored: (txId: string, isIgnored: boolean) => void;
+  setTransactionInvestmentFlow: (txId: string, flow: InvestmentFlowOverride | null) => void;
   setAuditDecision: (txId: string, decision: AuditDecisionKind | null, correctedAmount?: number) => void;
   saveGoal: (
     input: GoalUpsertInput,
@@ -169,6 +171,39 @@ function createDevFixtureFiles(): CachedParsedFile[] {
       source: 'bradesco',
       origin,
       legacyCategory: isLegacy ? 'Salário' : undefined,
+    });
+    // Aporte intencional na poupança privada (aparece como Aporte Real em v0.8.0)
+    bradTxs.push({
+      id: `dev_brad_aporte_${bm}`,
+      date: `${y}-${mm}-29`,
+      billingMonth: bm,
+      description: 'PIX CORRETORA TESOURO SELIC',
+      amount: 900,
+      balanceAfter: bradBal,
+      type: 'expense',
+      source: 'bradesco',
+      origin,
+    });
+    // Aplicação automática da própria conta (continua ignorada como ruído)
+    bradTxs.push({
+      id: `dev_brad_sweep_out_${bm}`,
+      date: `${y}-${mm}-18`,
+      billingMonth: bm,
+      description: 'APL.INVEST FACIL',
+      amount: 350,
+      type: 'expense',
+      source: 'bradesco',
+      origin,
+    });
+    bradTxs.push({
+      id: `dev_brad_sweep_in_${bm}`,
+      date: `${y}-${mm}-22`,
+      billingMonth: bm,
+      description: 'RESGATE INV FAC',
+      amount: 350,
+      type: 'income',
+      source: 'bradesco',
+      origin,
     });
 
     const rentCost = y === 2024 ? 1180 : y === 2025 ? 1220 : 1250;
@@ -766,6 +801,28 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const setTransactionInvestmentFlow = useCallback(
+    (txId: string, flow: InvestmentFlowOverride | null) => {
+      isDirtyRef.current = true;
+      setManualOverrides((prev) => {
+        const next: ManualTransactionOverride = {
+          ...prev[txId],
+          updatedAt: new Date().toISOString(),
+        };
+        if (flow === null) {
+          delete next.investmentFlow;
+        } else {
+          next.investmentFlow = flow;
+          if (flow === 'none') {
+            next.isIgnored = false;
+          }
+        }
+        return { ...prev, [txId]: next };
+      });
+    },
+    [],
+  );
+
   const setAuditDecision = useCallback(
     (txId: string, decision: AuditDecisionKind | null, correctedAmount?: number) => {
       isDirtyRef.current = true;
@@ -856,11 +913,14 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         nextImageDriveFileId = undefined;
       }
 
+      const allocationMode =
+        input.allocationMode ?? (input.trackRealBalance ? 'runway_surplus' : 'manual');
       const savedGoal: FinancialGoal = {
         id,
         title: input.title.trim(),
         targetAmount: Math.max(0.01, Number(input.targetAmount)),
-        currentAmount: input.trackRealBalance ? 0 : Math.max(0, Number(input.currentAmount || 0)),
+        currentAmount:
+          allocationMode === 'manual' ? Math.max(0, Number(input.currentAmount || 0)) : 0,
         monthlyContribution:
           input.monthlyContribution !== undefined && input.monthlyContribution > 0
             ? Number(input.monthlyContribution)
@@ -874,7 +934,12 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         icon: input.icon?.trim() || 'target',
         imageUrl: nextImageUrl?.trim() || undefined,
         imageDriveFileId: nextImageDriveFileId,
-        trackRealBalance: Boolean(input.trackRealBalance),
+        trackRealBalance: allocationMode === 'runway_surplus',
+        allocationMode,
+        linkedAccountId:
+          allocationMode === 'account' && input.linkedAccountId?.trim()
+            ? input.linkedAccountId.trim()
+            : undefined,
         notes: input.notes?.trim() || undefined,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
@@ -987,6 +1052,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       resetCategoryRules,
       setTransactionCategory,
       setTransactionIgnored,
+      setTransactionInvestmentFlow,
       setAuditDecision,
       saveGoal,
       addGoalContribution,
@@ -1019,6 +1085,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       resetCategoryRules,
       setTransactionCategory,
       setTransactionIgnored,
+      setTransactionInvestmentFlow,
       setAuditDecision,
       saveGoal,
       addGoalContribution,

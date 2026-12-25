@@ -523,6 +523,40 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
         })}
       </section>
 
+      {/* Card adicional: Taxa de Aporte Real (Poupança Privada) */}
+      <article
+        id="compare-contribution-card"
+        className="glass-card compare-badge-card"
+        aria-label="Comparativo de Aporte Real na poupança privada"
+        style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+      >
+        <div>
+          <span className="compare-slider-title">Aporte Real · Poupança Privada (Líquido)</span>
+          <div className="compare-badge-meta tabular-nums privacy-value" style={{ marginTop: 4 }}>
+            {result.periodA.label}:{' '}
+            <strong style={{ color: 'var(--color-income)' }}>
+              {currencyFmt.format(result.periodA.netContribution)}
+            </strong>{' '}
+            ({result.periodA.realContributionRatePct.toFixed(1)}% da receita) ·{' '}
+            {result.periodB.label}:{' '}
+            <strong>{currencyFmt.format(result.periodB.netContribution)}</strong>{' '}
+            ({result.periodB.realContributionRatePct.toFixed(1)}%)
+          </div>
+        </div>
+        <span
+          className={`compare-badge-pct tabular-nums ${
+            result.contributionDelta.isFavorable ? 'compare-tone-good' : 'compare-tone-bad'
+          }`}
+          style={{ fontSize: '0.96rem' }}
+        >
+          {result.contributionDelta.delta >= 0 ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+          {result.contributionDelta.delta >= 0 ? '+' : '−'}
+          {currencyFmt.format(Math.abs(result.contributionDelta.delta))} (
+          {result.contributionDelta.deltaPct >= 0 ? '+' : ''}
+          {result.contributionDelta.deltaPct.toFixed(1)}%)
+        </span>
+      </article>
+
       {/* Bento Principal: Gráfico Divergente + Evolução do Saldo */}
       <section className="compare-bento-grid">
         <article className="glass-card compare-panel" aria-labelledby="compare-flow-heading">

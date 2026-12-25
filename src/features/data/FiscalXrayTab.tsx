@@ -160,6 +160,20 @@ export function FiscalXrayTab() {
           </article>
 
           <article className="glass-surface data-kpi-card" style={{ borderRadius: 'var(--radius-md)' }}>
+            <span className="data-kpi-label">Poupança Privada (Líq.)</span>
+            <strong
+              id="xray-net-contribution"
+              className="data-kpi-value data-val-income tabular-nums privacy-value"
+            >
+              {currencyFmt.format(xray.netContribution)}
+            </strong>
+            <span className="section-caption">
+              Aportes: {currencyFmt.format(xray.grossContribution)} ({xray.investmentContributions.length}) ·
+              Resgates: {currencyFmt.format(xray.redemption)} ({xray.investmentRedemptions.length})
+            </span>
+          </article>
+
+          <article className="glass-surface data-kpi-card" style={{ borderRadius: 'var(--radius-md)' }}>
             <span className="data-kpi-label">Ignorados / Quarentena</span>
             <strong id="xray-ignored-count" className="data-kpi-value data-val-balance tabular-nums">
               {xray.ignoredOrQuarantined.length}

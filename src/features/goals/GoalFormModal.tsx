@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { ImagePlus, Link2, ShieldCheck, Smile, Trash2, X } from 'lucide-react';
 import { GOAL_ICON_MAP } from '@/features/goals/GoalCoverImage';
+import type { RunwayAccountBalance } from '@/services/analytics/goalStats';
 import { GOAL_ICON_OPTIONS } from '@/services/goals/goalImages';
 import type { GoalUpsertInput } from '@/state/FinanceDataContext';
-import type { FinancialGoal, GoalPriority } from '@/types/schemas';
+import type { FinancialGoal, GoalAllocationMode, GoalPriority } from '@/types/schemas';
 
 type CoverTab = 'upload' | 'url' | 'icon';
 
@@ -12,6 +14,8 @@ interface GoalFormModalProps {
   editingGoal: FinancialGoal | null;
   prefill?: Partial<GoalUpsertInput> | null;
   realBalance: number;
+  surplusAboveRunway?: number;
+  accountBalances?: RunwayAccountBalance[];
   onClose: () => void;
   onSave: (
     input: GoalUpsertInput,
@@ -30,6 +34,8 @@ export function GoalFormModal({
   editingGoal,
   prefill,
   realBalance,
+  surplusAboveRunway = 0,
+  accountBalances = [],
   onClose,
   onSave,
 }: GoalFormModalProps) {
@@ -42,7 +48,8 @@ export function GoalFormModal({
   const [targetDate, setTargetDate] = useState('');
   const [annualYieldPct, setAnnualYieldPct] = useState('');
   const [priority, setPriority] = useState<GoalPriority>('media');
-  const [trackRealBalance, setTrackRealBalance] = useState(false);
+  const [allocationMode, setAllocationMode] = useState<GoalAllocationMode>('manual');
+  const [linkedAccountId, setLinkedAccountId] = useState('');
   const [notes, setNotes] = useState('');
 
   const [coverTab, setCoverTab] = useState<CoverTab>('icon');
@@ -67,7 +74,10 @@ export function GoalFormModal({
     setTargetDate(base?.targetDate ?? '');
     setAnnualYieldPct(base?.annualYieldPct !== undefined ? String(base.annualYieldPct) : '');
     setPriority(base?.priority ?? 'media');
-    setTrackRealBalance(Boolean(base?.trackRealBalance));
+    const resolvedMode: GoalAllocationMode =
+      base?.allocationMode ?? (base?.trackRealBalance ? 'runway_surplus' : 'manual');
+    setAllocationMode(resolvedMode);
+    setLinkedAccountId(base?.linkedAccountId ?? accountBalances[0]?.accountId ?? '');
     setNotes(base?.notes ?? '');
     setIcon(base?.icon ?? 'target');
     setImageUrl(base?.imageUrl ?? '');
@@ -83,7 +93,7 @@ export function GoalFormModal({
     } else {
       setCoverTab('icon');
     }
-  }, [isOpen, editingGoal, prefill]);
+  }, [isOpen, editingGoal, prefill, accountBalances]);
 
   useEffect(() => {
     if (!selectedFile) {
@@ -132,7 +142,7 @@ export function GoalFormModal({
       setErrorMsg('O valor total da meta deve ser maior que zero.');
       return;
     }
-    if (!trackRealBalance && (!Number.isFinite(currentVal) || currentVal < 0)) {
+    if (allocationMode === 'manual' && (!Number.isFinite(currentVal) || currentVal < 0)) {
       setErrorMsg('O valor já acumulado não pode ser negativo.');
       return;
     }
@@ -146,13 +156,15 @@ export function GoalFormModal({
           id: editingGoal?.id,
           title: cleanTitle,
           targetAmount: targetVal,
-          currentAmount: trackRealBalance ? 0 : currentVal,
+          currentAmount: allocationMode === 'manual' ? currentVal : 0,
           monthlyContribution: monthlyContribution ? Number(monthlyContribution) : undefined,
           targetDate: targetDate || undefined,
           annualYieldPct: annualYieldPct ? Number(annualYieldPct) : undefined,
           priority,
           icon,
-          trackRealBalance,
+          trackRealBalance: allocationMode === 'runway_surplus',
+          allocationMode,
+          linkedAccountId: allocationMode === 'account' ? linkedAccountId || undefined : undefined,
           notes: notes.trim() || undefined,
           imageUrl: coverTab === 'url' ? imageUrl.trim() || undefined : undefined,
           imageDriveFileId:
@@ -171,7 +183,12 @@ export function GoalFormModal({
     }
   };
 
-  return (
+  if (typeof document === 'undefined') return null;
+
+  const selectedAccountBal =
+    accountBalances.find((a) => a.accountId === linkedAccountId)?.balance ?? 0;
+
+  return createPortal(
     <div
       className="goal-modal-backdrop"
       role="dialog"
@@ -205,12 +222,77 @@ export function GoalFormModal({
               id="goal-title-input"
               type="text"
               className="glass-input"
-              placeholder="Ex.: Reserva de Emergência, Viagem, Carro..."
+              placeholder="Ex.: Reserva de Emergência, Viagem, Casa Própria..."
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               required
             />
           </div>
+
+          <div className="goal-form-field">
+            <span className="goal-field-label">Origem do valor (zero dupla contagem)</span>
+            <div className="goals-segmented" role="group" aria-label="Modo de alocação da meta">
+              <button
+                id="goal-alloc-manual"
+                type="button"
+                className="goals-segmented-btn"
+                aria-pressed={allocationMode === 'manual'}
+                onClick={() => setAllocationMode('manual')}
+              >
+                Balde Manual
+              </button>
+              <button
+                id="goal-alloc-account"
+                type="button"
+                className="goals-segmented-btn"
+                aria-pressed={allocationMode === 'account'}
+                onClick={() => setAllocationMode('account')}
+              >
+                Conta Específica
+              </button>
+              <button
+                id="goal-alloc-surplus"
+                type="button"
+                className="goals-segmented-btn"
+                aria-pressed={allocationMode === 'runway_surplus'}
+                onClick={() => setAllocationMode('runway_surplus')}
+              >
+                Excedente Runway
+              </button>
+            </div>
+            <span className="section-caption">
+              {allocationMode === 'manual' &&
+                'Você controla manualmente o saldo separado para esta meta.'}
+              {allocationMode === 'account' &&
+                `Espelha o saldo da conta escolhida (${currencyFmt.format(Math.max(0, selectedAccountBal))}). Se mais de uma meta usar a mesma conta, o valor é dividido automaticamente.`}
+              {allocationMode === 'runway_surplus' &&
+                `Usa apenas o que excede o piso da sua Reserva de Emergência (${currencyFmt.format(Math.max(0, surplusAboveRunway))} livres acima do piso; Saldo Real ${currencyFmt.format(Math.max(0, realBalance))}).`}
+            </span>
+          </div>
+
+          {allocationMode === 'account' && (
+            <div className="goal-form-field">
+              <label htmlFor="goal-linked-account-select" className="goal-field-label">
+                Conta vinculada
+              </label>
+              <select
+                id="goal-linked-account-select"
+                className="glass-input"
+                value={linkedAccountId}
+                onChange={(e) => setLinkedAccountId(e.target.value)}
+              >
+                {accountBalances.length === 0 ? (
+                  <option value="">Nenhuma conta no Saldo Real</option>
+                ) : (
+                  accountBalances.map((acc) => (
+                    <option key={acc.accountId} value={acc.accountId}>
+                      {acc.name} ({currencyFmt.format(acc.balance)})
+                    </option>
+                  ))
+                )}
+              </select>
+            </div>
+          )}
 
           <div className="goal-form-row">
             <div className="goal-form-field">
@@ -239,33 +321,18 @@ export function GoalFormModal({
                 type="number"
                 min="0"
                 step="0.01"
-                disabled={trackRealBalance}
+                disabled={allocationMode !== 'manual'}
                 className="glass-input tabular-nums"
-                value={trackRealBalance ? String(Math.max(0, realBalance)) : currentAmount}
+                value={
+                  allocationMode === 'manual'
+                    ? currentAmount
+                    : allocationMode === 'account'
+                      ? String(Math.max(0, selectedAccountBal))
+                      : String(Math.max(0, surplusAboveRunway))
+                }
                 onChange={(e) => setCurrentAmount(e.target.value)}
               />
             </div>
-          </div>
-
-          <div className="goal-toggle-row">
-            <div>
-              <div className="goal-field-label">Vincular ao Saldo Real</div>
-              <div className="section-caption">
-                Acompanha automaticamente todas as contas incluídas no Saldo Real (
-                {currencyFmt.format(Math.max(0, realBalance))}).
-              </div>
-            </div>
-            <button
-              id="goal-track-balance"
-              type="button"
-              role="switch"
-              aria-checked={trackRealBalance}
-              aria-label="Vincular ao Saldo Real"
-              className="switch-btn"
-              onClick={() => setTrackRealBalance((prev) => !prev)}
-            >
-              <span className="switch-thumb" />
-            </button>
           </div>
 
           <div className="goal-form-row">
@@ -498,6 +565,7 @@ export function GoalFormModal({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

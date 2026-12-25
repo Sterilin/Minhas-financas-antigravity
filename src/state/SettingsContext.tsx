@@ -20,6 +20,7 @@ import {
   presetToIntensity,
 } from '@/services/theme/glassTokens';
 import type {
+  AllocationRuleConfig,
   CardFiscalBasis,
   DriveFolderConfig,
   FinancialAccount,
@@ -52,6 +53,16 @@ interface SettingsContextValue {
   removeFixedCostCategory: (category: string) => void;
   addIgnorePattern: (pattern: string) => void;
   removeIgnorePattern: (pattern: string) => void;
+  setAllocationRule: (rule: AllocationRuleConfig) => void;
+  addEssentialCategory: (category: string) => void;
+  removeEssentialCategory: (category: string) => void;
+  addInvestmentContributionPattern: (pattern: string) => void;
+  removeInvestmentContributionPattern: (pattern: string) => void;
+  addInvestmentRedemptionPattern: (pattern: string) => void;
+  removeInvestmentRedemptionPattern: (pattern: string) => void;
+  setCategoryBudget: (category: string, limit: number | null) => void;
+  replaceCategoryBudgets: (budgets: Record<string, number>) => void;
+  setRunwayTargetMonths: (months: number) => void;
   replaceSettings: (next: UserSettings) => void;
   resetSettings: () => void;
 }
@@ -63,6 +74,28 @@ function sanitizeSettings(raw: Partial<UserSettings>): UserSettings {
     ...DEFAULT_SETTINGS.driveFolders,
     ...(raw.driveFolders ?? {}),
   };
+  const rawRule = raw.allocationRule;
+  const allocationRule: AllocationRuleConfig =
+    rawRule &&
+    typeof rawRule.essentialsPct === 'number' &&
+    typeof rawRule.lifestylePct === 'number' &&
+    typeof rawRule.savingsPct === 'number'
+      ? {
+          essentialsPct: Math.min(100, Math.max(0, rawRule.essentialsPct)),
+          lifestylePct: Math.min(100, Math.max(0, rawRule.lifestylePct)),
+          savingsPct: Math.min(100, Math.max(0, rawRule.savingsPct)),
+        }
+      : { ...(DEFAULT_SETTINGS.allocationRule ?? { essentialsPct: 50, lifestylePct: 20, savingsPct: 30 }) };
+
+  const categoryBudgets: Record<string, number> = {};
+  if (raw.categoryBudgets && typeof raw.categoryBudgets === 'object' && !Array.isArray(raw.categoryBudgets)) {
+    for (const [k, v] of Object.entries(raw.categoryBudgets)) {
+      if (k.trim() && typeof v === 'number' && Number.isFinite(v) && v > 0) {
+        categoryBudgets[k.trim()] = Math.round(v * 100) / 100;
+      }
+    }
+  }
+
   const base: UserSettings = {
     ...DEFAULT_SETTINGS,
     ...raw,
@@ -93,6 +126,21 @@ function sanitizeSettings(raw: Partial<UserSettings>): UserSettings {
     ignorePatterns: Array.isArray(raw.ignorePatterns)
       ? raw.ignorePatterns
       : [...DEFAULT_SETTINGS.ignorePatterns],
+    allocationRule,
+    essentialCategories: Array.isArray(raw.essentialCategories)
+      ? raw.essentialCategories
+      : [...(DEFAULT_SETTINGS.essentialCategories ?? [])],
+    investmentContributionPatterns: Array.isArray(raw.investmentContributionPatterns)
+      ? raw.investmentContributionPatterns
+      : [...(DEFAULT_SETTINGS.investmentContributionPatterns ?? [])],
+    investmentRedemptionPatterns: Array.isArray(raw.investmentRedemptionPatterns)
+      ? raw.investmentRedemptionPatterns
+      : [...(DEFAULT_SETTINGS.investmentRedemptionPatterns ?? [])],
+    categoryBudgets,
+    runwayTargetMonths:
+      typeof raw.runwayTargetMonths === 'number' && Number.isFinite(raw.runwayTargetMonths)
+        ? Math.min(12, Math.max(3, Math.round(raw.runwayTargetMonths)))
+        : DEFAULT_SETTINGS.runwayTargetMonths ?? 6,
   };
 
   const accounts = ensureAccountsFromSettings(base);
@@ -327,6 +375,101 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const setAllocationRule = useCallback((rule: AllocationRuleConfig) => {
+    setSettings((prev) => ({
+      ...prev,
+      allocationRule: {
+        essentialsPct: Math.min(100, Math.max(0, Math.round(rule.essentialsPct * 10) / 10)),
+        lifestylePct: Math.min(100, Math.max(0, Math.round(rule.lifestylePct * 10) / 10)),
+        savingsPct: Math.min(100, Math.max(0, Math.round(rule.savingsPct * 10) / 10)),
+      },
+    }));
+  }, []);
+
+  const addEssentialCategory = useCallback((category: string) => {
+    const clean = category.trim();
+    if (!clean) return;
+    setSettings((prev) => {
+      const list = prev.essentialCategories ?? [];
+      if (list.some((item) => item.toLowerCase() === clean.toLowerCase())) return prev;
+      return { ...prev, essentialCategories: [...list, clean] };
+    });
+  }, []);
+
+  const removeEssentialCategory = useCallback((category: string) => {
+    setSettings((prev) => ({
+      ...prev,
+      essentialCategories: (prev.essentialCategories ?? []).filter((item) => item !== category),
+    }));
+  }, []);
+
+  const addInvestmentContributionPattern = useCallback((pattern: string) => {
+    const clean = pattern.trim().toLowerCase();
+    if (!clean) return;
+    setSettings((prev) => {
+      const list = prev.investmentContributionPatterns ?? [];
+      if (list.includes(clean)) return prev;
+      return { ...prev, investmentContributionPatterns: [...list, clean] };
+    });
+  }, []);
+
+  const removeInvestmentContributionPattern = useCallback((pattern: string) => {
+    setSettings((prev) => ({
+      ...prev,
+      investmentContributionPatterns: (prev.investmentContributionPatterns ?? []).filter(
+        (item) => item !== pattern,
+      ),
+    }));
+  }, []);
+
+  const addInvestmentRedemptionPattern = useCallback((pattern: string) => {
+    const clean = pattern.trim().toLowerCase();
+    if (!clean) return;
+    setSettings((prev) => {
+      const list = prev.investmentRedemptionPatterns ?? [];
+      if (list.includes(clean)) return prev;
+      return { ...prev, investmentRedemptionPatterns: [...list, clean] };
+    });
+  }, []);
+
+  const removeInvestmentRedemptionPattern = useCallback((pattern: string) => {
+    setSettings((prev) => ({
+      ...prev,
+      investmentRedemptionPatterns: (prev.investmentRedemptionPatterns ?? []).filter(
+        (item) => item !== pattern,
+      ),
+    }));
+  }, []);
+
+  const setCategoryBudget = useCallback((category: string, limit: number | null) => {
+    const clean = category.trim();
+    if (!clean) return;
+    setSettings((prev) => {
+      const next = { ...(prev.categoryBudgets ?? {}) };
+      if (limit === null || !Number.isFinite(limit) || limit <= 0) {
+        delete next[clean];
+      } else {
+        next[clean] = Math.round(limit * 100) / 100;
+      }
+      return { ...prev, categoryBudgets: next };
+    });
+  }, []);
+
+  const replaceCategoryBudgets = useCallback((budgets: Record<string, number>) => {
+    const clean: Record<string, number> = {};
+    for (const [k, v] of Object.entries(budgets)) {
+      if (k.trim() && Number.isFinite(v) && v > 0) {
+        clean[k.trim()] = Math.round(v * 100) / 100;
+      }
+    }
+    setSettings((prev) => ({ ...prev, categoryBudgets: clean }));
+  }, []);
+
+  const setRunwayTargetMonths = useCallback((months: number) => {
+    const clamped = Math.min(12, Math.max(3, Math.round(months)));
+    setSettings((prev) => ({ ...prev, runwayTargetMonths: clamped }));
+  }, []);
+
   const replaceSettings = useCallback((next: UserSettings) => {
     setSettings(sanitizeSettings(next));
   }, []);
@@ -358,6 +501,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       removeFixedCostCategory,
       addIgnorePattern,
       removeIgnorePattern,
+      setAllocationRule,
+      addEssentialCategory,
+      removeEssentialCategory,
+      addInvestmentContributionPattern,
+      removeInvestmentContributionPattern,
+      addInvestmentRedemptionPattern,
+      removeInvestmentRedemptionPattern,
+      setCategoryBudget,
+      replaceCategoryBudgets,
+      setRunwayTargetMonths,
       replaceSettings,
       resetSettings,
     }),
@@ -383,6 +536,16 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       removeFixedCostCategory,
       addIgnorePattern,
       removeIgnorePattern,
+      setAllocationRule,
+      addEssentialCategory,
+      removeEssentialCategory,
+      addInvestmentContributionPattern,
+      removeInvestmentContributionPattern,
+      addInvestmentRedemptionPattern,
+      removeInvestmentRedemptionPattern,
+      setCategoryBudget,
+      replaceCategoryBudgets,
+      setRunwayTargetMonths,
       replaceSettings,
       resetSettings,
     ],

@@ -3,6 +3,26 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.8.0] - 2026-12-25
+
+### Adicionado
+- **Separação entre `Invest Fácil` e Poupança Privada (`categorizer.ts` + `Dados` + `Configurações`):**
+  - Aplicações automáticas da própria conta (`invest fac`, `invest.fac`, `resgate inv fac`) continuam ignoradas como ruído; aportes e resgates intencionais são detectados via regras editáveis (`investmentContributionPatterns` / `investmentRedemptionPatterns`) ou botão manual rápido nas tabelas de **Dados**.
+  - Novo KPI **Poupança Privada (Líq.)** no *Raio-X Fiscal* e filtro **Aportes/Resgates** em *Tabelas*.
+- **Regra de Alocação `50% / 20% / 30%` editável (`allocationStats.ts` + `SummaryPage` + `ReportsPage`):**
+  - Novo card compacto **Alocação do Mês & Poupança Privada** no **Resumo** com barra empilhada (*Aporte Real efetivado* + *Sobra ainda em conta*) e atalho direto para **Relatórios → Alocação & Orçamento**.
+  - Nova aba interna **Alocação & Orçamento** em **Relatórios** com presets (`50/20/30 Casa Própria`, `50/30/20 Clássica`, `45/20/35 Acelerada`), edição livre e tabela histórica mensal.
+- **Tetos de Orçamento & Capacidade Real de Aporte (`AllocationAndBudgetTab`):**
+  - Botões **Sugerir tetos (média 3m)**, **−10% nas variáveis**, edição inline e cálculo automático de **quantos meses uma economia antecipa** sua meta de referência.
+  - Painel **Capacidade Real de Aporte** com **horizonte dinâmico** até quitar todas as parcelas ativas cadastradas, cruzando sobra base + liberações mensais contra a soma das metas.
+- **Comparativo (`ComparePage`):** novo card **Aporte Real · Poupança Privada (Líquido)** com `contributionDelta` e `% da receita` entre Período A e Período B.
+- **Patrimônio & Metas sem dupla contagem (`GoalsPage` + `GoalFormModal` + `goalStats.ts`):**
+  - Seletor rápido de piso de segurança do Runway (`3m`, `6m`, `9m`, `12m`), barra global **Alocação do Patrimônio** (*Reserva Protegida*, *Alocado em Metas*, *Livre para Alocar*) e alertas automáticos.
+  - 3 modos de origem por meta (`Balde Manual`, `Conta Específica`, `Excedente do Runway`), mantendo retrocompatibilidade com metas antigas (`trackRealBalance`).
+  - Modal de meta renderizado via `createPortal(..., document.body)` com `z-index: 200` e `100dvh`.
+- **Skills `/learn`:** atualizada `.agents/skills/minhas-financas-workflow/SKILL.md` (lições UI/QA) e criada `.agents/skills/wealth-and-home-planning/SKILL.md` (alocação, carteira e casa própria).
+- **Testes:** nova suíte `src/test/allocationAndWealth.test.ts` e campos v0.8.0 preservados no Backup JSON seguro.
+
 ## [0.7.0] - 2026-12-25
 
 ### Adicionado
