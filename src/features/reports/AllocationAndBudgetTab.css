@@ -1,0 +1,237 @@
+/* Alocação & Orçamento (v0.8.0) — Apple Liquid Glass Pure Modular CSS */
+
+.alloc-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.alloc-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.alloc-bucket {
+  padding: 15px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid rgba(var(--glass-border-rgb), calc(var(--glass-border-alpha) * 0.85));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.alloc-bucket-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.alloc-bucket-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.alloc-bucket-value {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.alloc-track {
+  width: 100%;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--glass-border-rgb), 0.14);
+  overflow: hidden;
+  display: flex;
+}
+
+.alloc-bar-seg {
+  height: 100%;
+  transition: width 260ms ease;
+}
+
+.alloc-bar-essentials {
+  background: var(--color-warning);
+}
+
+.alloc-bar-lifestyle {
+  background: var(--color-expense);
+}
+
+.alloc-bar-invested {
+  background: var(--color-income);
+}
+
+.alloc-bar-idle {
+  background: var(--color-balance);
+}
+
+.alloc-bar-ok {
+  background: var(--color-income);
+}
+
+.alloc-bar-over {
+  background: var(--color-expense);
+}
+
+.alloc-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+}
+
+.alloc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.alloc-legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.alloc-controls-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.alloc-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 112px;
+}
+
+.alloc-input-group label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.alloc-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.alloc-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.alloc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+
+.alloc-table th,
+.alloc-table td {
+  padding: 10px 8px;
+  border-bottom: 1px solid rgba(var(--glass-border-rgb), calc(var(--glass-border-alpha) * 0.65));
+  text-align: left;
+  vertical-align: middle;
+}
+
+.alloc-table th {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.alloc-table td.num,
+.alloc-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.budget-limit-input {
+  width: 110px;
+  padding: 6px 8px;
+  font-size: 0.82rem;
+  text-align: right;
+}
+
+.budget-bar-mini {
+  width: 84px;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: rgba(var(--glass-border-rgb), 0.14);
+  overflow: hidden;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.reports-main-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-subtle);
+  border: 1px solid rgba(var(--glass-border-rgb), calc(var(--glass-border-alpha) * 0.85));
+}
+
+.reports-main-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: transparent;
+  transition: background 180ms ease, color 180ms ease;
+}
+
+.reports-main-tab[aria-selected='true'] {
+  background: var(--accent-solid-bg);
+  color: var(--accent-solid-fg);
+}
+
+/* Summary compact allocation card */
+.summary-alloc-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 960px) {
+  .alloc-grid-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 780px) {
+  .alloc-grid-3,
+  .summary-alloc-grid,
+  .alloc-grid-4 {
+    grid-template-columns: 1fr;
+  }
+
+  .budget-limit-input {
+    width: 92px;
+  }
+}

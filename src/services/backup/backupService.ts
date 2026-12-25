@@ -144,6 +144,13 @@ function sanitizeManualOverrides(raw: unknown): Record<string, ManualTransaction
         clean.correctedAmount = entry.correctedAmount;
       }
     }
+    if (
+      entry.investmentFlow === 'contribution' ||
+      entry.investmentFlow === 'redemption' ||
+      entry.investmentFlow === 'none'
+    ) {
+      clean.investmentFlow = entry.investmentFlow;
+    }
     out[txId] = clean;
   }
   return out;
@@ -190,6 +197,16 @@ function sanitizeGoal(raw: unknown): FinancialGoal | null {
     clean.imageDriveFileId = g.imageDriveFileId.trim();
   }
   if (typeof g.trackRealBalance === 'boolean') clean.trackRealBalance = g.trackRealBalance;
+  if (
+    g.allocationMode === 'manual' ||
+    g.allocationMode === 'account' ||
+    g.allocationMode === 'runway_surplus'
+  ) {
+    clean.allocationMode = g.allocationMode;
+  }
+  if (typeof g.linkedAccountId === 'string' && g.linkedAccountId.trim()) {
+    clean.linkedAccountId = g.linkedAccountId.trim();
+  }
   if (typeof g.notes === 'string' && g.notes.trim()) clean.notes = g.notes.trim();
   if (typeof g.createdAt === 'string' && g.createdAt.trim()) clean.createdAt = g.createdAt;
   if (typeof g.updatedAt === 'string' && g.updatedAt.trim()) clean.updatedAt = g.updatedAt;
@@ -264,6 +281,41 @@ function sanitizeSafeSettings(raw: unknown): SafeBackupSettings {
     ignorePatterns: Array.isArray(s.ignorePatterns)
       ? s.ignorePatterns.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
       : [...DEFAULT_SETTINGS.ignorePatterns],
+    allocationRule:
+      s.allocationRule &&
+      typeof s.allocationRule.essentialsPct === 'number' &&
+      typeof s.allocationRule.lifestylePct === 'number' &&
+      typeof s.allocationRule.savingsPct === 'number'
+        ? {
+            essentialsPct: Math.min(100, Math.max(0, s.allocationRule.essentialsPct)),
+            lifestylePct: Math.min(100, Math.max(0, s.allocationRule.lifestylePct)),
+            savingsPct: Math.min(100, Math.max(0, s.allocationRule.savingsPct)),
+          }
+        : { ...(DEFAULT_SETTINGS.allocationRule ?? { essentialsPct: 50, lifestylePct: 20, savingsPct: 30 }) },
+    essentialCategories: Array.isArray(s.essentialCategories)
+      ? s.essentialCategories.filter((c): c is string => typeof c === 'string' && c.trim().length > 0)
+      : [...(DEFAULT_SETTINGS.essentialCategories ?? [])],
+    investmentContributionPatterns: Array.isArray(s.investmentContributionPatterns)
+      ? s.investmentContributionPatterns.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+      : [...(DEFAULT_SETTINGS.investmentContributionPatterns ?? [])],
+    investmentRedemptionPatterns: Array.isArray(s.investmentRedemptionPatterns)
+      ? s.investmentRedemptionPatterns.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+      : [...(DEFAULT_SETTINGS.investmentRedemptionPatterns ?? [])],
+    categoryBudgets: (() => {
+      const out: Record<string, number> = {};
+      if (s.categoryBudgets && typeof s.categoryBudgets === 'object' && !Array.isArray(s.categoryBudgets)) {
+        for (const [k, v] of Object.entries(s.categoryBudgets)) {
+          if (k.trim() && typeof v === 'number' && Number.isFinite(v) && v > 0) {
+            out[k.trim()] = Math.round(v * 100) / 100;
+          }
+        }
+      }
+      return out;
+    })(),
+    runwayTargetMonths:
+      typeof s.runwayTargetMonths === 'number' && Number.isFinite(s.runwayTargetMonths)
+        ? Math.min(12, Math.max(3, Math.round(s.runwayTargetMonths)))
+        : DEFAULT_SETTINGS.runwayTargetMonths ?? 6,
   };
 }
 
@@ -433,6 +485,22 @@ export function applyBackupToState(
     ...current.settings.ignorePatterns,
     ...incoming.settings.ignorePatterns,
   ]);
+  const essentialSet = new Set([
+    ...(current.settings.essentialCategories ?? []),
+    ...(incoming.settings.essentialCategories ?? []),
+  ]);
+  const contribSet = new Set([
+    ...(current.settings.investmentContributionPatterns ?? []),
+    ...(incoming.settings.investmentContributionPatterns ?? []),
+  ]);
+  const redempSet = new Set([
+    ...(current.settings.investmentRedemptionPatterns ?? []),
+    ...(incoming.settings.investmentRedemptionPatterns ?? []),
+  ]);
+  const mergedBudgets = {
+    ...(current.settings.categoryBudgets ?? {}),
+    ...(incoming.settings.categoryBudgets ?? {}),
+  };
 
   return {
     settings: {
@@ -446,6 +514,12 @@ export function applyBackupToState(
       driveFolders: syncLegacyDriveFolders(mergedAccounts, current.settings.driveFolders),
       fixedCostCategories: Array.from(fixedSet),
       ignorePatterns: Array.from(ignoreSet),
+      allocationRule: incoming.settings.allocationRule ?? current.settings.allocationRule,
+      essentialCategories: Array.from(essentialSet),
+      investmentContributionPatterns: Array.from(contribSet),
+      investmentRedemptionPatterns: Array.from(redempSet),
+      categoryBudgets: mergedBudgets,
+      runwayTargetMonths: incoming.settings.runwayTargetMonths ?? current.settings.runwayTargetMonths,
       allowedEmail: lockedAllowedEmail,
     },
     categoryRules: mergeCategoryRules(current.categoryRules, incoming.categoryRules),

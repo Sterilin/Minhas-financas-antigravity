@@ -23,10 +23,15 @@ export interface FiscalMonthXray {
   fiscalWindowLabel: string;
   includedIncomes: Transaction[];
   includedExpenses: Transaction[];
+  investmentContributions: Transaction[];
+  investmentRedemptions: Transaction[];
   ignoredOrQuarantined: Transaction[];
   totalIncome: number;
   totalExpenses: number;
   netFlow: number;
+  grossContribution: number;
+  redemption: number;
+  netContribution: number;
   cardExpensesNet: number;
   accountExpenses: number;
   accountBalances: XrayAccountBalance[];
@@ -36,7 +41,8 @@ export interface FiscalMonthXray {
 
 /**
  * Monta o Raio-X auditável de um mês fiscal: separa exatamente quais lançamentos
- * entraram como Receita, quais entraram como Gasto e quais ficaram Ignorados/Quarentena.
+ * entraram como Receita, quais entraram como Gasto, quais foram Aportes/Resgates
+ * da poupança privada e quais ficaram Ignorados/Quarentena.
  */
 export function computeFiscalMonthXray(params: {
   transactions: Transaction[];
@@ -54,12 +60,16 @@ export function computeFiscalMonthXray(params: {
   const latestByAcc = new Map<string, { balance: number; date: string; seq?: number }>();
   const includedIncomes: Transaction[] = [];
   const includedExpenses: Transaction[] = [];
+  const investmentContributions: Transaction[] = [];
+  const investmentRedemptions: Transaction[] = [];
   const ignoredOrQuarantined: Transaction[] = [];
 
   let cardExp = 0;
   let cardCred = 0;
   let accountExpenses = 0;
   let accountIncomes = 0;
+  let grossContribution = 0;
+  let redemption = 0;
 
   for (const tx of transactions) {
     const accId = resolveTransactionAccountId(tx, accounts);
@@ -72,6 +82,17 @@ export function computeFiscalMonthXray(params: {
     }
 
     if (tx.fiscalYear !== year || tx.fiscalMonth !== month) continue;
+
+    if (tx.investmentFlow === 'contribution' && !tx.quarantined) {
+      investmentContributions.push(tx);
+      grossContribution += tx.amount;
+      continue;
+    }
+    if (tx.investmentFlow === 'redemption' && !tx.quarantined) {
+      investmentRedemptions.push(tx);
+      redemption += tx.amount;
+      continue;
+    }
 
     if (tx.isIgnored || tx.quarantined) {
       ignoredOrQuarantined.push(tx);
@@ -98,6 +119,8 @@ export function computeFiscalMonthXray(params: {
 
   includedIncomes.sort((a, b) => b.amount - a.amount);
   includedExpenses.sort((a, b) => b.amount - a.amount);
+  investmentContributions.sort((a, b) => b.amount - a.amount);
+  investmentRedemptions.sort((a, b) => b.amount - a.amount);
   ignoredOrQuarantined.sort((a, b) => b.date.localeCompare(a.date));
 
   const accountBalances: XrayAccountBalance[] = balanceAccounts.map((acc) => {
@@ -122,6 +145,8 @@ export function computeFiscalMonthXray(params: {
   const cardExpensesNet = round2(Math.max(0, cardExp - cardCred));
   const totalExpenses = round2(accountExpenses + cardExpensesNet);
   const totalIncome = round2(accountIncomes);
+  const grossRounded = round2(grossContribution);
+  const redempRounded = round2(redemption);
 
   return {
     year,
@@ -129,10 +154,15 @@ export function computeFiscalMonthXray(params: {
     fiscalWindowLabel: formatFiscalPeriodLabel(new Date(year, month, 1), settings.fiscalStartDay),
     includedIncomes,
     includedExpenses,
+    investmentContributions,
+    investmentRedemptions,
     ignoredOrQuarantined,
     totalIncome,
     totalExpenses,
     netFlow: round2(totalIncome - totalExpenses),
+    grossContribution: grossRounded,
+    redemption: redempRounded,
+    netContribution: round2(grossRounded - redempRounded),
     cardExpensesNet,
     accountExpenses: round2(accountExpenses),
     accountBalances,

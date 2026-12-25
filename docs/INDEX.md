@@ -13,20 +13,21 @@
 | `docs/ROADMAP.md` | Cronograma de etapas `v0.1.0` → `v1.0.0` | `module-registry.schema.json` |
 | `docs/GOOGLE_OAUTH_SETUP.md` | Guia passo a passo (para leigos) de configuração do Login Google | `settings.schema.json` |
 | `CHANGELOG.md` | Histórico oficial de mudanças por versão | `manifest.schema.json` |
-| `.agents/skills/minhas-financas-workflow/SKILL.md` | Skill reutilizável do fluxo iterativo | `manifest.schema.json` |
+| `.agents/skills/minhas-financas-workflow/SKILL.md` | Skill reutilizável do fluxo iterativo (+ lições UI/QA) | `manifest.schema.json` |
+| `.agents/skills/wealth-and-home-planning/SKILL.md` | Skill sob demanda: alocação, poupança privada, carteira e casa própria | `goal.schema.json` |
 
 ## Schemas JSON (`schemas/`)
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.7.0`) e lista de checkpoints (8 schemas) | `0.7.0` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.8.0`) e lista de checkpoints (8 schemas) | `0.8.0` |
 | `schemas/account.schema.json` | Conta corrente, investimento ou cartão de crédito extensível (`cardLast4` estrito, sem dados sensíveis) | `0.7.0` |
-| `schemas/transaction.schema.json` | Transação normalizada (`accountId`, fontes `generic_*`, origens `pdf`/`legacy_sheet`/`ofx`/`csv`, parcela, auditoria) | `0.7.0` |
-| `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `accounts`, Drive, backup, `legacySheetName`) | `0.7.0` |
+| `schemas/transaction.schema.json` | Transação normalizada (`accountId`, `investmentFlow`, fontes `generic_*`, origens `pdf`/`legacy_sheet`/`ofx`/`csv`) | `0.8.0` |
+| `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `accounts`, `allocationRule`, `essentialCategories`, `categoryBudgets`, `runwayTargetMonths`) | `0.8.0` |
 | `schemas/category-rule.schema.json` | Regra de categorização automática por palavra-chave | `0.1.0` |
-| `schemas/goal.schema.json` | Objetivo financeiro, fotos privadas no Drive (`imageDriveFileId`), `trackRealBalance` e sync (`updatedAt`/`deletedAt`) | `0.6.0` |
+| `schemas/goal.schema.json` | Objetivo financeiro, fotos privadas no Drive, `allocationMode`/`linkedAccountId` (zero dupla contagem) e sync | `0.8.0` |
 | `schemas/module-registry.schema.json` | Registro das 8 páginas/módulos do app e status de entrega | `0.1.0` |
-| `schemas/sync-state.schema.json` | Arquivo `minhas-financas-sync.json` de sincronização no Google Drive (`goals` + pasta `Imagens das Metas/`) | `0.6.0` |
+| `schemas/sync-state.schema.json` | Arquivo `minhas-financas-sync.json` no Google Drive (`goals`, `investmentFlow` overrides e `Imagens das Metas/`) | `0.8.0` |
 
 ## Código-Fonte (`src/`)
 
@@ -63,45 +64,47 @@
 | `src/services/legacy/mergeSources.ts` | `mergePdfAndLegacyTransactions` | Mescla PDFs/OFX/CSV e histórico legado garantindo zero sobreposição |
 | `src/services/analytics/categoryColors.ts` | `getCategoryColor` | Paleta de cores de categorias (Claro / Escuro Antigravity, sem roxo/violeta) |
 | `src/services/analytics/dashboardStats.ts` | `getAvailablePeriods`, `getLatestPeriod`, `computeDashboardStats` | Motor de KPIs, Saldo Real multi-contas, faturas por cartão, Raízes 12m, Pareto 80/20 e Clima Diário |
-| `src/services/analytics/dataXrayStats.ts` | `computeFiscalMonthXray` | Raio-X auditável do mês fiscal (receitas vs gastos contabilizados e ignorados/quarentena) |
+| `src/services/analytics/allocationStats.ts` | `computePeriodAllocation`, `computeAllocationHistory`, `suggestCategoryBudgets`, `estimateMonthsSavedOnGoal`, `computeCategoryBudgetsStatus`, `computeContributionCapacity` | Alocação 50/20/30, Aporte Real vs Sobra, tetos com impacto em meses e capacidade dinâmica de aporte |
+| `src/services/analytics/dataXrayStats.ts` | `computeFiscalMonthXray` | Raio-X auditável do mês fiscal (receitas, gastos, aportes/resgates e ignorados/quarentena) |
 | `src/services/analytics/holtWinters.ts` | `computeHoltWintersForecast` | Motor real Holt-Winters Aditivo `ETS(A,A,A)` / `ETS(A,Ad,A)` com otimização e IC 95% |
 | `src/services/analytics/reportStats.ts` | `getAvailableYears`, `buildLast12MonthsFilter`, `buildAllYearsFilter`, `computeReportSummary`, `buildProjectionTimeline` | Agregação multi-ano/mensal/trimestral, filtros de fonte, carry-forward multi-contas e cenários |
-| `src/services/analytics/compareStats.ts` | `shiftComparePeriod`, `computeStepDifference`, `formatCompareLabel`, `buildInitialCompareSelection`, `computeComparison` | Comparativo Período A vs B, deslocamento temporal, % seguro e diferenças por categoria |
+| `src/services/analytics/compareStats.ts` | `shiftComparePeriod`, `computeStepDifference`, `formatCompareLabel`, `buildInitialCompareSelection`, `computeComparison` | Comparativo Período A vs B, deslocamento temporal, % seguro, `contributionDelta` e diferenças por categoria |
 | `src/services/analytics/installmentStats.ts` | `normalizeMerchantName`, `formatBillingMonthShort`, `computeInstallmentsSummary` | Agrupamento inteligente de parcelas `XX/YY` com filtro por cartão e projeção escalonada |
-| `src/services/analytics/goalStats.ts` | `computeRunwayStats`, `computeGoalProjection`, `computeTravelSimulation`, `computeFireSimulation` | Runway multi-contas (`lifestyle`/`essential`), projeção composta, Viagem e FIRE |
+| `src/services/analytics/goalStats.ts` | `computeRunwayStats`, `resolveGoalAllocationMode`, `computeWealthAllocationSummary`, `computeGoalProjection`, `computeTravelSimulation`, `computeFireSimulation` | Runway multi-contas, alocação sem dupla contagem, projeção composta, Viagem e FIRE |
 | `src/services/goals/goalImages.ts` | `GOAL_ICON_OPTIONS`, `compressGoalImage`, `resolveGoalImageBlob` | Compressão client-side (WebP/JPEG até `900px`) e leitura de fotos (`IndexedDB → Drive`) |
 | `src/services/categorizer/defaultRules.ts` | `KNOWN_CATEGORIES`, `DEFAULT_CATEGORY_RULES` | Categorias e dicionário inicial genérico (sem nomes pessoais) |
-| `src/services/categorizer/categorizer.ts` | `matchesOwnNameTransfer`, `shouldIgnoreTransaction`, `doesRuleMatch`, `applyCategorization`, `suggestMerchantPattern` | Cadeia de prioridade (`manual → legado → regra → fallback`) e resolução de `accountId` |
+| `src/services/categorizer/categorizer.ts` | `matchesOwnNameTransfer`, `shouldIgnoreTransaction`, `detectInvestmentFlow`, `doesRuleMatch`, `applyCategorization`, `suggestMerchantPattern` | Cadeia de prioridade (`manual → legado → regra → fallback`), `investmentFlow` e `accountId` |
 | `src/services/storage/indexedDb.ts` | `loadAllParsedFiles`, `saveParsedFile`, `replaceAllParsedFiles`, `loadLocalMeta`, `saveLocalMeta`, `saveGoalImageBlob`, `loadGoalImageBlob`, `deleteGoalImageBlob` | Cache offline `IndexedDB` v2 (com store `goalImages`) e fallback em memória |
 | `src/services/drive/driveClient.ts` | `listPdfFilesInFolder`, `listStatementFilesInFolder`, `uploadFileToFolder`, `uploadPdfToFolder`, `findOrCreateSyncFolder`, `findOrCreateSubfolder`, `uploadImageToFolder`, `downloadFileBlob`, `trashDriveFile`, `findLegacySheetInFolder`, `exportSheetAsXlsx`, `readSyncStateFile`, `writeSyncStateFile` | Cliente REST v3 do Google Drive |
 | `src/services/sync/syncOrchestrator.ts` | `syncDriveIncremental`, `uploadAndStorePdf`, `uploadAndStoreStatement`, `pushSyncStateToDrive`, `mergeManualOverrides`, `mergeGoals`, `pruneOldGoalTombstones` | Sync incremental multi-contas (deduplicado por pasta + OFX/CSV + metas com *tombstones*) |
-| `src/state/SettingsContext.tsx` | `SettingsProvider`, `useSettings` | Preferências globais + CRUD de Contas & Cartões + `localStorage` + CSS tokens no DOM |
+| `src/state/SettingsContext.tsx` | `SettingsProvider`, `useSettings` | Preferências globais + CRUD de Contas & Cartões + alocação, tetos e `runwayTargetMonths` |
 | `src/state/AuthContext.tsx` | `AuthProvider`, `useAuth` | Estado de autenticação (token em memória) + preview local só em `DEV` |
-| `src/state/FinanceDataContext.tsx` | `FinanceDataProvider`, `useFinanceData`, `GoalUpsertInput` | Estado global de extratos, regras, overrides, metas, backup JSON seguro e sync Drive |
+| `src/state/FinanceDataContext.tsx` | `FinanceDataProvider`, `useFinanceData`, `GoalUpsertInput` | Estado global de extratos, regras, overrides (`investmentFlow`), metas, backup JSON seguro e sync Drive |
 | `src/components/auth/LoginGate.tsx` / `.css` | `LoginGate` | Tela de acesso seguro com botão Google |
 | `src/components/layout/FloatingDock.tsx` / `.css` | `FloatingDock` | Barra flutuante de vidro (topo desktop, base mobile com menu `Mais`) |
 | `src/components/layout/AppShell.tsx` | `AppShell` | Estrutura principal que envolve navegação + página ativa |
 | `src/features/summary/ConsumptionRootsChart.tsx` | `ConsumptionRootsChart` | Gráfico Chart.js de barras empilhadas (Raízes do Consumo 12 meses) |
-| `src/features/summary/SummaryPage.tsx` / `.css` | `SummaryPage` | Dashboard Resumo completo (Saldo Real e faturas dinâmicas por conta/cartão) |
+| `src/features/summary/SummaryPage.tsx` / `.css` | `SummaryPage` | Dashboard Resumo completo (+ card Alocação & Poupança Privada) |
 | `src/features/reports/chartPlugins.ts` | `generateYearAxisLabels`, `createYearSeparatorPlugin` | Eixo secundário de anos e divisórias tracejadas Chart.js |
 | `src/features/reports/CashFlowChart.tsx` | `CashFlowChart` | Gráfico misto de Receita/Gastos + linha de Saldo Consolidado |
 | `src/features/reports/ProjectionChart.tsx` | `ProjectionChart` | Gráfico de projeção Holt-Winters com cone de confiança 95% |
-| `src/features/reports/ReportsPage.tsx` / `.css` | `ReportsPage` | Página Relatórios com filtros multi-ano, Fluxo de Caixa, projeção e breakdown multi-contas |
+| `src/features/reports/AllocationAndBudgetTab.tsx` / `.css` | `AllocationAndBudgetTab` | Aba Alocação & Orçamento (50/20/30, Tetos com impacto em metas e Capacidade dinâmica) |
+| `src/features/reports/ReportsPage.tsx` / `.css` | `ReportsPage` | Página Relatórios com abas `Fluxo & Projeção` e `Alocação & Orçamento` |
 | `src/features/compare/DivergentFlowChart.tsx` | `DivergentFlowChart` | Gráfico divergente Receita (+) vs Gastos (−) comparando A e B |
-| `src/features/compare/ComparePage.tsx` / `.css` | `ComparePage` | Comparativo Período A vs B com Auto-Sinc, slider, evolução de saldo e variações |
+| `src/features/compare/ComparePage.tsx` / `.css` | `ComparePage` | Comparativo Período A vs B (+ Taxa de Aporte Real na poupança privada) |
 | `src/features/installments/InstallmentsTimelineChart.tsx` | `InstallmentsTimelineChart` | Gráfico escalonado de parcelas futuras comprometidas |
 | `src/features/installments/InstallmentsPage.tsx` / `.css` | `InstallmentsPage` | Controle de compras parceladas com filtro por cartão (`#inst-card-filter`) |
 | `src/features/goals/GoalCoverImage.tsx` | `GoalCoverImage`, `GOAL_ICON_MAP` | Capa de meta com blob Drive/IndexedDB, link HTTPS com fallback ou ícone Lucide |
-| `src/features/goals/GoalFormModal.tsx` | `GoalFormModal` | Modal Liquid Glass de criação/edição de meta com `Vincular ao Saldo Real` e capa (`Foto`/`Link`/`Ícone`) |
+| `src/features/goals/GoalFormModal.tsx` | `GoalFormModal` | Modal Liquid Glass (portal `document.body`) com 3 modos sem dupla contagem |
 | `src/features/goals/SimulatorsPanel.tsx` | `SimulatorsPanel` | Simulador de Viagem + Calculadora FIRE (pré-preenchida com dados reais) com criação direta de meta |
-| `src/features/goals/GoalsPage.tsx` / `.css` | `GoalsPage` | Runway sempre visível no topo, abas `Objetivos` e `Simuladores`, aporte rápido e filtros |
-| `src/features/data/FiscalXrayTab.tsx` | `FiscalXrayTab` | Aba Raio-X Fiscal com receitas/gastos contabilizados, saldos por conta e ignorados |
-| `src/features/data/AccountTablesTab.tsx` | `AccountTablesTab` | Aba Tabelas dinâmicas por conta/cartão com busca, edição inline e memorizar regra |
+| `src/features/goals/GoalsPage.tsx` / `.css` | `GoalsPage` | **Patrimônio & Metas**: Runway (`3m/6m/9m/12m`), barra anti-dupla contagem e objetivos |
+| `src/features/data/FiscalXrayTab.tsx` | `FiscalXrayTab` | Aba Raio-X Fiscal (+ KPI de Poupança Privada separado de ignorados) |
+| `src/features/data/AccountTablesTab.tsx` | `AccountTablesTab` | Aba Tabelas dinâmicas (+ filtro e marcação inline de Aporte/Resgate) |
 | `src/features/data/BackupTab.tsx` | `BackupTab` | Aba Backup JSON seguro (exportar/importar com prévia, avisos e Mesclar/Substituir) |
 | `src/features/data/DataPage.tsx` / `.css` | `DataPage` | Página Dados & Auditoria com 4 abas (`Raio-X`, `Tabelas`, `Auditoria`, `Backup JSON`) |
 | `src/features/upload/UploadAndSyncPage.tsx` / `.css` | `UploadAndSyncPage` | Sync Drive multi-contas, dropzone PDF/OFX/CSV, Regras e Arquivos no Drive |
 | `src/features/settings/AccountsManager.tsx` / `.css` | `AccountsManager` | CRUD de Contas & Cartões em Configurações com criação automática de pastas no Drive |
-| `src/features/settings/SettingsPage.tsx` / `.css` | `SettingsPage` | Tema, Liquid Glass, mês fiscal, `cardFiscalBasis`, regras, backup e `AccountsManager` |
+| `src/features/settings/SettingsPage.tsx` / `.css` | `SettingsPage` | Tema, Liquid Glass, mês fiscal, Categorias Essenciais, Aporte/Resgate e `AccountsManager` |
 
 ## Testes & Automação
 
@@ -121,6 +124,7 @@
 | `src/test/installmentStats.test.ts` | Testa agrupamento `XX/YY`, compras iguais simultâneas, quitação automática e liberações |
 | `src/test/goalStats.test.ts` | Testa Runway (`lifestyle`/`essential`, quarentena e `sequence`), projeção composta, Viagem, FIRE e `mergeGoals` |
 | `src/test/accountsAndBackup.test.ts` | Testa Contas & Cartões, `cardLast4` estrito, OFX/CSV, Backup JSON sanitizado, Raio-X e integração multi-contas |
+| `src/test/allocationAndWealth.test.ts` | Testa `Invest Fácil` vs Aporte/Resgate, Regra 50/20/30, tetos −10%, capacidade dinâmica, zero dupla contagem, `contributionDelta` e backup |
 | `src/test/categorizer.test.ts` | Testa regras, prioridade, overrides manuais e detecção dinâmica do titular |
 | `src/test/driveAndSync.test.ts` | Testa listagem `mimeType='application/pdf'` e merge por `updatedAt` |
 | `.github/workflows/ci.yml` | Roda `typecheck`, `test:run` e `build` em todo Pull Request (Node 24) |

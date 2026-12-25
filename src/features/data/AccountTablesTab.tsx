@@ -4,6 +4,7 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  PiggyBank,
   Search,
 } from 'lucide-react';
 import { MONTHS_SHORT_PT } from '@/config/appConfig';
@@ -11,6 +12,7 @@ import {
   ensureAccountsFromSettings,
   getAccountDotCssVar,
   getAccountLabel,
+  isCreditCardTx,
   resolveTransactionAccountId,
 } from '@/services/accounts/accountRegistry';
 import {
@@ -48,6 +50,7 @@ export function AccountTablesTab() {
     addCategoryRule,
     setTransactionCategory,
     setTransactionIgnored,
+    setTransactionInvestmentFlow,
   } = useFinanceData();
 
   const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
@@ -57,8 +60,14 @@ export function AccountTablesTab() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [periodFilter, setPeriodFilter] = useState('all');
   const [showIgnored, setShowIgnored] = useState(false);
+  const [onlyInvestments, setOnlyInvestments] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [recentRuleTip, setRecentRuleTip] = useState<string | null>(null);
+
+  const investmentFlowCount = useMemo(
+    () => transactions.filter((tx) => Boolean(tx.investmentFlow)).length,
+    [transactions],
+  );
 
   const availableCategories = useMemo(() => {
     const set = new Set<string>(KNOWN_CATEGORIES);
@@ -78,7 +87,11 @@ export function AccountTablesTab() {
   const filtered = useMemo(() => {
     const query = normalizeText(search);
     return transactions.filter((tx) => {
-      if (!showIgnored && tx.isIgnored) return false;
+      if (onlyInvestments) {
+        if (!tx.investmentFlow) return false;
+      } else if (!showIgnored && tx.isIgnored) {
+        return false;
+      }
       const accId = resolveTransactionAccountId(tx, accounts);
       if (selectedAccountId !== 'all' && accId !== selectedAccountId) return false;
       if (categoryFilter !== 'all' && tx.category !== categoryFilter) return false;
@@ -94,7 +107,7 @@ export function AccountTablesTab() {
       }
       return true;
     });
-  }, [transactions, accounts, selectedAccountId, categoryFilter, periodFilter, search, showIgnored]);
+  }, [transactions, accounts, selectedAccountId, categoryFilter, periodFilter, search, showIgnored, onlyInvestments]);
 
   const handleQuickCreateRule = (tx: Transaction) => {
     const pattern = suggestMerchantPattern(tx.description);
@@ -221,10 +234,24 @@ export function AccountTablesTab() {
           type="button"
           className="glass-button"
           aria-pressed={showIgnored}
-          onClick={() => setShowIgnored((prev) => !prev)}
+          onClick={() => {
+            setOnlyInvestments(false);
+            setShowIgnored((prev) => !prev);
+          }}
         >
           {showIgnored ? <Eye size={14} /> : <EyeOff size={14} />}
           <span>{showIgnored ? 'Ocultar ignorados' : 'Ignorados'}</span>
+        </button>
+
+        <button
+          id="data-toggle-investments"
+          type="button"
+          className="glass-button"
+          aria-pressed={onlyInvestments}
+          onClick={() => setOnlyInvestments((prev) => !prev)}
+        >
+          <PiggyBank size={14} />
+          <span>Aportes/Resgates ({investmentFlowCount})</span>
         </button>
       </div>
 
@@ -255,8 +282,11 @@ export function AccountTablesTab() {
               <tbody>
                 {filtered.slice(0, visibleLimit).map((tx) => {
                   const accId = resolveTransactionAccountId(tx, accounts);
+                  const isCard = isCreditCardTx(tx, accounts);
+                  const targetFlow = tx.type === 'expense' ? 'contribution' : 'redemption';
+                  const isMarkedFlow = Boolean(tx.investmentFlow);
                   return (
-                    <tr key={tx.id} className={tx.isIgnored ? 'tx-row-ignored' : ''}>
+                    <tr key={tx.id} className={tx.isIgnored && !isMarkedFlow ? 'tx-row-ignored' : ''}>
                       <td className="tabular-nums" style={{ whiteSpace: 'nowrap' }}>
                         {formatDatePt(tx.date)}
                       </td>
@@ -278,7 +308,23 @@ export function AccountTablesTab() {
                               {String(tx.installment.total).padStart(2, '0')}
                             </span>
                           )}
-                          {tx.isIgnored && <span>· Ignorada</span>}
+                          {tx.investmentFlow === 'contribution' && (
+                            <span
+                              className="glass-pill glass-pill-income"
+                              style={{ padding: '1px 7px', fontSize: '0.68rem' }}
+                            >
+                              Aporte Privado
+                            </span>
+                          )}
+                          {tx.investmentFlow === 'redemption' && (
+                            <span
+                              className="glass-pill glass-pill-balance"
+                              style={{ padding: '1px 7px', fontSize: '0.68rem' }}
+                            >
+                              Resgate
+                            </span>
+                          )}
+                          {tx.isIgnored && !isMarkedFlow && <span>· Ignorada</span>}
                         </div>
                       </td>
                       <td>
@@ -317,17 +363,43 @@ export function AccountTablesTab() {
                         {currencyFmt.format(tx.amount)}
                       </td>
                       <td>
-                        <button
-                          type="button"
-                          className="glass-icon-btn"
-                          title={tx.isIgnored ? 'Voltar a contabilizar' : 'Ignorar transação'}
-                          aria-label={
-                            tx.isIgnored ? 'Voltar a contabilizar' : 'Ignorar transação'
-                          }
-                          onClick={() => setTransactionIgnored(tx.id, !tx.isIgnored)}
-                        >
-                          {tx.isIgnored ? <Eye size={15} /> : <EyeOff size={15} />}
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                          {!isCard && (
+                            <button
+                              type="button"
+                              className="glass-icon-btn"
+                              style={isMarkedFlow ? { color: 'var(--color-income)' } : undefined}
+                              title={
+                                isMarkedFlow
+                                  ? 'Desmarcar como Aporte/Resgate privado'
+                                  : tx.type === 'expense'
+                                    ? 'Marcar como Aporte (Poupança Privada)'
+                                    : 'Marcar como Resgate (Poupança Privada)'
+                              }
+                              aria-label={
+                                isMarkedFlow
+                                  ? 'Desmarcar como Aporte ou Resgate privado'
+                                  : 'Marcar como Aporte ou Resgate privado'
+                              }
+                              onClick={() =>
+                                setTransactionInvestmentFlow(tx.id, isMarkedFlow ? 'none' : targetFlow)
+                              }
+                            >
+                              <PiggyBank size={15} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="glass-icon-btn"
+                            title={tx.isIgnored ? 'Voltar a contabilizar' : 'Ignorar transação'}
+                            aria-label={
+                              tx.isIgnored ? 'Voltar a contabilizar' : 'Ignorar transação'
+                            }
+                            onClick={() => setTransactionIgnored(tx.id, !tx.isIgnored)}
+                          >
+                            {tx.isIgnored ? <Eye size={15} /> : <EyeOff size={15} />}
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

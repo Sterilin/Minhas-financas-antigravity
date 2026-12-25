@@ -9,6 +9,7 @@ import {
   Droplets,
   FileUp,
   Home,
+  PiggyBank,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -20,6 +21,10 @@ import {
   getAccountLabel,
   resolveTransactionAccountId,
 } from '@/services/accounts/accountRegistry';
+import {
+  computePeriodAllocation,
+  getEffectiveAllocationConfig,
+} from '@/services/analytics/allocationStats';
 import { getCategoryColor } from '@/services/analytics/categoryColors';
 import {
   computeDashboardStats,
@@ -29,6 +34,7 @@ import {
 import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
 import type { ModuleId, ParetoScope } from '@/types/schemas';
+import '@/features/reports/AllocationAndBudgetTab.css';
 import './SummaryPage.css';
 
 const currencyFmt = new Intl.NumberFormat('pt-BR', {
@@ -85,6 +91,18 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
         scope,
       }),
     [transactions, settings, selectedPeriod.year, selectedPeriod.month, scope],
+  );
+
+  const allocConfig = useMemo(() => getEffectiveAllocationConfig(settings), [settings]);
+  const allocStats = useMemo(
+    () =>
+      computePeriodAllocation(
+        transactions,
+        settings,
+        selectedPeriod.year,
+        selectedPeriod.month,
+      ),
+    [transactions, settings, selectedPeriod.year, selectedPeriod.month],
   );
 
   const periodIndex = availablePeriods.findIndex(
@@ -352,6 +370,131 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
               </span>
             </span>
           </article>
+        </div>
+      </section>
+
+      {/* Linha 1.5: Alocação do Mês & Poupança Privada (v0.8.0) */}
+      <section
+        id="summary-allocation-card"
+        className="glass-card"
+        style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}
+        aria-labelledby="summary-alloc-heading"
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <div>
+            <h2
+              id="summary-alloc-heading"
+              className="section-heading"
+              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+            >
+              <PiggyBank size={17} style={{ color: 'var(--color-income)', flexShrink: 0 }} />
+              <span>Alocação do Mês &amp; Poupança Privada</span>
+            </h2>
+            <p className="section-caption">
+              Regra alvo {allocConfig.rule.essentialsPct}% / {allocConfig.rule.lifestylePct}% /{' '}
+              {allocConfig.rule.savingsPct}% · Separa <strong>Aporte Real</strong> do dinheiro parado em conta.
+            </p>
+          </div>
+          <button
+            id="btn-summary-open-allocation"
+            type="button"
+            className="glass-button"
+            onClick={() => {
+              try {
+                window.sessionStorage.setItem('mf_reports_tab', 'allocation');
+              } catch {
+                // ignora erro de sessionStorage
+              }
+              onNavigate('reports');
+            }}
+          >
+            <span>Orçamento &amp; Capacidade</span>
+            <ArrowRight size={14} />
+          </button>
+        </div>
+
+        <div className="summary-alloc-grid">
+          <div className="alloc-bucket">
+            <div className="alloc-bucket-head">
+              <span className="alloc-bucket-title">Essenciais</span>
+              <span className="tabular-nums" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                {allocStats.essentialsPct.toFixed(1)}% / {allocConfig.rule.essentialsPct}%
+              </span>
+            </div>
+            <div className="alloc-bucket-value privacy-value">
+              {currencyFmt.format(allocStats.essentialsAmount)}
+            </div>
+            <div className="alloc-track" aria-hidden="true">
+              <div
+                className="alloc-bar-seg alloc-bar-essentials"
+                style={{
+                  width: `${Math.min(100, allocConfig.rule.essentialsPct > 0 ? (allocStats.essentialsPct / allocConfig.rule.essentialsPct) * 100 : 0)}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="alloc-bucket">
+            <div className="alloc-bucket-head">
+              <span className="alloc-bucket-title">Estilo de Vida</span>
+              <span className="tabular-nums" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                {allocStats.lifestylePct.toFixed(1)}% / {allocConfig.rule.lifestylePct}%
+              </span>
+            </div>
+            <div className="alloc-bucket-value privacy-value">
+              {currencyFmt.format(allocStats.lifestyleAmount)}
+            </div>
+            <div className="alloc-track" aria-hidden="true">
+              <div
+                className="alloc-bar-seg alloc-bar-lifestyle"
+                style={{
+                  width: `${Math.min(100, allocConfig.rule.lifestylePct > 0 ? (allocStats.lifestylePct / allocConfig.rule.lifestylePct) * 100 : 0)}%`,
+                }}
+              />
+            </div>
+          </div>
+
+          <div className="alloc-bucket">
+            <div className="alloc-bucket-head">
+              <span className="alloc-bucket-title">Aportes</span>
+              <span className="tabular-nums" style={{ fontSize: '0.78rem', fontWeight: 700 }}>
+                {allocStats.totalSavingsPct.toFixed(1)}% / {allocConfig.rule.savingsPct}%
+              </span>
+            </div>
+            <div className="alloc-bucket-value privacy-value">
+              {currencyFmt.format(allocStats.effectiveInvested)}
+              <span className="section-caption" style={{ fontWeight: 500, marginLeft: 6 }}>
+                + {currencyFmt.format(allocStats.idleCashSavings)} em conta
+              </span>
+            </div>
+            <div className="alloc-track" aria-label="Aporte real e sobra em conta">
+              <div
+                className="alloc-bar-seg alloc-bar-invested"
+                style={{
+                  width: `${Math.min(100, allocConfig.rule.savingsPct > 0 ? (allocStats.investedPct / allocConfig.rule.savingsPct) * 100 : 0)}%`,
+                }}
+              />
+              <div
+                className="alloc-bar-seg alloc-bar-idle"
+                style={{
+                  width: `${Math.min(
+                    Math.max(0, 100 - (allocConfig.rule.savingsPct > 0 ? (allocStats.investedPct / allocConfig.rule.savingsPct) * 100 : 0)),
+                    allocConfig.rule.savingsPct > 0 ? (allocStats.idleSavingsPct / allocConfig.rule.savingsPct) * 100 : 0,
+                  )}%`,
+                }}
+              />
+            </div>
+            <div className="alloc-legend-row">
+              <span className="alloc-legend-item">
+                <span className="alloc-legend-dot" style={{ background: 'var(--color-income)' }} />
+                Aporte Real ({allocStats.investedPct.toFixed(1)}%)
+              </span>
+              <span className="alloc-legend-item">
+                <span className="alloc-legend-dot" style={{ background: 'var(--color-balance)' }} />
+                Sobra em conta ({allocStats.idleSavingsPct.toFixed(1)}%)
+              </span>
+            </div>
+          </div>
         </div>
       </section>
 

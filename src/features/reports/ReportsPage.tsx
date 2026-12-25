@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { APP_VERSION, MONTHS_SHORT_PT } from '@/config/appConfig';
 import { ensureAccountsFromSettings } from '@/services/accounts/accountRegistry';
+import { AllocationAndBudgetTab } from '@/features/reports/AllocationAndBudgetTab';
 import { CashFlowChart } from '@/features/reports/CashFlowChart';
 import { ProjectionChart } from '@/features/reports/ProjectionChart';
 import {
@@ -29,7 +30,10 @@ import {
 import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
 import type { ModuleId } from '@/types/schemas';
+import './AllocationAndBudgetTab.css';
 import './ReportsPage.css';
+
+type ReportsMainTab = 'flow' | 'allocation';
 
 const currencyFmt = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -56,6 +60,19 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
   const { settings, resolvedTheme } = useSettings();
   const { transactions, pdfFileCount, legacyFileCount, loadDevSampleData } = useFinanceData();
   const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
+
+  const [mainTab, setMainTab] = useState<ReportsMainTab>(() => {
+    try {
+      const requested = window.sessionStorage.getItem('mf_reports_tab');
+      if (requested === 'allocation') {
+        window.sessionStorage.removeItem('mf_reports_tab');
+        return 'allocation';
+      }
+    } catch {
+      // ignora erro de sessionStorage
+    }
+    return 'flow';
+  });
 
   const availableYears = useMemo(() => getAvailableYears(transactions), [transactions]);
   const dataSignature = useMemo(() => {
@@ -304,14 +321,43 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
             <span className="glass-pill glass-pill-income">{dataBadgeLabel}</span>
             <span className="glass-pill">v{APP_VERSION}</span>
           </div>
-          <h1 className="page-title">Relatórios & Projeção</h1>
+          <h1 className="page-title">Relatórios &amp; Alocação</h1>
           <p className="page-subtitle">
-            Filtros avançados multi-ano combinados ao modelo estatístico{' '}
-            <strong>Holt-Winters Aditivo</strong> real com intervalo de confiança de 95%.
+            Fluxo de caixa multi-ano com projeção <strong>Holt-Winters Aditivo</strong>, Regra
+            50/20/30, tetos de orçamento e capacidade real de aporte.
           </p>
         </div>
       </header>
 
+      <nav className="reports-main-tabs" role="tablist" aria-label="Abas de Relatórios">
+        <button
+          id="reports-tab-flow"
+          type="button"
+          role="tab"
+          aria-selected={mainTab === 'flow'}
+          className="reports-main-tab"
+          onClick={() => setMainTab('flow')}
+        >
+          <TrendingUp size={15} />
+          <span>Fluxo &amp; Projeção</span>
+        </button>
+        <button
+          id="reports-tab-allocation"
+          type="button"
+          role="tab"
+          aria-selected={mainTab === 'allocation'}
+          className="reports-main-tab"
+          onClick={() => setMainTab('allocation')}
+        >
+          <PiggyBank size={15} />
+          <span>Alocação &amp; Orçamento</span>
+        </button>
+      </nav>
+
+      {mainTab === 'allocation' ? (
+        <AllocationAndBudgetTab />
+      ) : (
+        <>
       {/* Card de Filtros Avançados */}
       <section className="glass-card reports-filter-card" aria-label="Filtros do relatório">
         <div className="reports-filter-top">
@@ -689,6 +735,8 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
           </>
         )}
       </section>
+        </>
+      )}
     </div>
   );
 }

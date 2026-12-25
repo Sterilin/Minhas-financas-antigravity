@@ -44,11 +44,20 @@ export function SettingsPage() {
     removeFixedCostCategory,
     addIgnorePattern,
     removeIgnorePattern,
+    addEssentialCategory,
+    removeEssentialCategory,
+    addInvestmentContributionPattern,
+    removeInvestmentContributionPattern,
+    addInvestmentRedemptionPattern,
+    removeInvestmentRedemptionPattern,
     resetSettings,
   } = useSettings();
   const { user, isDevPreview } = useAuth();
 
   const [newFixedCat, setNewFixedCat] = useState('');
+  const [newEssentialCat, setNewEssentialCat] = useState('');
+  const [newContribPat, setNewContribPat] = useState('');
+  const [newRedempPat, setNewRedempPat] = useState('');
   const [newIgnore, setNewIgnore] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
 
@@ -57,6 +66,27 @@ export function SettingsPage() {
     if (!newFixedCat.trim()) return;
     addFixedCostCategory(newFixedCat);
     setNewFixedCat('');
+  };
+
+  const handleAddEssentialCat = (event: FormEvent) => {
+    event.preventDefault();
+    if (!newEssentialCat.trim()) return;
+    addEssentialCategory(newEssentialCat);
+    setNewEssentialCat('');
+  };
+
+  const handleAddContribPat = (event: FormEvent) => {
+    event.preventDefault();
+    if (!newContribPat.trim()) return;
+    addInvestmentContributionPattern(newContribPat);
+    setNewContribPat('');
+  };
+
+  const handleAddRedempPat = (event: FormEvent) => {
+    event.preventDefault();
+    if (!newRedempPat.trim()) return;
+    addInvestmentRedemptionPattern(newRedempPat);
+    setNewRedempPat('');
   };
 
   const handleAddIgnore = (event: FormEvent) => {
@@ -367,6 +397,109 @@ export function SettingsPage() {
               ))}
             </div>
           </div>
+
+          <div className="settings-field">
+            <span className="settings-label">Categorias Essenciais (Regra de Alocação 50/20/30)</span>
+            <form className="chip-form" onSubmit={handleAddEssentialCat}>
+              <input
+                id="input-essential-category"
+                type="text"
+                value={newEssentialCat}
+                onChange={(event) => setNewEssentialCat(event.target.value)}
+                placeholder="Ex.: Mercado, Saúde, Educação..."
+                className="glass-input"
+              />
+              <button type="submit" className="glass-button" aria-label="Adicionar categoria essencial">
+                <Plus size={15} />
+              </button>
+            </form>
+            <span className="settings-help">
+              Separada de Custos Fixos: define o bloco <strong>Essenciais</strong> em Resumo e Relatórios.
+            </span>
+            <div className="chip-list">
+              {(settings.essentialCategories ?? []).map((cat) => (
+                <span key={cat} className="chip-item">
+                  {cat}
+                  <button
+                    type="button"
+                    className="chip-remove"
+                    aria-label={`Remover essencial ${cat}`}
+                    onClick={() => removeEssentialCategory(cat)}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-field">
+            <span className="settings-label">Padrões de Aporte Privado (Poupança / Corretora)</span>
+            <form className="chip-form" onSubmit={handleAddContribPat}>
+              <input
+                id="input-contrib-pattern"
+                type="text"
+                value={newContribPat}
+                onChange={(event) => setNewContribPat(event.target.value)}
+                placeholder="Ex.: tesouro, corretora, cdb..."
+                className="glass-input"
+              />
+              <button type="submit" className="glass-button" aria-label="Adicionar padrão de aporte">
+                <Plus size={15} />
+              </button>
+            </form>
+            <span className="settings-help">
+              Aplicações automáticas da conta (<code>invest fac</code>, <code>invest.fac</code>,{' '}
+              <code>resgate inv fac</code>) continuam sempre ignoradas para não gerar ruído.
+            </span>
+            <div className="chip-list">
+              {(settings.investmentContributionPatterns ?? []).map((pat) => (
+                <span key={pat} className="chip-item">
+                  {pat}
+                  <button
+                    type="button"
+                    className="chip-remove"
+                    aria-label={`Remover aporte ${pat}`}
+                    onClick={() => removeInvestmentContributionPattern(pat)}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-field">
+            <span className="settings-label">Padrões de Resgate (Poupança / Corretora)</span>
+            <form className="chip-form" onSubmit={handleAddRedempPat}>
+              <input
+                id="input-redemp-pattern"
+                type="text"
+                value={newRedempPat}
+                onChange={(event) => setNewRedempPat(event.target.value)}
+                placeholder="Ex.: resgate cdb, resgate tesouro..."
+                className="glass-input"
+              />
+              <button type="submit" className="glass-button" aria-label="Adicionar padrão de resgate">
+                <Plus size={15} />
+              </button>
+            </form>
+            <div className="chip-list">
+              {(settings.investmentRedemptionPatterns ?? []).map((pat) => (
+                <span key={pat} className="chip-item">
+                  {pat}
+                  <button
+                    type="button"
+                    className="chip-remove"
+                    aria-label={`Remover resgate ${pat}`}
+                    onClick={() => removeInvestmentRedemptionPattern(pat)}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
         </section>
 
         {/* Card 3: Segurança & Google Drive */}
@@ -446,7 +579,7 @@ export function SettingsPage() {
             </div>
             <div className="meta-row">
               <span className="section-caption">Próximo marco</span>
-              <span className="meta-mono">v1.0.0 (Lançamento Oficial)</span>
+              <span className="meta-mono">v0.9.0 (Carteira Diversificada)</span>
             </div>
           </div>
         </section>

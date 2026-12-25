@@ -1,11 +1,12 @@
 import type {
+  AllocationRuleConfig,
   DriveFolderConfig,
   FinancialAccount,
   TransactionSource,
   UserSettings,
 } from '@/types/schemas';
 
-export const APP_VERSION = '0.7.0';
+export const APP_VERSION = '0.8.0';
 
 export const SCHEMA_COUNT = 8;
 
@@ -86,6 +87,66 @@ export const DEFAULT_FIXED_COST_CATEGORIES: string[] = [
   'Transporte',
 ];
 
+export const DEFAULT_ALLOCATION_RULE: AllocationRuleConfig = {
+  essentialsPct: 50,
+  lifestylePct: 20,
+  savingsPct: 30,
+};
+
+export const DEFAULT_ESSENTIAL_CATEGORIES: string[] = [
+  'Moradia',
+  'Aluguel',
+  'Luz',
+  'Internet',
+  'Mercado',
+  'Saúde',
+  'Farmácia',
+  'Transporte',
+  'Educação',
+];
+
+/**
+ * Aplicações automáticas de liquidez da própria conta corrente (ex.: Invest Fácil).
+ * Continuam sempre ignoradas para não gerar ruído nos aportes intencionais da poupança privada.
+ */
+export const AUTO_SWEEP_IGNORE_PATTERNS: string[] = [
+  'invest fac',
+  'invest.fac',
+  'resgate inv fac',
+];
+
+export const DEFAULT_INVESTMENT_CONTRIBUTION_PATTERNS: string[] = [
+  'tesouro',
+  'corretora',
+  'xp invest',
+  'btg pactual',
+  'nuinvest',
+  'inter invest',
+  'rico',
+  'clear',
+  'cdb',
+  'lci',
+  'lca',
+  'poupanca',
+  'poupança',
+  'aporte',
+  'previdencia',
+  'previdência',
+  'aplicacao',
+  'apl.invest',
+];
+
+export const DEFAULT_INVESTMENT_REDEMPTION_PATTERNS: string[] = [
+  'resgate cdb',
+  'resgate tesouro',
+  'resgate poupanca',
+  'resgate poupança',
+  'resgate lci',
+  'resgate lca',
+  'resgate invest',
+  'resgate',
+];
+
 /**
  * Padrões genéricos para ignorar movimentações internas e evitar contagem dupla.
  * Nenhum nome pessoal fica fixo neste repositório público: transferências Pix
@@ -126,6 +187,12 @@ export const DEFAULT_SETTINGS: UserSettings = {
   accounts: DEFAULT_ACCOUNTS.map((acc) => ({ ...acc })),
   fixedCostCategories: [...DEFAULT_FIXED_COST_CATEGORIES],
   ignorePatterns: [...DEFAULT_IGNORE_PATTERNS],
+  allocationRule: { ...DEFAULT_ALLOCATION_RULE },
+  essentialCategories: [...DEFAULT_ESSENTIAL_CATEGORIES],
+  investmentContributionPatterns: [...DEFAULT_INVESTMENT_CONTRIBUTION_PATTERNS],
+  investmentRedemptionPatterns: [...DEFAULT_INVESTMENT_REDEMPTION_PATTERNS],
+  categoryBudgets: {},
+  runwayTargetMonths: 6,
 };
 
 export const MONTHS_SHORT_PT = [

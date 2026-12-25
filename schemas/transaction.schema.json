@@ -68,6 +68,11 @@
         "categoryMedian": { "type": "number" }
       }
     },
-    "cardLast4": { "type": "string", "pattern": "^[0-9]{4}$" }
+    "cardLast4": { "type": "string", "pattern": "^[0-9]{4}$" },
+    "investmentFlow": {
+      "type": "string",
+      "enum": ["contribution", "redemption"],
+      "description": "Identifica aportes ou resgates intencionais da poupança privada/investimentos sem inflar gastos ou receitas (v0.8.0)."
+    }
   }
 }

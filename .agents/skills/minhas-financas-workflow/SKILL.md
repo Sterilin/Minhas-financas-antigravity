@@ -34,3 +34,9 @@ Explique sempre em português simples:
 - **Apple Liquid Glass**: Claro (branco/gelo) e Escuro (preto profundo `#090a0d`, sem roxo/violeta).
 - **Zero dados reais no GitHub** (repositório público para GitHub Pages).
 - **Login Google obrigatório em produção** (`!import.meta.env.DEV`).
+
+## 5. Lições de UI, Privacidade e QA (v0.6.0–v0.7.0)
+- **Modais dentro de cartões Liquid Glass:** sempre renderize modais via `createPortal(..., document.body)` com `z-index: 200`, `max-height: calc(100vh - 32px)` + `max-height: calc(100dvh - 32px)` e fechamento pela tecla `Escape`. O `backdrop-filter` de `.glass-card` cria um bloco de contenção para `position: fixed` e pode cortar o modal ou deixá-lo atrás da barra inferior `#mobile-dock` no celular.
+- **Legendas com ícone no mobile (`390px`):** envolva o texto inteiro da legenda em um único `<span>` e aplique `flexShrink: 0` no ícone Lucide para evitar que palavras quebrem em colunas estreitas.
+- **Componentes de Configurações isolados:** mantenha componentes montados em `SettingsPage` dependendo apenas de `SettingsContext` e `AuthContext` quando não precisarem de transações, preservando testes unitários isolados sem `FinanceDataProvider`.
+- **Anonimização e higienização:** antes de todo PR, confirme que testes, fixtures e exportações de Backup JSON não contenham nome completo pessoal, CPF, agência/conta, número completo de cartão (permitido apenas `cardLast4` com exatamente 4 dígitos) nem `allowedEmail` sobrescrevendo a configuração local.

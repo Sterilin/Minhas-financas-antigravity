@@ -87,18 +87,18 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
   },
   {
     id: 'goals',
-    label: 'Metas',
+    label: 'Patrimônio & Metas',
     shortLabel: 'Metas',
     plannedVersion: 'v0.6.0',
     status: 'active',
     schema: 'schemas/goal.schema.json',
     description:
-      'Cobertura de emergência (Runway), objetivos editáveis com fotos privadas no Drive (sem planilha), Simulador de Viagem e Calculadora FIRE.',
+      'Runway com piso configurável, alocação patrimonial sem dupla contagem, objetivos sincronizados no Drive, Simulador de Viagem e FIRE.',
     features: [
-      'Runway de Emergência (Padrão de Vida 6m ou Essencial Custos Fixos)',
-      'Objetivos sincronizados no Drive com fotos privadas, rendimento % a.a. e vínculo opcional ao Saldo Real',
-      'Aporte rápido inline e filtro por prioridade (Alta, Média e Baixa)',
-      'Simulador de Viagem e Calculadora FIRE com criação direta de meta',
+      'Runway de Emergência (Padrão de Vida ou Essencial) com piso rápido 3m/6m/9m/12m',
+      'Alocação do patrimônio sem dupla contagem (Balde Manual, Conta Específica ou Excedente acima do Runway)',
+      'Objetivos sincronizados no Drive com fotos privadas, aporte rápido e rendimento % a.a.',
+      'Simulador de Viagem e Calculadora FIRE (preparado para Carteira v0.9.0 e Casa Própria v0.10.0)',
     ],
   },
   {
@@ -111,8 +111,8 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     description:
       'Raio-X do mês fiscal, tabelas por conta/cartão com busca e edição rápida, auditoria contra extratos oficiais e backup JSON seguro.',
     features: [
-      'Raio-X do mês fiscal (Receitas vs Gastos contabilizados e itens ignorados/quarentena)',
-      'Tabelas dinâmicas por conta/cartão com busca, filtros, edição inline e memorizar regra',
+      'Raio-X do mês fiscal (Receitas, Gastos, Aportes/Resgates da poupança privada e ignorados)',
+      'Tabelas dinâmicas por conta/cartão com busca, edição inline, memorizar regra e marcação Aporte/Resgate',
       'Auditoria de valores suspeitos e conferência saldo calculado × saldo oficial',
       'Exportação e importação sanitizada de backup JSON (espelho de minhas-financas-sync.json)',
     ],
@@ -125,12 +125,12 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     status: 'active',
     schema: 'schemas/settings.schema.json',
     description:
-      'Tema claro/escuro, controle Apple Liquid Glass, privacidade, mês fiscal, regras e gerenciador completo de Contas & Cartões.',
+      'Tema claro/escuro, controle Apple Liquid Glass, privacidade, mês fiscal, regras, alocação e gerenciador completo de Contas & Cartões.',
     features: [
       'Alternância Claro (branco), Escuro (preto Antigravity) ou Sistema',
       'Presets e slider contínuo Liquid Glass / Fosco com prévia ao vivo',
       'Cadastro extensível de Contas & Cartões (PDF, OFX/CSV e pastas do Drive)',
-      'Dia de início do mês fiscal, Custos Fixos e Padrões Ignorados',
+      'Categorias Essenciais, Padrões de Aporte/Resgate, Custos Fixos e Padrões Ignorados',
     ],
   },
 ];
@@ -194,11 +194,32 @@ export const ROADMAP_MILESTONES: RoadmapMilestone[] = [
     state: 'done',
   },
   {
+    version: 'v0.8.0',
+    title: 'Alocação & Poupança Privada',
+    summary: 'Aporte Real vs Invest Fácil, Regra 50/20/30, Tetos com impacto em metas e Capacidade dinâmica.',
+    targetModule: 'reports',
+    state: 'done',
+  },
+  {
+    version: 'v0.9.0',
+    title: 'Carteira Diversificada',
+    summary: 'Posições e classes de ativos privadas no Drive, Alvo vs Real e rebalanceamento por novos aportes.',
+    targetModule: 'goals',
+    state: 'next',
+  },
+  {
+    version: 'v0.10.0',
+    title: 'Planejamento Casa Própria',
+    summary: 'Meta composta em fases (Entrada, ITBI/Registro, Reforma), INCC e simulador SAC × PRICE + FGTS.',
+    targetModule: 'goals',
+    state: 'upcoming',
+  },
+  {
     version: 'v1.0.0',
     title: 'Lançamento Oficial',
     summary: 'Declarado por você após validar todas as telas com extratos reais no PC e celular.',
     targetModule: 'summary',
-    state: 'next',
+    state: 'upcoming',
   },
 ];
 

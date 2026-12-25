@@ -31,6 +31,18 @@ export type AccountParserId =
 
 export type AccountColorToken = 'balance' | 'income' | 'expense' | 'warning' | 'neutral';
 
+export type InvestmentFlowKind = 'contribution' | 'redemption';
+
+export type InvestmentFlowOverride = 'contribution' | 'redemption' | 'none';
+
+export type GoalAllocationMode = 'manual' | 'account' | 'runway_surplus';
+
+export interface AllocationRuleConfig {
+  essentialsPct: number;
+  lifestylePct: number;
+  savingsPct: number;
+}
+
 export interface FinancialAccount {
   id: string;
   name: string;
@@ -82,6 +94,12 @@ export interface UserSettings {
   accounts?: FinancialAccount[];
   fixedCostCategories: string[];
   ignorePatterns: string[];
+  allocationRule?: AllocationRuleConfig;
+  essentialCategories?: string[];
+  investmentContributionPatterns?: string[];
+  investmentRedemptionPatterns?: string[];
+  categoryBudgets?: Record<string, number>;
+  runwayTargetMonths?: number;
 }
 
 export interface TransactionInstallment {
@@ -152,6 +170,8 @@ export interface Transaction {
   audit?: AuditFlag;
   /** `true` enquanto o valor suspeito não foi aprovado/corrigido na aba Auditoria. */
   quarantined?: boolean;
+  /** Classificação de fluxo para poupança privada/investimentos (v0.8.0). */
+  investmentFlow?: InvestmentFlowKind;
 }
 
 export interface CategoryRule {
@@ -170,6 +190,8 @@ export interface ManualTransactionOverride {
   auditDecision?: AuditDecisionKind;
   /** Valor digitado pelo usuário quando `auditDecision === 'corrected'`. */
   correctedAmount?: number;
+  /** Marcação manual de aporte/resgate privado ou remoção da detecção automática (v0.8.0). */
+  investmentFlow?: InvestmentFlowOverride;
   updatedAt: string;
 }
 
@@ -186,6 +208,10 @@ export interface FinancialGoal {
   imageUrl?: string;
   imageDriveFileId?: string;
   trackRealBalance?: boolean;
+  /** Origem do valor acumulado sem dupla contagem (v0.8.0). */
+  allocationMode?: GoalAllocationMode;
+  /** Conta vinculada quando `allocationMode === 'account'` (v0.8.0). */
+  linkedAccountId?: string;
   notes?: string;
   createdAt?: string;
   updatedAt?: string;

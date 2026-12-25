@@ -22,6 +22,7 @@
           "isIgnored": { "type": "boolean" },
           "auditDecision": { "type": "string", "enum": ["approved", "corrected", "rejected"] },
           "correctedAmount": { "type": "number", "exclusiveMinimum": 0 },
+          "investmentFlow": { "type": "string", "enum": ["contribution", "redemption", "none"] },
           "updatedAt": { "type": "string", "format": "date-time" }
         }
       }

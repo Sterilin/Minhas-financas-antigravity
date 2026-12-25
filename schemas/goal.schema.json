@@ -18,6 +18,15 @@
     "imageUrl": { "type": "string" },
     "imageDriveFileId": { "type": "string" },
     "trackRealBalance": { "type": "boolean" },
+    "allocationMode": {
+      "type": "string",
+      "enum": ["manual", "account", "runway_surplus"],
+      "description": "Define origem do valor acumulado sem dupla contagem: balde manual, conta específica ou excedente acima do piso do Runway (v0.8.0)."
+    },
+    "linkedAccountId": {
+      "type": "string",
+      "description": "ID da conta vinculada quando allocationMode === 'account' (v0.8.0)."
+    },
     "notes": { "type": "string" },
     "createdAt": { "type": "string", "format": "date-time" },
     "updatedAt": { "type": "string", "format": "date-time" },

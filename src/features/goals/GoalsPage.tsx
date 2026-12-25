@@ -15,14 +15,20 @@ import { GoalCoverImage } from '@/features/goals/GoalCoverImage';
 import { GoalFormModal } from '@/features/goals/GoalFormModal';
 import { SimulatorsPanel } from '@/features/goals/SimulatorsPanel';
 import {
+  computeContributionCapacity,
+  getEffectiveAllocationConfig,
+} from '@/services/analytics/allocationStats';
+import {
   computeGoalProjection,
   computeRunwayStats,
+  computeWealthAllocationSummary,
   type RunwayMode,
   type RunwayStatus,
 } from '@/services/analytics/goalStats';
 import { useFinanceData, type GoalUpsertInput } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
 import type { FinancialGoal, GoalPriority, ModuleId } from '@/types/schemas';
+import '@/features/reports/AllocationAndBudgetTab.css';
 import '@/features/goals/GoalsPage.css';
 
 type GoalsMainTab = 'list' | 'simulators';
@@ -55,6 +61,8 @@ const RUNWAY_PILL_CLASS: Record<RunwayStatus, string> = {
   excellent: 'glass-pill-income',
 };
 
+const RUNWAY_FLOOR_OPTIONS = [3, 6, 9, 12] as const;
+
 function formatTargetDatePt(isoDate?: string): string | null {
   if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return null;
   const [y, m, d] = isoDate.split('-');
@@ -62,7 +70,7 @@ function formatTargetDatePt(isoDate?: string): string | null {
 }
 
 export function GoalsPage({ onNavigate }: GoalsPageProps) {
-  const { settings } = useSettings();
+  const { settings, setRunwayTargetMonths } = useSettings();
   const {
     transactions,
     goals,
@@ -85,9 +93,32 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<string | null>(null);
 
+  const allocCfg = useMemo(() => getEffectiveAllocationConfig(settings), [settings]);
+
   const runway = useMemo(
     () => computeRunwayStats(transactions, settings, runwayMode),
     [transactions, settings, runwayMode],
+  );
+
+  const wealthSummary = useMemo(
+    () =>
+      computeWealthAllocationSummary({
+        goals,
+        runway,
+        runwayTargetMonths: allocCfg.runwayTargetMonths,
+      }),
+    [goals, runway, allocCfg.runwayTargetMonths],
+  );
+
+  const capacity = useMemo(
+    () =>
+      computeContributionCapacity({
+        transactions,
+        settings,
+        goals,
+        accounts: settings.accounts,
+      }),
+    [transactions, settings, goals],
   );
 
   const filteredGoals = useMemo(() => {
@@ -158,14 +189,14 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
         <div>
           <span className="glass-pill">
             <Target size={13} />
-            <span>Metas &amp; Saúde Financeira</span>
+            <span>Patrimônio &amp; Metas · v0.8.0</span>
           </span>
           <h1 className="page-title" style={{ marginTop: 10 }}>
-            Metas &amp; Reserva
+            Patrimônio &amp; Metas
           </h1>
           <p className="page-subtitle">
-            Acompanhe quantos meses seu saldo real sustenta seu estilo de vida, gerencie objetivos
-            sincronizados sem planilha (com fotos privadas no Drive) e simule viagens ou FIRE.
+            Proteja sua reserva de emergência sem dupla contagem, acompanhe sua capacidade real de
+            aporte e gerencie objetivos sincronizados no Drive (pronto para Carteira e Casa Própria).
           </p>
         </div>
 
@@ -225,25 +256,42 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
               </span>
             </div>
 
-            <div className="goals-segmented" role="group" aria-label="Base de cálculo do Runway">
-              <button
-                id="runway-mode-lifestyle"
-                type="button"
-                className="goals-segmented-btn"
-                aria-pressed={runwayMode === 'lifestyle'}
-                onClick={() => setRunwayMode('lifestyle')}
-              >
-                Padrão de Vida (6m)
-              </button>
-              <button
-                id="runway-mode-essential"
-                type="button"
-                className="goals-segmented-btn"
-                aria-pressed={runwayMode === 'essential'}
-                onClick={() => setRunwayMode('essential')}
-              >
-                Essencial (Custos Fixos)
-              </button>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+              <div className="goals-segmented" role="group" aria-label="Base de cálculo do Runway">
+                <button
+                  id="runway-mode-lifestyle"
+                  type="button"
+                  className="goals-segmented-btn"
+                  aria-pressed={runwayMode === 'lifestyle'}
+                  onClick={() => setRunwayMode('lifestyle')}
+                >
+                  Padrão de Vida
+                </button>
+                <button
+                  id="runway-mode-essential"
+                  type="button"
+                  className="goals-segmented-btn"
+                  aria-pressed={runwayMode === 'essential'}
+                  onClick={() => setRunwayMode('essential')}
+                >
+                  Essencial (Fixos)
+                </button>
+              </div>
+
+              <div className="goals-segmented" role="group" aria-label="Piso protegido da reserva">
+                {RUNWAY_FLOOR_OPTIONS.map((m) => (
+                  <button
+                    key={m}
+                    id={`runway-target-${m}`}
+                    type="button"
+                    className="goals-segmented-btn"
+                    aria-pressed={allocCfg.runwayTargetMonths === m}
+                    onClick={() => setRunwayTargetMonths(m)}
+                  >
+                    {m}m
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
@@ -252,9 +300,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
               {runway.monthlyBurn > 0 ? `${number1Fmt.format(runway.monthsCovered)} meses` : '—'}
             </div>
             <div className="section-caption">
-              {runway.monthlyBurn > 0
-                ? 'Tempo estimado sem nova receita'
-                : 'Sincronize seus extratos para calcular'}
+              Piso protegido: {allocCfg.runwayTargetMonths}m ({currencyFmt.format(wealthSummary.runwayFloorAmount)})
             </div>
           </div>
         </div>
@@ -292,6 +338,112 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
             </strong>
           </div>
         </div>
+      </section>
+
+      {/* Card Alocação do Patrimônio (Zero Dupla Contagem) */}
+      <section
+        id="wealth-allocation-card"
+        className="glass-card"
+        style={{ padding: 20, display: 'flex', flexDirection: 'column', gap: 14 }}
+        aria-labelledby="wealth-alloc-heading"
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+          <div>
+            <h2 id="wealth-alloc-heading" className="section-heading">
+              Alocação do Patrimônio (Zero Dupla Contagem)
+            </h2>
+            <p className="section-caption">
+              Cada real aparece uma única vez entre Reserva Protegida ({wealthSummary.runwayTargetMonths}m),
+              Metas alocadas e Saldo livre para novos objetivos.
+            </p>
+          </div>
+          <span
+            className={`glass-pill ${
+              wealthSummary.overAllocatedAmount > 0 ? 'glass-pill-expense' : 'glass-pill-income'
+            }`}
+          >
+            {wealthSummary.overAllocatedAmount > 0
+              ? `Excesso alocado: ${currencyFmt.format(wealthSummary.overAllocatedAmount)}`
+              : `Livre para alocar: ${currencyFmt.format(wealthSummary.unallocatedFreeCash)}`}
+          </span>
+        </div>
+
+        <div className="alloc-track" aria-label="Distribuição do Saldo Real">
+          <div
+            className="alloc-bar-seg alloc-bar-invested"
+            style={{
+              width: `${runway.realBalance > 0 ? Math.min(100, (wealthSummary.runwayProtected / runway.realBalance) * 100) : 0}%`,
+            }}
+            title={`Reserva protegida: ${currencyFmt.format(wealthSummary.runwayProtected)}`}
+          />
+          <div
+            className="alloc-bar-seg alloc-bar-essentials"
+            style={{
+              width: `${runway.realBalance > 0 ? Math.min(100, (wealthSummary.totalAllocatedToGoals / runway.realBalance) * 100) : 0}%`,
+            }}
+            title={`Alocado em metas: ${currencyFmt.format(wealthSummary.totalAllocatedToGoals)}`}
+          />
+          <div
+            className="alloc-bar-seg alloc-bar-idle"
+            style={{
+              width: `${runway.realBalance > 0 ? Math.min(100, (wealthSummary.unallocatedFreeCash / runway.realBalance) * 100) : 0}%`,
+            }}
+            title={`Livre para alocar: ${currencyFmt.format(wealthSummary.unallocatedFreeCash)}`}
+          />
+        </div>
+
+        <div className="alloc-grid-4">
+          <div className="alloc-bucket">
+            <span className="alloc-bucket-title">Reserva Protegida</span>
+            <strong className="alloc-bucket-value privacy-value" style={{ color: 'var(--color-income)' }}>
+              {currencyFmt.format(wealthSummary.runwayProtected)}
+            </strong>
+            <span className="section-caption">Piso {wealthSummary.runwayTargetMonths}m do Runway</span>
+          </div>
+          <div className="alloc-bucket">
+            <span className="alloc-bucket-title">Alocado em Metas</span>
+            <strong className="alloc-bucket-value privacy-value" style={{ color: 'var(--color-warning)' }}>
+              {currencyFmt.format(wealthSummary.totalAllocatedToGoals)}
+            </strong>
+            <span className="section-caption">{goals.length} objetivo(s) ativo(s)</span>
+          </div>
+          <div className="alloc-bucket">
+            <span className="alloc-bucket-title">Livre para Alocar</span>
+            <strong className="alloc-bucket-value privacy-value" style={{ color: 'var(--color-balance)' }}>
+              {currencyFmt.format(wealthSummary.unallocatedFreeCash)}
+            </strong>
+            <span className="section-caption">Excedente sem vínculo</span>
+          </div>
+          <div className="alloc-bucket">
+            <span className="alloc-bucket-title">Aporte Mensal</span>
+            <strong className="alloc-bucket-value privacy-value">
+              {currencyFmt.format(capacity.plannedGoalsMonthly)}
+            </strong>
+            <span className="section-caption">
+              Sobra base: {currencyFmt.format(capacity.baseMonthlySurplus)}/mês
+            </span>
+          </div>
+        </div>
+
+        {wealthSummary.warnings.map((warning) => (
+          <div
+            key={warning}
+            className="glass-surface"
+            role="alert"
+            style={{
+              padding: '9px 12px',
+              borderRadius: 'var(--radius-sm)',
+              fontSize: '0.8rem',
+              color: 'var(--color-warning)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <ShieldCheck size={15} style={{ flexShrink: 0 }} />
+            <span>{warning}</span>
+          </div>
+        ))}
       </section>
 
       {/* Navegação em 2 abas segmentadas */}
@@ -402,15 +554,22 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
           ) : (
             <div className="goals-list">
               {filteredGoals.map((goal) => {
-                const proj = computeGoalProjection(goal, runway.realBalance);
+                const allocMode = wealthSummary.modeByGoalId[goal.id] ?? 'manual';
+                const effectiveCur = wealthSummary.effectiveCurrentByGoalId[goal.id];
+                const proj = computeGoalProjection(goal, runway.realBalance, new Date(), effectiveCur);
                 const pMeta = PRIORITY_META[goal.priority];
                 const barClass = proj.isCompleted
                   ? 'goal-progress-green'
-                  : goal.trackRealBalance
+                  : allocMode === 'runway_surplus'
                     ? 'goal-progress-blue'
                     : goal.priority === 'alta'
                       ? 'goal-progress-amber'
                       : 'goal-progress-blue';
+                const linkedAccName =
+                  allocMode === 'account'
+                    ? (runway.accountBalances.find((a) => a.accountId === goal.linkedAccountId)?.name ??
+                        'Conta')
+                    : '';
                 const targetDateLabel = formatTargetDatePt(goal.targetDate);
                 const isQuickOpen = quickContribGoalId === goal.id;
                 const isConfirmingDel = confirmDeleteId === goal.id;
@@ -429,9 +588,14 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
                           <h3 className="goal-title">{goal.title}</h3>
                           <div className="goal-badges">
                             <span className={`glass-pill ${pMeta.pillClass}`}>{pMeta.label}</span>
-                            {goal.trackRealBalance && (
+                            {allocMode === 'runway_surplus' && (
                               <span className="glass-pill glass-pill-balance">
-                                Vinculada ao Saldo Real
+                                Excedente do Runway
+                              </span>
+                            )}
+                            {allocMode === 'account' && (
+                              <span className="glass-pill glass-pill-balance">
+                                Conta: {linkedAccName}
                               </span>
                             )}
                             {proj.isCompleted && (
@@ -631,6 +795,8 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
         editingGoal={editingGoal}
         prefill={modalPrefill}
         realBalance={runway.realBalance}
+        surplusAboveRunway={wealthSummary.surplusAboveRunway}
+        accountBalances={runway.accountBalances}
         onClose={() => {
           setIsModalOpen(false);
           setEditingGoal(null);

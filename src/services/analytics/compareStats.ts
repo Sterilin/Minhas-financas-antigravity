@@ -22,11 +22,15 @@ export interface PeriodTotals {
   expenses: number;
   netBalance: number;
   savingsRate: number;
+  grossContribution: number;
+  redemption: number;
+  netContribution: number;
+  realContributionRatePct: number;
   byCategory: Record<string, number>;
 }
 
 export interface CompareMetricDelta {
-  id: 'income' | 'expenses' | 'balance';
+  id: 'income' | 'expenses' | 'balance' | 'contribution';
   label: string;
   valueA: number;
   valueB: number;
@@ -49,6 +53,7 @@ export interface CompareResult {
   periodA: PeriodTotals;
   periodB: PeriodTotals;
   metrics: CompareMetricDelta[];
+  contributionDelta: CompareMetricDelta;
   topCategoryDiffs: CategoryCompareItem[];
   periodStepDiff: number | null;
 }
@@ -167,6 +172,8 @@ function computePeriodTotals(
   let accountExpenses = 0;
   let cardExpenses = 0;
   let cardCredits = 0;
+  let grossContribution = 0;
+  let redemption = 0;
   const byCategory: Record<string, number> = {};
 
   const addCatExpense = (cat: string, val: number) => {
@@ -174,8 +181,19 @@ function computePeriodTotals(
   };
 
   for (const tx of transactions) {
-    if (tx.isIgnored) continue;
     if (!matchesPeriod(tx, ref, granularity)) continue;
+    if (tx.quarantined) continue;
+
+    if (tx.investmentFlow === 'contribution') {
+      grossContribution += tx.amount;
+      continue;
+    }
+    if (tx.investmentFlow === 'redemption') {
+      redemption += tx.amount;
+      continue;
+    }
+
+    if (tx.isIgnored) continue;
 
     if (isCreditCardTx(tx, accounts)) {
       if (tx.type === 'expense') {
@@ -215,6 +233,10 @@ function computePeriodTotals(
 
   const netBalance = round2(income - expenses);
   const savingsRate = income > 0 ? round2((netBalance / income) * 100) : 0;
+  const grossRounded = round2(grossContribution);
+  const redempRounded = round2(redemption);
+  const netContribution = round2(grossRounded - redempRounded);
+  const realContributionRatePct = accInc > 0 ? round2((netContribution / accInc) * 100) : 0;
 
   return {
     label: formatCompareLabel(ref, granularity),
@@ -222,6 +244,10 @@ function computePeriodTotals(
     expenses,
     netBalance,
     savingsRate,
+    grossContribution: grossRounded,
+    redemption: redempRounded,
+    netContribution,
+    realContributionRatePct,
     byCategory,
   };
 }
@@ -242,6 +268,7 @@ export function computeComparison(params: {
   const incomeDelta = round2(totalsA.income - totalsB.income);
   const expensesDelta = round2(totalsA.expenses - totalsB.expenses);
   const balanceDelta = round2(totalsA.netBalance - totalsB.netBalance);
+  const contribDeltaVal = round2(totalsA.netContribution - totalsB.netContribution);
 
   const metrics: CompareMetricDelta[] = [
     {
@@ -272,6 +299,16 @@ export function computeComparison(params: {
       isFavorable: balanceDelta >= 0,
     },
   ];
+
+  const contributionDelta: CompareMetricDelta = {
+    id: 'contribution',
+    label: 'Aporte Real',
+    valueA: totalsA.netContribution,
+    valueB: totalsB.netContribution,
+    delta: contribDeltaVal,
+    deltaPct: safeDeltaPct(totalsA.netContribution, totalsB.netContribution),
+    isFavorable: contribDeltaVal >= 0,
+  };
 
   const allCats = new Set<string>([
     ...Object.keys(totalsA.byCategory),
@@ -305,6 +342,7 @@ export function computeComparison(params: {
     periodA: totalsA,
     periodB: totalsB,
     metrics,
+    contributionDelta,
     topCategoryDiffs: topCategoryDiffs.slice(0, 6),
     periodStepDiff,
   };

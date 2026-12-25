@@ -64,6 +64,43 @@
       "type": "array",
       "description": "Cadastro extensível de contas bancárias, investimentos e cartões de crédito (v0.7.0).",
       "items": { "$ref": "account.schema.json" }
+    },
+    "allocationRule": {
+      "type": "object",
+      "description": "Regra percentual de alocação da renda (Essenciais / Estilo de Vida / Aportes — soma alvo 100%, v0.8.0).",
+      "required": ["essentialsPct", "lifestylePct", "savingsPct"],
+      "properties": {
+        "essentialsPct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "lifestylePct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "savingsPct": { "type": "number", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "essentialCategories": {
+      "type": "array",
+      "description": "Categorias classificadas como Essenciais na Regra de Alocação (separadas de Custos Fixos, v0.8.0).",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "investmentContributionPatterns": {
+      "type": "array",
+      "description": "Palavras-chave de aportes intencionais na poupança privada/corretora (v0.8.0).",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "investmentRedemptionPatterns": {
+      "type": "array",
+      "description": "Palavras-chave de resgates da poupança privada/corretora (v0.8.0).",
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "categoryBudgets": {
+      "type": "object",
+      "description": "Tetos mensais de orçamento por categoria em BRL (v0.8.0).",
+      "additionalProperties": { "type": "number", "minimum": 0 }
+    },
+    "runwayTargetMonths": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 12,
+      "default": 6,
+      "description": "Piso de segurança da Reserva de Emergência em meses antes de liberar excedente para metas (v0.8.0)."
     }
   }
 }

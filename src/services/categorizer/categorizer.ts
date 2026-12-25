@@ -1,4 +1,9 @@
 import {
+  AUTO_SWEEP_IGNORE_PATTERNS,
+  DEFAULT_INVESTMENT_CONTRIBUTION_PATTERNS,
+  DEFAULT_INVESTMENT_REDEMPTION_PATTERNS,
+} from '@/config/appConfig';
+import {
   ensureAccountsFromSettings,
   isCreditCardTx,
   resolveTransactionAccountId,
@@ -7,6 +12,7 @@ import { normalizeLegacyCategory } from '@/services/legacy/legacyCategories';
 import { computeFiscalPeriod, round2, stripDiacritics } from '@/services/pdf/pdfUtils';
 import type {
   CategoryRule,
+  InvestmentFlowKind,
   ManualTransactionOverride,
   RawParsedTransaction,
   Transaction,
@@ -136,6 +142,57 @@ export function suggestMerchantPattern(description: string): string {
   return cleaned.slice(0, 28).trim();
 }
 
+/**
+ * Detecta aportes e resgates intencionais de poupança privada/corretora,
+ * ignorando aplicações automáticas de liquidez da conta (ex.: Invest Fácil).
+ */
+export function detectInvestmentFlow(
+  raw: RawParsedTransaction,
+  settings: UserSettings,
+  isCard: boolean,
+): InvestmentFlowKind | undefined {
+  if (isCard) return undefined;
+  const normDesc = normalizeText(raw.description);
+  if (!normDesc) return undefined;
+
+  // Aplicações automáticas da própria conta corrente continuam apenas como ruído ignorado
+  if (
+    AUTO_SWEEP_IGNORE_PATTERNS.some((pat) => {
+      const normPat = normalizeText(pat);
+      return normPat.length > 0 && normDesc.includes(normPat);
+    })
+  ) {
+    return undefined;
+  }
+
+  const contribPatterns =
+    settings.investmentContributionPatterns ?? DEFAULT_INVESTMENT_CONTRIBUTION_PATTERNS;
+  const redempPatterns =
+    settings.investmentRedemptionPatterns ?? DEFAULT_INVESTMENT_REDEMPTION_PATTERNS;
+
+  if (
+    raw.type === 'expense' &&
+    contribPatterns.some((pat) => {
+      const normPat = normalizeText(pat);
+      return normPat.length > 0 && normDesc.includes(normPat);
+    })
+  ) {
+    return 'contribution';
+  }
+
+  if (
+    raw.type === 'income' &&
+    redempPatterns.some((pat) => {
+      const normPat = normalizeText(pat);
+      return normPat.length > 0 && normDesc.includes(normPat);
+    })
+  ) {
+    return 'redemption';
+  }
+
+  return undefined;
+}
+
 export function applyCategorization(
   rawTransactions: RawParsedTransaction[],
   settings: UserSettings,
@@ -193,6 +250,24 @@ export function applyCategorization(
           ? override.isIgnored
           : legacyInfo.forceIgnore ||
             shouldIgnoreTransaction(raw.description, settings.ignorePatterns, userName);
+
+      // Fluxo de investimento privado (aporte/resgate) não infla gasto nem receita
+      let investmentFlow: InvestmentFlowKind | undefined;
+      if (!isQuarantined && !(raw.audit && decision === 'rejected')) {
+        if (override?.investmentFlow === 'contribution' || override?.investmentFlow === 'redemption') {
+          investmentFlow = override.investmentFlow;
+          isIgnored = true;
+        } else if (override?.investmentFlow === 'none') {
+          investmentFlow = undefined;
+        } else {
+          const detected = detectInvestmentFlow(raw, settings, isCard);
+          if (detected) {
+            investmentFlow = detected;
+            isIgnored = true;
+          }
+        }
+      }
+
       if (isQuarantined || (raw.audit && decision === 'rejected')) isIgnored = true;
 
       return {
@@ -200,6 +275,7 @@ export function applyCategorization(
         accountId,
         amount,
         quarantined: isQuarantined || undefined,
+        investmentFlow,
         fiscalYear,
         fiscalMonth,
         category,
