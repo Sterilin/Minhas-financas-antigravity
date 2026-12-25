@@ -1,11 +1,17 @@
 import { MONTHS_SHORT_PT } from '@/config/appConfig';
+import {
+  ensureAccountsFromSettings,
+  getBalanceAccounts,
+  isCreditCardTx,
+  resolveTransactionAccountId,
+} from '@/services/accounts/accountRegistry';
 import { getLatestPeriod, isLaterEntry } from '@/services/analytics/dashboardStats';
 import {
   computeHoltWintersForecast,
   type HoltWintersResult,
 } from '@/services/analytics/holtWinters';
 import { round2 } from '@/services/pdf/pdfUtils';
-import type { Transaction } from '@/types/schemas';
+import type { FinancialAccount, Transaction } from '@/types/schemas';
 
 export type ReportGranularity = 'monthly' | 'quarterly';
 export type ReportSourceFilter = 'all' | 'account' | 'card';
@@ -48,6 +54,7 @@ export interface ReportSummary {
   endingBalance: number;
   endingBradescoBalance: number;
   endingSantanderBalance: number;
+  endingBalancesByAccount: Array<{ accountId: string; name: string; balance: number }>;
   continuousBalanceHistory: BalanceHistoryPoint[];
   isCustomSelection: boolean;
 }
@@ -78,12 +85,7 @@ interface MonthlyBucket {
   cardExpenses: number;
   cardCredits: number;
   activeCount: number;
-  endBradesco?: number;
-  endBradescoDate?: string;
-  endBradescoSeq?: number;
-  endSantanderSeq?: number;
-  endSantander?: number;
-  endSantanderDate?: string;
+  endByAcc: Map<string, { balance: number; date: string; seq?: number }>;
 }
 
 function periodKey(year: number, month0: number): string {
@@ -174,12 +176,14 @@ function emptyMonthlyBucket(): MonthlyBucket {
     cardExpenses: 0,
     cardCredits: 0,
     activeCount: 0,
+    endByAcc: new Map(),
   };
 }
 
 export function computeReportSummary(
   transactions: Transaction[],
   filter: ReportFilterState,
+  configuredAccounts?: FinancialAccount[],
 ): ReportSummary {
   const emptyResult: ReportSummary = {
     points: [],
@@ -190,6 +194,7 @@ export function computeReportSummary(
     endingBalance: 0,
     endingBradescoBalance: 0,
     endingSantanderBalance: 0,
+    endingBalancesByAccount: [],
     continuousBalanceHistory: [],
     isCustomSelection: false,
   };
@@ -198,7 +203,27 @@ export function computeReportSummary(
     return emptyResult;
   }
 
-  // Agrupa transações ativas por período fiscal e acompanha o último saldo conhecido por banco
+  const accounts = configuredAccounts && configuredAccounts.length > 0
+    ? configuredAccounts
+    : ensureAccountsFromSettings({
+        theme: 'system',
+        glassPreset: 'balanced',
+        glassIntensity: 68,
+        privacyMode: false,
+        fiscalStartDay: 16,
+        cardFiscalBasis: 'invoice_month',
+        paretoScope: 'card',
+        allowedEmail: '',
+        syncFolderName: '',
+        legacySheetName: '',
+        driveFolders: { bradesco: '', santanderAccount: '', santanderCard: '' },
+        fixedCostCategories: [],
+        ignorePatterns: [],
+      });
+  const balanceAccounts = getBalanceAccounts(accounts);
+  const balanceIds = new Set(balanceAccounts.map((a) => a.id));
+
+  // Agrupa transações ativas por período fiscal e acompanha o último saldo conhecido por conta
   const buckets = new Map<string, MonthlyBucket>();
   let minSerial = Number.POSITIVE_INFINITY;
   let maxSerial = Number.NEGATIVE_INFINITY;
@@ -215,27 +240,20 @@ export function computeReportSummary(
       buckets.set(key, bucket);
     }
 
+    const accId = resolveTransactionAccountId(tx, accounts);
+
     // Saldo bancário continua sendo rastreado mesmo em linhas ignoradas (ex.: transferência)
-    if (tx.balanceAfter !== undefined) {
-      if (tx.source === 'bradesco') {
-        if (isLaterEntry(tx.date, tx.sequence, bucket.endBradescoDate, bucket.endBradescoSeq)) {
-          bucket.endBradesco = tx.balanceAfter;
-          bucket.endBradescoDate = tx.date;
-          bucket.endBradescoSeq = tx.sequence;
-        }
-      } else if (tx.source === 'santander_account') {
-        if (isLaterEntry(tx.date, tx.sequence, bucket.endSantanderDate, bucket.endSantanderSeq)) {
-          bucket.endSantander = tx.balanceAfter;
-          bucket.endSantanderDate = tx.date;
-          bucket.endSantanderSeq = tx.sequence;
-        }
+    if (tx.balanceAfter !== undefined && balanceIds.has(accId)) {
+      const curr = bucket.endByAcc.get(accId);
+      if (!curr || isLaterEntry(tx.date, tx.sequence, curr.date, curr.seq)) {
+        bucket.endByAcc.set(accId, { balance: tx.balanceAfter, date: tx.date, seq: tx.sequence });
       }
     }
 
     if (tx.isIgnored) continue;
     bucket.activeCount += 1;
 
-    if (tx.source === 'santander_card') {
+    if (isCreditCardTx({ ...tx, accountId: accId }, accounts)) {
       if (tx.type === 'expense') bucket.cardExpenses += tx.amount;
       else bucket.cardCredits += tx.amount;
     } else if (tx.type === 'income') {
@@ -252,22 +270,33 @@ export function computeReportSummary(
   // Constrói linha cronológica contínua com carry-forward de saldo (evita quedas falsas para 0)
   const monthlyBalMap = new Map<
     string,
-    { bradesco: number; santander: number; total: number }
+    { bradesco: number; santander: number; total: number; byAccount: Record<string, number> }
   >();
-  let runningBrad = 0;
-  let runningSant = 0;
+  const runningByAcc = new Map<string, number>();
 
   for (let serial = minSerial; serial <= maxSerial; serial += 1) {
     const { year, month } = serialToYm(serial);
     const key = periodKey(year, month);
     const bucket = buckets.get(key);
-    if (bucket?.endBradesco !== undefined) runningBrad = bucket.endBradesco;
-    if (bucket?.endSantander !== undefined) runningSant = bucket.endSantander;
+    if (bucket) {
+      for (const [accId, entry] of bucket.endByAcc.entries()) {
+        runningByAcc.set(accId, entry.balance);
+      }
+    }
+
+    const byAccount: Record<string, number> = {};
+    let total = 0;
+    for (const acc of balanceAccounts) {
+      const val = round2(runningByAcc.get(acc.id) ?? 0);
+      byAccount[acc.id] = val;
+      total += val;
+    }
 
     monthlyBalMap.set(key, {
-      bradesco: round2(runningBrad),
-      santander: round2(runningSant),
-      total: round2(runningBrad + runningSant),
+      bradesco: byAccount.bradesco ?? 0,
+      santander: byAccount.santander_account ?? 0,
+      total: round2(total),
+      byAccount,
     });
   }
 
@@ -404,6 +433,17 @@ export function computeReportSummary(
   const endingBalance = lastPoint ? lastPoint.balance : 0;
   const endingBradescoBalance = lastPoint ? lastPoint.bradescoBalance : 0;
   const endingSantanderBalance = lastPoint ? lastPoint.santanderBalance : 0;
+  const lastBalLookupKey = lastPoint
+    ? isMonthly
+      ? lastPoint.key
+      : periodKey(lastPoint.year, Math.min(11, lastPoint.index * 3 + 2))
+    : null;
+  const lastByAccount = (lastBalLookupKey ? monthlyBalMap.get(lastBalLookupKey)?.byAccount : undefined) ?? {};
+  const endingBalancesByAccount = balanceAccounts.map((acc) => ({
+    accountId: acc.id,
+    name: acc.name,
+    balance: lastByAccount[acc.id] ?? 0,
+  }));
 
   // Histórico contínuo completo para treinar o Holt-Winters (mesmo quando filtrado em 12 meses)
   let endSerialForModel = maxSerial;
@@ -457,6 +497,7 @@ export function computeReportSummary(
     endingBalance,
     endingBradescoBalance,
     endingSantanderBalance,
+    endingBalancesByAccount,
     continuousBalanceHistory,
     isCustomSelection,
   };

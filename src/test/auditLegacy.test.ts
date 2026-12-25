@@ -96,12 +96,12 @@ describe('Auditoria do histórico legado (v0.5.1)', () => {
         mk('c', 'PIX ENVIADO Beltrano Silva', 'expense'),
         mk('d', 'Transfe Pix Des: Beltrano Silva', 'expense'),
         mk('e', 'TRANSF SALDO C/SAL P/CC BCO:237', 'income'),
-        mk('f', 'PIX RECEBIDO PEDRO GIOIA MARTINS', 'income'),
+        mk('f', 'PIX RECEBIDO TITULAR EXEMPLO SILVA', 'income'),
       ],
       DEFAULT_SETTINGS,
       [],
       {},
-      'Pedro Gioia Martins',
+      'Titular Exemplo Silva',
     );
     const by = Object.fromEntries(out.map((t) => [t.id, t]));
     expect(by.a.isIgnored).toBe(true);

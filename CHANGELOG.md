@@ -3,6 +3,29 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.7.0] - 2026-12-25
+
+### Adicionado
+- **Sistema extensível de Contas & Cartões (`schemas/account.schema.json` + `AccountsManager`):**
+  - Centralizado em **Configurações** (com atalhos rápidos em **Dados** e **Enviar Extratos**).
+  - Suporta **Conta Corrente**, **Cartão de Crédito** e **Poupança / Investimento** com chave **`Incluir no Saldo Real`**, botão **`Criar pasta`** no Google Drive (`Minhas Finanças Pro (Backup)/Contas/<Nome>`), **`cardLast4`** estrito (apenas 4 dígitos; rejeita número completo/CVV) e **`Arquivar`** sem perder histórico.
+  - Suporta múltiplos cartões do mesmo banco tanto por **pastas separadas** quanto na **mesma pasta/PDF** diferenciando por `cardLast4`.
+  - **Importador genérico OFX / CSV (`ofxCsvParser.ts`):** compatível com Nubank, Itaú, Inter, C6, BTG, Banco do Brasil, Caixa etc., suportando OFX 1.x/2.x (`LEDGERBAL`), CSV brasileiro (`;`, BOM, BRL) e faturas de cartão estilo Nubank/Inter.
+- **Página `Dados & Auditoria` (`DataPage`):**
+  - **Raio-X do Mês Fiscal (`FiscalXrayTab`):** receitas vs gastos contabilizados, fluxo líquido, saldos dinâmicos por conta e lista expansível de ignorados/quarentena com restauração rápida.
+  - **Tabelas por Conta/Cartão (`AccountTablesTab`):** abas dinâmicas para cada conta/cartão + `Todas`, busca instantânea, filtros por período/categoria/ignorados, edição rápida de categoria na linha, botão *Memorizar regra* e paginação *Carregar mais*.
+  - **Auditoria (`AuditPanel`):** movida para **Dados** e adaptada para conferir saldos oficiais de todas as contas com arquivos PDF/OFX/CSV.
+  - **Backup JSON Seguro (`BackupTab` + `backupService.ts`):** exporta e importa apenas o espelho sanitizado de `minhas-financas-sync.json` (contas, preferências, regras, ajustes e metas — **sem** extratos brutos, **sem** tokens/segredos e **nunca** sobrescrevendo `allowedEmail`). Inclui prévia, avisos de sanitização e escolha **Mesclar (Seguro)** ou **Substituir**.
+- **Adaptação Multi-Contas em todas as telas:** `SummaryPage` (saldos e faturas dinâmicos), `ReportsPage`, `ComparePage`, `InstallmentsPage` (novo filtro por cartão `#inst-card-filter`), `GoalsPage` (Runway e vínculo ao Saldo Real) e `AuditPanel`.
+
+### Melhorado
+- **Enviar Extratos & Sync (`UploadAndSyncPage`):** enxugada para 2 sub-abas (*Regras* e *Arquivos no Drive*), estatísticas dinâmicas por conta ativa, atalhos para **Dados** e **Contas & Cartões**, e upload múltiplo aceitando **PDF, OFX e CSV**.
+- **Performance (Code-splitting):** carregamento sob demanda (`React.lazy` + `Suspense`) de todas as 8 páginas em `App.tsx` e `manualChunks` (`vendor-react`, `vendor-charts`, `vendor-pdf`, `vendor-icons`, `vendor-zip`) em `vite.config.ts`.
+- **Privacidade & Testes:** anonimizado o nome pessoal em `src/test/auditLegacy.test.ts`; adicionada suíte completa `src/test/accountsAndBackup.test.ts`; `schemas.test.ts` atualizado para **8 schemas**.
+
+### Removido
+- `PlannedModulePage.tsx` e `.css` (todas as 8 páginas do cronograma estão ativas!).
+
 ## [0.6.0] - 2026-12-24
 
 ### Adicionado

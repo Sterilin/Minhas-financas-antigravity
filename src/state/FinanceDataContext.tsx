@@ -9,6 +9,16 @@ import {
   type ReactNode,
 } from 'react';
 import { GOAL_IMAGES_SUBFOLDER_NAME } from '@/config/appConfig';
+import {
+  ensureAccountsFromSettings,
+  mergeAccounts,
+  syncLegacyDriveFolders,
+} from '@/services/accounts/accountRegistry';
+import {
+  applyBackupToState,
+  buildSafeBackupExport,
+  type SafeBackupPayload,
+} from '@/services/backup/backupService';
 import { applyCategorization } from '@/services/categorizer/categorizer';
 import { DEFAULT_CATEGORY_RULES } from '@/services/categorizer/defaultRules';
 import {
@@ -31,12 +41,14 @@ import {
 } from '@/services/storage/indexedDb';
 import {
   buildCachedFileRecord,
+  getFolderIdForAccount,
   getFolderIdForSource,
   mergeGoals,
   mergeManualOverrides,
   pushSyncStateToDrive,
   syncDriveIncremental,
   uploadAndStorePdf,
+  uploadAndStoreStatement,
 } from '@/services/sync/syncOrchestrator';
 import { useAuth } from '@/state/AuthContext';
 import { useSettings } from '@/state/SettingsContext';
@@ -44,6 +56,8 @@ import type {
   AuditDecisionKind,
   CachedParsedFile,
   CategoryRule,
+  DataOrigin,
+  FinancialAccount,
   FinancialGoal,
   ManualTransactionOverride,
   RawParsedTransaction,
@@ -78,6 +92,16 @@ interface FinanceDataContextValue {
   isCacheReady: boolean;
   syncDrive: (options?: { forceReprocess?: boolean }) => Promise<void>;
   uploadPdfToDrive: (fileName: string, fileBlob: Blob, parsed: ParsedPdfResult) => Promise<CachedParsedFile>;
+  uploadStatementFile: (
+    account: FinancialAccount,
+    fileName: string,
+    fileBlob: Blob,
+    parsed: ParsedPdfResult,
+    origin: DataOrigin,
+    mimeType: string,
+  ) => Promise<CachedParsedFile>;
+  exportSafeBackup: () => SafeBackupPayload;
+  importSafeBackup: (payload: SafeBackupPayload, mode: 'merge' | 'replace') => void;
   addCategoryRule: (rule: Omit<CategoryRule, 'id'>) => void;
   toggleCategoryRule: (ruleId: string) => void;
   deleteCategoryRule: (ruleId: string) => void;
@@ -344,6 +368,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
 
   const autoSyncedTokenRef = useRef<string | null>(null);
   const isDirtyRef = useRef(false);
+  const lastSyncedSettingsJsonRef = useRef<string | null>(null);
   const syncInFlightRef = useRef(false);
   const parsedFilesRef = useRef<CachedParsedFile[]>([]);
   parsedFilesRef.current = parsedFiles;
@@ -366,6 +391,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         setSyncFolderId(meta.syncFolderId);
         setSyncFileId(meta.syncFileId);
         setBackupUpdatedAt(meta.syncUpdatedAt);
+        lastSyncedSettingsJsonRef.current = JSON.stringify(settings);
       } catch {
         // Mantém estado vazio seguro se cache local estiver indisponível
       } finally {
@@ -376,7 +402,22 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Marca dirty quando configurações ou Contas & Cartões mudam após hidratação
+  useEffect(() => {
+    if (!isCacheReady) return;
+    const serialized = JSON.stringify(settings);
+    if (lastSyncedSettingsJsonRef.current === null) {
+      lastSyncedSettingsJsonRef.current = serialized;
+      return;
+    }
+    if (serialized !== lastSyncedSettingsJsonRef.current) {
+      isDirtyRef.current = true;
+      lastSyncedSettingsJsonRef.current = serialized;
+    }
+  }, [isCacheReady, settings]);
 
   // 2. Persiste metadados no IndexedDB sempre que mudarem
   useEffect(() => {
@@ -403,7 +444,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     backupUpdatedAt,
   ]);
 
-  // 3. Sincronização incremental com Google Drive (PDFs + Planilha Histórico Legado + Metas)
+  // 3. Sincronização incremental com Google Drive (PDFs/OFX/CSV + Planilha Histórico Legado + Metas + Contas)
   const syncDrive = useCallback(
     async (options?: { forceReprocess?: boolean }) => {
       if (!accessToken || isDevPreview || syncInFlightRef.current) return;
@@ -438,7 +479,25 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
           }
 
           if (result.remoteIsNewer) {
-            replaceSettings(result.remoteState.settings);
+            const remoteAccounts = Array.isArray(result.remoteState.settings.accounts)
+              ? result.remoteState.settings.accounts
+              : [];
+            const mergedAccounts =
+              remoteAccounts.length > 0
+                ? mergeAccounts(ensureAccountsFromSettings(settings), remoteAccounts)
+                : ensureAccountsFromSettings(settings);
+            const nextSettings = {
+              ...result.remoteState.settings,
+              // Trava de segurança: allowedEmail local nunca é sobrescrito pelo arquivo remoto
+              allowedEmail: settings.allowedEmail,
+              accounts: mergedAccounts,
+              driveFolders: syncLegacyDriveFolders(
+                mergedAccounts,
+                result.remoteState.settings.driveFolders,
+              ),
+            };
+            lastSyncedSettingsJsonRef.current = JSON.stringify(nextSettings);
+            replaceSettings(nextSettings);
             setCategoryRules(
               Array.isArray(result.remoteState.categoryRules)
                 ? result.remoteState.categoryRules
@@ -485,7 +544,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     }
   }, [isCacheReady, authStatus, accessToken, isDevPreview, syncDrive]);
 
-  // 5. Push com debounce de configurações/regras/ajustes/metas para minhas-financas-sync.json
+  // 5. Push com debounce de configurações/contas/regras/ajustes/metas para minhas-financas-sync.json
   useEffect(() => {
     if (
       !isCacheReady ||
@@ -546,6 +605,8 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
             fileName,
             folderId: getFolderIdForSource(settings, parsed.source),
             source: parsed.source,
+            accountId: parsed.source,
+            origin: 'pdf',
             modifiedTime: new Date().toISOString(),
             sizeBytes: fileBlob.size,
           },
@@ -562,6 +623,89 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       return record;
     },
     [accessToken, isDevPreview, settings],
+  );
+
+  // 6b. Envio genérico de extrato (PDF, OFX ou CSV) vinculado a qualquer conta/cartão cadastrado
+  const uploadStatementFile = useCallback(
+    async (
+      account: FinancialAccount,
+      fileName: string,
+      fileBlob: Blob,
+      parsed: ParsedPdfResult,
+      origin: DataOrigin,
+      mimeType: string,
+    ): Promise<CachedParsedFile> => {
+      let record: CachedParsedFile;
+
+      if (accessToken && !isDevPreview) {
+        record = await uploadAndStoreStatement(
+          accessToken,
+          settings,
+          account,
+          fileName,
+          fileBlob,
+          parsed,
+          origin,
+          mimeType,
+        );
+      } else {
+        record = buildCachedFileRecord(
+          {
+            fileId: `local_${Date.now()}_${fileName.replace(/[^a-z0-9]/gi, '_')}`,
+            fileName,
+            folderId: getFolderIdForAccount(settings, account) || 'local',
+            source: parsed.source,
+            accountId: account.id,
+            origin,
+            modifiedTime: new Date().toISOString(),
+            sizeBytes: fileBlob.size,
+          },
+          parsed,
+        );
+      }
+
+      await saveParsedFile(record);
+      setParsedFiles((prev) => {
+        const filtered = prev.filter((item) => item.fileId !== record.fileId);
+        return [...filtered, record];
+      });
+      setLastSyncedAt(new Date().toISOString());
+      return record;
+    },
+    [accessToken, isDevPreview, settings],
+  );
+
+  const exportSafeBackup = useCallback(
+    () =>
+      buildSafeBackupExport({
+        settings,
+        categoryRules,
+        manualOverrides,
+        goals: allGoalsRef.current,
+      }),
+    [settings, categoryRules, manualOverrides],
+  );
+
+  const importSafeBackup = useCallback(
+    (payload: SafeBackupPayload, mode: 'merge' | 'replace') => {
+      const next = applyBackupToState(
+        {
+          settings,
+          categoryRules,
+          manualOverrides,
+          goals: allGoalsRef.current,
+        },
+        payload,
+        mode,
+      );
+      isDirtyRef.current = true;
+      lastSyncedSettingsJsonRef.current = JSON.stringify(next.settings);
+      replaceSettings(next.settings);
+      setCategoryRules(next.categoryRules);
+      setManualOverrides(next.manualOverrides);
+      setAllGoals(next.goals);
+    },
+    [settings, categoryRules, manualOverrides, replaceSettings],
   );
 
   const loadDevSampleData = useCallback(() => {
@@ -834,6 +978,9 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       isCacheReady,
       syncDrive,
       uploadPdfToDrive,
+      uploadStatementFile,
+      exportSafeBackup,
+      importSafeBackup,
       addCategoryRule,
       toggleCategoryRule,
       deleteCategoryRule,
@@ -863,6 +1010,9 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       isCacheReady,
       syncDrive,
       uploadPdfToDrive,
+      uploadStatementFile,
+      exportSafeBackup,
+      importSafeBackup,
       addCategoryRule,
       toggleCategoryRule,
       deleteCategoryRule,

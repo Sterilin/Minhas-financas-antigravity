@@ -50,7 +50,11 @@ export function mergePdfAndLegacyTransactions(
 
   for (const file of pdfFiles) {
     for (const tx of file.transactions) {
-      merged.push({ ...tx, origin: 'pdf' });
+      merged.push({
+        ...tx,
+        accountId: tx.accountId ?? file.accountId,
+        origin: file.origin ?? 'pdf',
+      });
     }
   }
 
@@ -63,13 +67,13 @@ export function mergePdfAndLegacyTransactions(
         if (earliestRegularCardPdfDate && tx.date >= earliestRegularCardPdfDate) {
           continue;
         }
-      } else {
+      } else if (tx.source === 'bradesco' || tx.source === 'santander_account') {
         const cutoff = earliestAccountPdfMonth.get(tx.source);
         if (cutoff && tx.date >= cutoff) {
           continue;
         }
       }
-      merged.push({ ...tx, origin: 'legacy_sheet' });
+      merged.push({ ...tx, accountId: tx.accountId ?? tx.source, origin: 'legacy_sheet' });
     }
   }
 

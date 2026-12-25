@@ -1,18 +1,30 @@
 import {
+  defaultSourceForAccount,
+  ensureAccountsFromSettings,
+} from '@/services/accounts/accountRegistry';
+import {
   downloadFileArrayBuffer,
   exportSheetAsXlsx,
   findLegacySheetInFolder,
   findOrCreateSyncFolder,
-  listPdfFilesInFolder,
+  listStatementFilesInFolder,
   readSyncStateFile,
+  uploadFileToFolder,
   uploadPdfToFolder,
   writeSyncStateFile,
 } from '@/services/drive/driveClient';
+import {
+  detectStatementFileType,
+  parseCsvText,
+  parseOfxText,
+} from '@/services/importers/ofxCsvParser';
 import { parseLegacyXlsx } from '@/services/legacy/xlsxParser';
 import { parsePdfBuffer, type ParsedPdfResult } from '@/services/pdf';
 import type {
   CachedParsedFile,
   CategoryRule,
+  DataOrigin,
+  FinancialAccount,
   FinancialGoal,
   ManualTransactionOverride,
   SyncProgress,
@@ -25,9 +37,22 @@ export function getFolderIdForSource(
   settings: UserSettings,
   source: TransactionSource,
 ): string {
+  const accounts = ensureAccountsFromSettings(settings);
+  const byId = accounts.find((a) => a.id === source && a.driveFolderId);
+  if (byId?.driveFolderId) return byId.driveFolderId;
+
   if (source === 'bradesco') return settings.driveFolders.bradesco;
   if (source === 'santander_account') return settings.driveFolders.santanderAccount;
-  return settings.driveFolders.santanderCard;
+  if (source === 'santander_card') return settings.driveFolders.santanderCard;
+  return '';
+}
+
+export function getFolderIdForAccount(
+  settings: UserSettings,
+  account: FinancialAccount,
+): string {
+  if (account.driveFolderId?.trim()) return account.driveFolderId.trim();
+  return getFolderIdForSource(settings, defaultSourceForAccount(account));
 }
 
 export function mergeManualOverrides(
@@ -132,61 +157,92 @@ export async function syncDriveIncremental(
 
   onProgress?.({
     phase: 'listing',
-    message: 'Listando PDFs nas suas 3 pastas do Google Drive...',
+    message: 'Listando extratos nas pastas das suas contas do Google Drive...',
     current: 0,
-    total: 3,
+    total: 1,
   });
 
-  const folderEntries: Array<{ source: TransactionSource; folderId: string }> = [
-    { source: 'bradesco', folderId: settings.driveFolders.bradesco },
-    { source: 'santander_account', folderId: settings.driveFolders.santanderAccount },
-    { source: 'santander_card', folderId: settings.driveFolders.santanderCard },
-  ];
+  const activeAccounts = ensureAccountsFromSettings(settings).filter(
+    (acc) => !acc.archived && acc.driveFolderId && acc.driveFolderId.trim().length > 0,
+  );
 
+  // Deduplica por driveFolderId para que múltiplos cartões na mesma pasta baixem cada PDF uma única vez
+  const folderGroupsMap = new Map<
+    string,
+    {
+      folderId: string;
+      primaryAccount: FinancialAccount;
+      includeOfxCsv: boolean;
+    }
+  >();
+
+  for (const acc of activeAccounts) {
+    const folderId = acc.driveFolderId!.trim();
+    const existingGroup = folderGroupsMap.get(folderId);
+    const wantsOfxCsv = acc.parser === 'ofx_csv_generic';
+    if (!existingGroup) {
+      folderGroupsMap.set(folderId, {
+        folderId,
+        primaryAccount: acc,
+        includeOfxCsv: wantsOfxCsv,
+      });
+    } else if (wantsOfxCsv) {
+      existingGroup.includeOfxCsv = true;
+    }
+  }
+
+  const folderGroups = Array.from(folderGroupsMap.values());
   const existingById = new Map<string, CachedParsedFile>(
     existingFiles.map((file) => [file.fileId, file]),
   );
   const discovered: Array<{
+    account: FinancialAccount;
     source: TransactionSource;
     folderId: string;
     fileId: string;
     fileName: string;
+    mimeType: string;
     modifiedTime: string;
     sizeBytes?: number;
   }> = [];
 
-  for (let i = 0; i < folderEntries.length; i += 1) {
-    const entry = folderEntries[i];
-    if (!entry.folderId) continue;
+  for (let i = 0; i < folderGroups.length; i += 1) {
+    const group = folderGroups[i];
     try {
-      const files = await listPdfFilesInFolder(accessToken, entry.folderId);
+      const files = await listStatementFilesInFolder(
+        accessToken,
+        group.folderId,
+        group.includeOfxCsv,
+      );
       for (const f of files) {
         discovered.push({
-          source: entry.source,
-          folderId: entry.folderId,
+          account: group.primaryAccount,
+          source: defaultSourceForAccount(group.primaryAccount),
+          folderId: group.folderId,
           fileId: f.id,
           fileName: f.name,
+          mimeType: f.mimeType,
           modifiedTime: f.modifiedTime,
           sizeBytes: f.size ? Number(f.size) : undefined,
         });
       }
     } catch (err) {
       errors.push({
-        fileName: entry.source,
+        fileName: group.primaryAccount.name,
         message: err instanceof Error ? err.message : 'Erro ao listar pasta do Drive.',
       });
     }
     onProgress?.({
       phase: 'listing',
-      message: 'Listando PDFs nas suas 3 pastas do Google Drive...',
+      message: `Listando pastas do Google Drive (${i + 1}/${folderGroups.length})...`,
       current: i + 1,
-      total: 3,
+      total: Math.max(folderGroups.length, 1),
     });
   }
 
-  const existingPdfFiles = existingFiles.filter((f) => f.origin !== 'legacy_sheet');
+  const existingStatementFiles = existingFiles.filter((f) => f.origin !== 'legacy_sheet');
   const seenIds = new Set(discovered.map((d) => d.fileId));
-  const removedCount = existingPdfFiles.filter((f) => !seenIds.has(f.fileId)).length;
+  const removedCount = existingStatementFiles.filter((f) => !seenIds.has(f.fileId)).length;
 
   const updatedFiles: CachedParsedFile[] = [];
   let downloadedCount = 0;
@@ -202,7 +258,11 @@ export async function syncDriveIncremental(
       cached.modifiedTime === item.modifiedTime &&
       cached.source === item.source
     ) {
-      updatedFiles.push({ ...cached, origin: 'pdf' });
+      updatedFiles.push({
+        ...cached,
+        accountId: cached.accountId ?? item.account.id,
+        origin: cached.origin ?? 'pdf',
+      });
       reusedCount += 1;
       continue;
     }
@@ -216,13 +276,44 @@ export async function syncDriveIncremental(
 
     try {
       const buffer = await downloadFileArrayBuffer(accessToken, item.fileId);
-      const { result } = await parsePdfBuffer(buffer, item.source);
-      updatedFiles.push(buildCachedFileRecord(item, result));
+      const fileType = detectStatementFileType(item.fileName, item.mimeType);
+      let result: ParsedPdfResult;
+      let origin: DataOrigin = 'pdf';
+
+      if (fileType === 'ofx') {
+        const text = new TextDecoder('utf-8').decode(buffer);
+        result = parseOfxText(text, item.account);
+        origin = 'ofx';
+      } else if (fileType === 'csv') {
+        const text = new TextDecoder('utf-8').decode(buffer);
+        result = parseCsvText(text, item.account);
+        origin = 'csv';
+      } else {
+        const pdfOut = await parsePdfBuffer(buffer, item.source);
+        result = pdfOut.result;
+        origin = 'pdf';
+      }
+
+      updatedFiles.push(
+        buildCachedFileRecord(
+          {
+            fileId: item.fileId,
+            fileName: item.fileName,
+            folderId: item.folderId,
+            source: result.source,
+            accountId: item.account.id,
+            origin,
+            modifiedTime: item.modifiedTime,
+            sizeBytes: item.sizeBytes,
+          },
+          result,
+        ),
+      );
       downloadedCount += 1;
     } catch (err) {
       errors.push({
         fileName: item.fileName,
-        message: err instanceof Error ? err.message : 'Erro ao processar PDF.',
+        message: err instanceof Error ? err.message : 'Erro ao processar arquivo.',
       });
       if (cached) updatedFiles.push(cached);
     }
@@ -306,17 +397,21 @@ export function buildCachedFileRecord(
     fileName: string;
     folderId: string;
     source: TransactionSource;
+    accountId?: string;
+    origin?: DataOrigin;
     modifiedTime: string;
     sizeBytes?: number;
   },
   parsed: ParsedPdfResult,
 ): CachedParsedFile {
+  const origin: DataOrigin = meta.origin ?? 'pdf';
   return {
     fileId: meta.fileId,
     fileName: meta.fileName,
     folderId: meta.folderId,
     source: parsed.source,
-    origin: 'pdf',
+    accountId: meta.accountId,
+    origin,
     modifiedTime: meta.modifiedTime,
     sizeBytes: meta.sizeBytes,
     referenceYear: parsed.referenceYear,
@@ -327,6 +422,8 @@ export function buildCachedFileRecord(
     checksum: parsed.checksum,
     transactions: parsed.transactions.map((tx) => ({
       ...tx,
+      accountId: tx.accountId ?? meta.accountId,
+      origin: tx.origin ?? origin,
       sourceFileId: meta.fileId,
       sourceFileName: meta.fileName,
     })),
@@ -349,6 +446,38 @@ export async function uploadAndStorePdf(
       fileName: uploaded.name,
       folderId,
       source: parsed.source,
+      accountId: parsed.source,
+      origin: 'pdf',
+      modifiedTime: uploaded.modifiedTime,
+      sizeBytes: uploaded.size ? Number(uploaded.size) : fileBlob.size,
+    },
+    parsed,
+  );
+}
+
+export async function uploadAndStoreStatement(
+  accessToken: string,
+  settings: UserSettings,
+  account: FinancialAccount,
+  fileName: string,
+  fileBlob: Blob,
+  parsed: ParsedPdfResult,
+  origin: DataOrigin,
+  mimeType: string,
+): Promise<CachedParsedFile> {
+  const folderId = getFolderIdForAccount(settings, account);
+  if (!folderId) {
+    throw new Error(`A conta "${account.name}" ainda não possui pasta configurada no Google Drive.`);
+  }
+  const uploaded = await uploadFileToFolder(accessToken, folderId, fileName, fileBlob, mimeType);
+  return buildCachedFileRecord(
+    {
+      fileId: uploaded.id,
+      fileName: uploaded.name,
+      folderId,
+      source: parsed.source,
+      accountId: account.id,
+      origin,
       modifiedTime: uploaded.modifiedTime,
       sizeBytes: uploaded.size ? Number(uploaded.size) : fileBlob.size,
     },

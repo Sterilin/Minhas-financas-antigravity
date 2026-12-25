@@ -9,6 +9,11 @@ import {
 } from 'react';
 import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from '@/config/appConfig';
 import {
+  ensureAccountsFromSettings,
+  sanitizeAccount,
+  syncLegacyDriveFolders,
+} from '@/services/accounts/accountRegistry';
+import {
   clampIntensity,
   computeGlassStyleVars,
   intensityToPreset,
@@ -17,6 +22,7 @@ import {
 import type {
   CardFiscalBasis,
   DriveFolderConfig,
+  FinancialAccount,
   GlassPreset,
   ParetoScope,
   ResolvedTheme,
@@ -39,6 +45,9 @@ interface SettingsContextValue {
   setSyncFolderName: (name: string) => void;
   setLegacySheetName: (name: string) => void;
   updateDriveFolder: (bank: keyof DriveFolderConfig, folderId: string) => void;
+  saveAccount: (account: FinancialAccount) => void;
+  toggleArchiveAccount: (accountId: string) => void;
+  deleteAccount: (accountId: string) => void;
   addFixedCostCategory: (category: string) => void;
   removeFixedCostCategory: (category: string) => void;
   addIgnorePattern: (pattern: string) => void;
@@ -50,7 +59,11 @@ interface SettingsContextValue {
 const SettingsContext = createContext<SettingsContextValue | null>(null);
 
 function sanitizeSettings(raw: Partial<UserSettings>): UserSettings {
-  return {
+  const driveFolders: DriveFolderConfig = {
+    ...DEFAULT_SETTINGS.driveFolders,
+    ...(raw.driveFolders ?? {}),
+  };
+  const base: UserSettings = {
     ...DEFAULT_SETTINGS,
     ...raw,
     glassIntensity:
@@ -73,10 +86,7 @@ function sanitizeSettings(raw: Partial<UserSettings>): UserSettings {
       typeof raw.legacySheetName === 'string' && raw.legacySheetName.trim().length > 0
         ? raw.legacySheetName.trim()
         : DEFAULT_SETTINGS.legacySheetName,
-    driveFolders: {
-      ...DEFAULT_SETTINGS.driveFolders,
-      ...(raw.driveFolders ?? {}),
-    },
+    driveFolders,
     fixedCostCategories: Array.isArray(raw.fixedCostCategories)
       ? raw.fixedCostCategories
       : [...DEFAULT_SETTINGS.fixedCostCategories],
@@ -84,15 +94,22 @@ function sanitizeSettings(raw: Partial<UserSettings>): UserSettings {
       ? raw.ignorePatterns
       : [...DEFAULT_SETTINGS.ignorePatterns],
   };
+
+  const accounts = ensureAccountsFromSettings(base);
+  return {
+    ...base,
+    accounts,
+    driveFolders: syncLegacyDriveFolders(accounts, driveFolders),
+  };
 }
 
 function loadPersistedSettings(): UserSettings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-    if (!raw) return DEFAULT_SETTINGS;
+    if (!raw) return sanitizeSettings(DEFAULT_SETTINGS);
     return sanitizeSettings(JSON.parse(raw) as Partial<UserSettings>);
   } catch {
-    return DEFAULT_SETTINGS;
+    return sanitizeSettings(DEFAULT_SETTINGS);
   }
 }
 
@@ -209,13 +226,70 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const updateDriveFolder = useCallback((bank: keyof DriveFolderConfig, folderId: string) => {
     const clean = folderId.trim();
-    setSettings((prev) => ({
-      ...prev,
-      driveFolders: {
-        ...prev.driveFolders,
-        [bank]: clean,
-      },
-    }));
+    const accIdMap: Record<keyof DriveFolderConfig, string> = {
+      bradesco: 'bradesco',
+      santanderAccount: 'santander_account',
+      santanderCard: 'santander_card',
+    };
+    setSettings((prev) => {
+      const nextFolders = { ...prev.driveFolders, [bank]: clean };
+      const now = new Date().toISOString();
+      const nextAccounts = ensureAccountsFromSettings(prev).map((acc) =>
+        acc.id === accIdMap[bank] ? { ...acc, driveFolderId: clean || undefined, updatedAt: now } : acc,
+      );
+      return {
+        ...prev,
+        driveFolders: nextFolders,
+        accounts: nextAccounts,
+      };
+    });
+  }, []);
+
+  const saveAccount = useCallback((rawAccount: FinancialAccount) => {
+    const clean = sanitizeAccount({
+      ...rawAccount,
+      updatedAt: new Date().toISOString(),
+      createdAt: rawAccount.createdAt ?? new Date().toISOString(),
+    });
+    if (!clean) return;
+
+    setSettings((prev) => {
+      const current = ensureAccountsFromSettings(prev);
+      const exists = current.some((a) => a.id === clean.id);
+      const nextAccounts = exists
+        ? current.map((a) => (a.id === clean.id ? clean : a))
+        : [...current, clean];
+      return {
+        ...prev,
+        accounts: nextAccounts,
+        driveFolders: syncLegacyDriveFolders(nextAccounts, prev.driveFolders),
+      };
+    });
+  }, []);
+
+  const toggleArchiveAccount = useCallback((accountId: string) => {
+    const now = new Date().toISOString();
+    setSettings((prev) => {
+      const nextAccounts = ensureAccountsFromSettings(prev).map((acc) =>
+        acc.id === accountId ? { ...acc, archived: !acc.archived, updatedAt: now } : acc,
+      );
+      return {
+        ...prev,
+        accounts: nextAccounts,
+        driveFolders: syncLegacyDriveFolders(nextAccounts, prev.driveFolders),
+      };
+    });
+  }, []);
+
+  const deleteAccount = useCallback((accountId: string) => {
+    setSettings((prev) => {
+      const nextAccounts = ensureAccountsFromSettings(prev).filter((acc) => acc.id !== accountId);
+      return {
+        ...prev,
+        accounts: nextAccounts,
+        driveFolders: syncLegacyDriveFolders(nextAccounts, prev.driveFolders),
+      };
+    });
   }, []);
 
   const addFixedCostCategory = useCallback((category: string) => {
@@ -258,12 +332,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetSettings = useCallback(() => {
-    setSettings({
-      ...DEFAULT_SETTINGS,
-      driveFolders: { ...DEFAULT_SETTINGS.driveFolders },
-      fixedCostCategories: [...DEFAULT_SETTINGS.fixedCostCategories],
-      ignorePatterns: [...DEFAULT_SETTINGS.ignorePatterns],
-    });
+    setSettings(sanitizeSettings(DEFAULT_SETTINGS));
   }, []);
 
   const value = useMemo<SettingsContextValue>(
@@ -282,6 +351,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setSyncFolderName,
       setLegacySheetName,
       updateDriveFolder,
+      saveAccount,
+      toggleArchiveAccount,
+      deleteAccount,
       addFixedCostCategory,
       removeFixedCostCategory,
       addIgnorePattern,
@@ -304,6 +376,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setSyncFolderName,
       setLegacySheetName,
       updateDriveFolder,
+      saveAccount,
+      toggleArchiveAccount,
+      deleteAccount,
       addFixedCostCategory,
       removeFixedCostCategory,
       addIgnorePattern,

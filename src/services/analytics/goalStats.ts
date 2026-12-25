@@ -1,4 +1,10 @@
 import { MONTHS_SHORT_PT } from '@/config/appConfig';
+import {
+  ensureAccountsFromSettings,
+  getBalanceAccounts,
+  isCreditCardTx,
+  resolveTransactionAccountId,
+} from '@/services/accounts/accountRegistry';
 import { isLaterEntry } from '@/services/analytics/dashboardStats';
 import { round2 } from '@/services/pdf/pdfUtils';
 import type { FinancialGoal, Transaction, UserSettings } from '@/types/schemas';
@@ -89,20 +95,17 @@ function formatMonthYearShort(date: Date): string {
 }
 
 /**
- * Calcula o Runway de Emergência respeitando o desempate `sequence` da v0.5.1
- * e ignorando lançamentos em quarentena ou marcados como ignorados.
+ * Calcula o Runway de Emergência respeitando todas as contas marcadas com
+ * `includeInRealBalance`, o desempate `sequence` e ignorando quarentena/ignorados.
  */
 export function computeRunwayStats(
   transactions: Transaction[],
   settings: UserSettings,
   mode: RunwayMode,
 ): RunwayStats {
-  let bradDate = '';
-  let bradSeq: number | undefined;
-  let bradBal = 0;
-  let santDate = '';
-  let santSeq: number | undefined;
-  let santBal = 0;
+  const accounts = ensureAccountsFromSettings(settings);
+  const balanceIds = new Set(getBalanceAccounts(accounts).map((a) => a.id));
+  const latestByAcc = new Map<string, { balance: number; date: string; seq?: number }>();
 
   const fixedSet = new Set(settings.fixedCostCategories.map((c) => c.toLowerCase().trim()));
 
@@ -119,18 +122,11 @@ export function computeRunwayStats(
   const buckets = new Map<number, PeriodBucket>();
 
   for (const tx of transactions) {
-    if (tx.balanceAfter !== undefined) {
-      if (tx.source === 'bradesco' && isLaterEntry(tx.date, tx.sequence, bradDate, bradSeq)) {
-        bradDate = tx.date;
-        bradSeq = tx.sequence;
-        bradBal = tx.balanceAfter;
-      } else if (
-        tx.source === 'santander_account' &&
-        isLaterEntry(tx.date, tx.sequence, santDate, santSeq)
-      ) {
-        santDate = tx.date;
-        santSeq = tx.sequence;
-        santBal = tx.balanceAfter;
+    const accId = resolveTransactionAccountId(tx, accounts);
+    if (tx.balanceAfter !== undefined && balanceIds.has(accId)) {
+      const curr = latestByAcc.get(accId);
+      if (!curr || isLaterEntry(tx.date, tx.sequence, curr.date, curr.seq)) {
+        latestByAcc.set(accId, { balance: tx.balanceAfter, date: tx.date, seq: tx.sequence });
       }
     }
 
@@ -152,7 +148,7 @@ export function computeRunwayStats(
     }
 
     b.activeCount += 1;
-    if (tx.source === 'santander_card') {
+    if (isCreditCardTx({ ...tx, accountId: accId }, accounts)) {
       if (tx.type === 'expense') b.cardExp += tx.amount;
       else b.cardCred += tx.amount;
     } else if (tx.type === 'income') {
@@ -165,6 +161,10 @@ export function computeRunwayStats(
       b.fixedExp += tx.amount;
     }
   }
+
+  const bradBal = latestByAcc.get('bradesco')?.balance ?? 0;
+  const santBal = latestByAcc.get('santander_account')?.balance ?? 0;
+  const totalRealBal = Array.from(latestByAcc.values()).reduce((acc, item) => acc + item.balance, 0);
 
   const ordered = Array.from(buckets.values()).sort((a, b) => b.serial - a.serial);
 
@@ -200,7 +200,7 @@ export function computeRunwayStats(
 
   const bradescoBalance = round2(bradBal);
   const santanderBalance = round2(santBal);
-  const realBalance = round2(bradescoBalance + santanderBalance);
+  const realBalance = round2(totalRealBal);
   const monthlyBurn = mode === 'lifestyle' ? avgExpense6m : avgFixedCost3m;
   const monthsCovered = monthlyBurn > 0 ? round2(Math.max(0, realBalance) / monthlyBurn) : 0;
 

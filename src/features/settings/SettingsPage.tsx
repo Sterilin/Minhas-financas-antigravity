@@ -10,13 +10,14 @@ import {
   X,
 } from 'lucide-react';
 import { APP_VERSION, SCHEMA_COUNT } from '@/config/appConfig';
+import { AccountsManager } from '@/features/settings/AccountsManager';
 import {
   GLASS_PRESET_LABELS,
   formatFiscalPeriodLabel,
 } from '@/services/theme/glassTokens';
 import { useAuth } from '@/state/AuthContext';
 import { useSettings } from '@/state/SettingsContext';
-import type { DriveFolderConfig, GlassPreset, ThemeMode } from '@/types/schemas';
+import type { GlassPreset, ThemeMode } from '@/types/schemas';
 import './SettingsPage.css';
 
 const GLASS_PRESETS: GlassPreset[] = ['frosted', 'subtle', 'balanced', 'liquid'];
@@ -25,24 +26,6 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
   { value: 'light', label: 'Claro', icon: Sun },
   { value: 'dark', label: 'Escuro', icon: Moon },
   { value: 'system', label: 'Sistema', icon: Monitor },
-];
-
-const DRIVE_FOLDER_FIELDS: { key: keyof DriveFolderConfig; label: string; hint: string }[] = [
-  {
-    key: 'bradesco',
-    label: 'Pasta Banco Bradesco',
-    hint: 'ID da pasta onde ficam os extratos em PDF do Bradesco.',
-  },
-  {
-    key: 'santanderAccount',
-    label: 'Pasta Banco Santander (Conta)',
-    hint: 'ID da pasta de extratos consolidados de conta corrente.',
-  },
-  {
-    key: 'santanderCard',
-    label: 'Pasta Cartão Santander',
-    hint: 'ID da pasta de faturas do Cartão Santander.',
-  },
 ];
 
 export function SettingsPage() {
@@ -57,7 +40,6 @@ export function SettingsPage() {
     setParetoScope,
     setSyncFolderName,
     setLegacySheetName,
-    updateDriveFolder,
     addFixedCostCategory,
     removeFixedCostCategory,
     addIgnorePattern,
@@ -419,22 +401,6 @@ export function SettingsPage() {
             </span>
           </div>
 
-          {DRIVE_FOLDER_FIELDS.map(({ key, label, hint }) => (
-            <div key={key} className="settings-field">
-              <label htmlFor={`drive-folder-${key}`} className="settings-label">
-                {label}
-              </label>
-              <input
-                id={`drive-folder-${key}`}
-                type="text"
-                value={settings.driveFolders[key]}
-                onChange={(event) => updateDriveFolder(key, event.target.value)}
-                className="glass-input meta-mono"
-              />
-              <span className="settings-help">{hint}</span>
-            </div>
-          ))}
-
           <div className="settings-field">
             <label htmlFor="drive-sync-folder-name" className="settings-label">
               Pasta de Backup no Drive (sincronização PC ↔ celular)
@@ -447,8 +413,8 @@ export function SettingsPage() {
               className="glass-input"
             />
             <span className="settings-help">
-              Guarda o arquivo <code>minhas-financas-sync.json</code> com suas preferências, regras
-              e ajustes manuais.
+              Guarda o arquivo <code>minhas-financas-sync.json</code> com suas contas, preferências,
+              regras, metas e ajustes manuais.
             </span>
           </div>
 
@@ -465,7 +431,7 @@ export function SettingsPage() {
             />
             <span className="settings-help">
               Nome exato da planilha privada dentro da pasta de backup usada para trazer o histórico
-              de 2019–2025 sem sobrepor os PDFs de 2026.
+              de 2019–2025 sem sobrepor os extratos de 2026.
             </span>
           </div>
 
@@ -480,10 +446,12 @@ export function SettingsPage() {
             </div>
             <div className="meta-row">
               <span className="section-caption">Próximo marco</span>
-              <span className="meta-mono">v0.7.0 (Dados &amp; Auditoria)</span>
+              <span className="meta-mono">v1.0.0 (Lançamento Oficial)</span>
             </div>
           </div>
         </section>
+
+        <AccountsManager />
       </div>
     </div>
   );

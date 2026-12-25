@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/account.schema.json",
+  "title": "Conta Bancária ou Cartão de Crédito",
+  "description": "Cadastro extensível de contas correntes, cartões de crédito e contas de investimento (zero dados bancários sensíveis: nunca armazena número completo do cartão, CVV, agência ou número da conta).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "name",
+    "institution",
+    "kind",
+    "parser",
+    "includeInRealBalance",
+    "archived"
+  ],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "institution": { "type": "string", "minLength": 1, "maxLength": 60 },
+    "kind": { "type": "string", "enum": ["checking", "credit_card", "investment"] },
+    "parser": {
+      "type": "string",
+      "enum": ["bradesco_pdf", "santander_account_pdf", "santander_card_pdf", "ofx_csv_generic"]
+    },
+    "driveFolderId": { "type": "string" },
+    "includeInRealBalance": { "type": "boolean" },
+    "cardLast4": {
+      "type": "string",
+      "pattern": "^[0-9]{4}$",
+      "description": "Apenas os 4 últimos dígitos do cartão (nunca armazenar número completo, CVV, agência ou conta)."
+    },
+    "archived": { "type": "boolean" },
+    "colorToken": {
+      "type": "string",
+      "enum": ["balance", "income", "expense", "warning", "neutral"]
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}

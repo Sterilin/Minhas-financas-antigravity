@@ -1,6 +1,11 @@
 import { MONTHS_SHORT_PT } from '@/config/appConfig';
+import {
+  getAccountLabel,
+  isCreditCardTx,
+  resolveTransactionAccountId,
+} from '@/services/accounts/accountRegistry';
 import { round2, stripDiacritics } from '@/services/pdf/pdfUtils';
-import type { Transaction } from '@/types/schemas';
+import type { FinancialAccount, Transaction } from '@/types/schemas';
 
 export type InstallmentStatus = 'active' | 'completed';
 
@@ -18,6 +23,8 @@ export interface InstallmentPlan {
   merchant: string;
   normalizedMerchant: string;
   category: string;
+  accountId?: string;
+  accountName?: string;
   cardLast4?: string;
   totalInstallments: number;
   paidInstallments: number;
@@ -49,6 +56,7 @@ export interface InstallmentMonthCommitment {
 
 export interface InstallmentsSummary {
   referenceMonth: string | null;
+  availableCards: Array<{ id: string; label: string }>;
   activePlans: InstallmentPlan[];
   completedPlans: InstallmentPlan[];
   allPlans: InstallmentPlan[];
@@ -69,6 +77,8 @@ interface PlanCluster {
   merchant: string;
   normalizedMerchant: string;
   category: string;
+  accountId?: string;
+  accountName?: string;
   cardLast4?: string;
   total: number;
   startSerial: number;
@@ -119,13 +129,17 @@ export function formatBillingMonthShort(billingMonth: string): string {
 }
 
 /**
- * Agrupa compras parceladas (`XX/YY`) do Cartão Santander em planos distintos,
- * evitando misturar compras simultâneas iguais ou compras diferentes no mesmo
- * estabelecimento, e projeta o escalonamento de liberações no orçamento futuro.
+ * Agrupa compras parceladas (`XX/YY`) de todos os cartões cadastrados em planos distintos,
+ * suportando filtro por cartão (`accountFilter`) e projetando o escalonamento de liberações.
  */
-export function computeInstallmentsSummary(transactions: Transaction[]): InstallmentsSummary {
+export function computeInstallmentsSummary(
+  transactions: Transaction[],
+  accounts?: FinancialAccount[],
+  accountFilter = 'all',
+): InstallmentsSummary {
   const empty: InstallmentsSummary = {
     referenceMonth: null,
+    availableCards: [],
     activePlans: [],
     completedPlans: [],
     allPlans: [],
@@ -141,8 +155,35 @@ export function computeInstallmentsSummary(transactions: Transaction[]): Install
     timeline: [],
   };
 
-  const cardTxs = transactions.filter((tx) => tx.source === 'santander_card');
-  if (cardTxs.length === 0) return empty;
+  const allCardTxs = transactions.filter((tx) => isCreditCardTx(tx, accounts));
+  if (allCardTxs.length === 0) return empty;
+
+  const cardsMap = new Map<string, string>();
+  for (const tx of allCardTxs) {
+    if (!tx.installment || tx.installment.total < 2) continue;
+    const accId = accounts ? resolveTransactionAccountId(tx, accounts) : (tx.accountId ?? tx.source);
+    if (!cardsMap.has(accId)) {
+      cardsMap.set(
+        accId,
+        accounts ? getAccountLabel(accId, accounts) : (tx.cardLast4 ? `Cartão ••${tx.cardLast4}` : 'Cartão'),
+      );
+    }
+  }
+  const availableCards = Array.from(cardsMap.entries()).map(([id, label]) => ({ id, label }));
+
+  const cardTxs =
+    accountFilter && accountFilter !== 'all'
+      ? allCardTxs.filter((tx) => {
+          const accId = accounts
+            ? resolveTransactionAccountId(tx, accounts)
+            : (tx.accountId ?? tx.source);
+          return accId === accountFilter;
+        })
+      : allCardTxs;
+
+  if (cardTxs.length === 0) {
+    return { ...empty, availableCards };
+  }
 
   let referenceSerial = Number.NEGATIVE_INFINITY;
   for (const tx of cardTxs) {
@@ -160,14 +201,24 @@ export function computeInstallmentsSummary(transactions: Transaction[]): Install
         tx.installment.current >= 1 &&
         tx.installment.current <= tx.installment.total,
     )
-    .map((tx) => ({
-      tx,
-      invoiceSerial: getTxBillingSerial(tx),
-      billingMonth: serialToBillingMonth(getTxBillingSerial(tx)),
-      current: tx.installment!.current,
-      total: tx.installment!.total,
-      normMerchant: normalizeMerchantName(tx.description) || tx.description.toUpperCase().trim(),
-    }))
+    .map((tx) => {
+      const accountId = accounts
+        ? resolveTransactionAccountId(tx, accounts)
+        : (tx.accountId ?? tx.source);
+      const accountName = accounts
+        ? getAccountLabel(accountId, accounts)
+        : undefined;
+      return {
+        tx,
+        accountId,
+        accountName,
+        invoiceSerial: getTxBillingSerial(tx),
+        billingMonth: serialToBillingMonth(getTxBillingSerial(tx)),
+        current: tx.installment!.current,
+        total: tx.installment!.total,
+        normMerchant: normalizeMerchantName(tx.description) || tx.description.toUpperCase().trim(),
+      };
+    })
     .sort((a, b) => {
       if (a.invoiceSerial !== b.invoiceSerial) return a.invoiceSerial - b.invoiceSerial;
       if (a.current !== b.current) return a.current - b.current;
@@ -177,6 +228,7 @@ export function computeInstallmentsSummary(transactions: Transaction[]): Install
   if (installmentTxs.length === 0) {
     return {
       ...empty,
+      availableCards,
       referenceMonth: Number.isFinite(referenceSerial)
         ? serialToBillingMonth(referenceSerial)
         : null,
@@ -186,7 +238,7 @@ export function computeInstallmentsSummary(transactions: Transaction[]): Install
   const clusters: PlanCluster[] = [];
 
   for (const entry of installmentTxs) {
-    const { tx, invoiceSerial, billingMonth, current, total, normMerchant } = entry;
+    const { tx, accountId, accountName, invoiceSerial, billingMonth, current, total, normMerchant } = entry;
     const imputedStart = invoiceSerial - (current - 1);
 
     let matched: PlanCluster | undefined;
@@ -194,8 +246,9 @@ export function computeInstallmentsSummary(transactions: Transaction[]): Install
       if (cluster.normalizedMerchant !== normMerchant) continue;
       if (cluster.total !== total) continue;
 
-      // Compatibilidade de final de cartão (se ambos estiverem presentes)
+      // Compatibilidade de final de cartão / conta (se ambos estiverem presentes)
       if (cluster.cardLast4 && tx.cardLast4 && cluster.cardLast4 !== tx.cardLast4) continue;
+      if (cluster.accountId && accountId && cluster.accountId !== accountId) continue;
 
       // Início estimado dentro de +/- 1 mês (cobre virada de data de fechamento)
       if (Math.abs(cluster.startSerial - imputedStart) > 1) continue;
@@ -233,6 +286,8 @@ export function computeInstallmentsSummary(transactions: Transaction[]): Install
         merchant: tx.description.trim(),
         normalizedMerchant: normMerchant,
         category: tx.category,
+        accountId,
+        accountName,
         cardLast4: tx.cardLast4,
         total,
         startSerial: imputedStart,
@@ -306,6 +361,8 @@ export function computeInstallmentsSummary(transactions: Transaction[]): Install
         merchant: cluster.merchant,
         normalizedMerchant: cluster.normalizedMerchant,
         category: cluster.category,
+        accountId: cluster.accountId,
+        accountName: cluster.accountName,
         cardLast4: cluster.cardLast4,
         totalInstallments: cluster.total,
         paidInstallments,
@@ -425,6 +482,7 @@ export function computeInstallmentsSummary(transactions: Transaction[]): Install
 
   return {
     referenceMonth: serialToBillingMonth(referenceSerial),
+    availableCards,
     activePlans: activeMetas.map((m) => m.plan),
     completedPlans: completedMetas.map((m) => m.plan),
     allPlans: [...activeMetas, ...completedMetas].map((m) => m.plan),

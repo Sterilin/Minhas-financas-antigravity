@@ -251,7 +251,8 @@ export function GoalFormModal({
             <div>
               <div className="goal-field-label">Vincular ao Saldo Real</div>
               <div className="section-caption">
-                Acompanha automaticamente Bradesco + Santander ({currencyFmt.format(Math.max(0, realBalance))}).
+                Acompanha automaticamente todas as contas incluídas no Saldo Real (
+                {currencyFmt.format(Math.max(0, realBalance))}).
               </div>
             </div>
             <button

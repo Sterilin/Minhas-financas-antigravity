@@ -93,9 +93,15 @@ export function computeFiscalPeriod(
   source: TransactionSource,
   billingMonth?: string,
   cardFiscalBasis: CardFiscalBasis = 'invoice_month',
+  isCardOverride?: boolean,
 ): { fiscalYear: number; fiscalMonth: number } {
+  const isCard =
+    isCardOverride !== undefined
+      ? isCardOverride
+      : source === 'santander_card' || source === 'generic_card';
+
   if (
-    source === 'santander_card' &&
+    isCard &&
     cardFiscalBasis === 'invoice_month' &&
     billingMonth &&
     /^\d{4}-(0[1-9]|1[0-2])$/.test(billingMonth)
@@ -124,7 +130,7 @@ export function computeFiscalPeriod(
  * Hash FNV-1a 32-bit determinístico para garantir IDs estáveis entre PC e celular.
  */
 export function buildDeterministicTxId(
-  source: TransactionSource,
+  source: string,
   dateIso: string,
   description: string,
   amount: number,
@@ -146,12 +152,29 @@ export function buildSuggestedFileName(
   source: TransactionSource,
   year: number,
   month0: number,
+  customLabel?: string,
+  ext = 'pdf',
 ): string {
   const monthSlug = (MONTHS_SHORT_PT[month0] ?? 'jan').toLowerCase();
   const yy = String(year).slice(-2);
-  if (source === 'bradesco') return `Banco-Brad-${monthSlug}-${yy}.pdf`;
-  if (source === 'santander_account') return `Banco-san-${monthSlug}-${yy}.pdf`;
-  return `Cartao-sant-${monthSlug}-${yy}.pdf`;
+  const safeExt = ext.replace(/^\./, '').toLowerCase() || 'pdf';
+
+  if (customLabel && safeExt !== 'pdf') {
+    const slug = stripDiacritics(customLabel)
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .slice(0, 24);
+    return `${slug || 'Conta'}-${monthSlug}-${yy}.${safeExt}`;
+  }
+  if (source === 'bradesco' && safeExt === 'pdf') return `Banco-Brad-${monthSlug}-${yy}.pdf`;
+  if (source === 'santander_account' && safeExt === 'pdf') return `Banco-san-${monthSlug}-${yy}.pdf`;
+  if (source === 'santander_card' && safeExt === 'pdf') return `Cartao-sant-${monthSlug}-${yy}.pdf`;
+
+  const slug = stripDiacritics(customLabel ?? source)
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 24);
+  return `${slug || 'Extrato'}-${monthSlug}-${yy}.${safeExt}`;
 }
 
 /**

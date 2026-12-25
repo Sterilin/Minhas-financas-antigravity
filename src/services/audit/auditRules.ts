@@ -1,5 +1,10 @@
 import { round2 } from '@/services/pdf/pdfUtils';
-import type { AuditReason, CachedParsedFile, TransactionSource } from '@/types/schemas';
+import type {
+  AuditReason,
+  CachedParsedFile,
+  FinancialAccount,
+  TransactionSource,
+} from '@/types/schemas';
 
 /** Valor a partir do qual qualquer lançamento é considerado suspeito. */
 export const AUDIT_ABSOLUTE_LIMIT = 10_000;
@@ -65,40 +70,70 @@ export function detectAmountOutliers(items: OutlierInput[]): OutlierResult[] {
 }
 
 export interface BalanceCheckRow {
-  source: Extract<TransactionSource, 'bradesco' | 'santander_account'>;
+  source: TransactionSource;
+  accountId: string;
+  accountName: string;
   billingMonth: string;
   fileName: string;
   /** Saldo anterior (último saldo oficial do PDF anterior ou saldo do histórico legado). */
   previousBalance: number | null;
   previousBalanceOrigin: 'pdf' | 'legacy' | 'none';
-  /** Saldo anterior + créditos − débitos lidos no PDF. */
+  /** Saldo anterior + créditos − débitos lidos no extrato. */
   calculated: number | null;
-  /** Saldo final impresso no PDF. */
+  /** Saldo final impresso no extrato oficial. */
   official: number;
   difference: number | null;
   ok: boolean;
 }
 
 /**
- * Compara, para cada extrato PDF de conta, o saldo final oficial com o saldo
- * calculado a partir do mês anterior. Apenas verifica — não altera nenhum valor.
+ * Compara, para cada extrato oficial de conta (PDF/OFX/CSV), o saldo final oficial
+ * com o saldo calculado a partir do mês anterior. Apenas verifica — não altera valores.
  */
-export function compareOfficialBalances(parsedFiles: CachedParsedFile[]): BalanceCheckRow[] {
+export function compareOfficialBalances(
+  parsedFiles: CachedParsedFile[],
+  accounts?: FinancialAccount[],
+): BalanceCheckRow[] {
   const rows: BalanceCheckRow[] = [];
-  const sources: Array<'bradesco' | 'santander_account'> = ['bradesco', 'santander_account'];
+  const accountMap = new Map((accounts ?? []).map((a) => [a.id, a]));
 
-  for (const source of sources) {
-    const pdfs = parsedFiles
-      .filter((f) => f.source === source && f.origin !== 'legacy_sheet' && f.closingBalance !== undefined)
+  // Descobre todas as contas não-cartão presentes nos arquivos oficiais
+  const groupKeys = new Map<string, { accountId: string; source: TransactionSource; name: string }>();
+  for (const file of parsedFiles) {
+    if (file.origin === 'legacy_sheet' || file.closingBalance === undefined) continue;
+    const accId = file.accountId ?? file.source;
+    const acc = accountMap.get(accId);
+    if (acc?.kind === 'credit_card') continue;
+    if (!acc && (file.source === 'santander_card' || file.source === 'generic_card')) continue;
+
+    if (!groupKeys.has(accId)) {
+      groupKeys.set(accId, {
+        accountId: accId,
+        source: file.source,
+        name: acc?.name ?? file.source,
+      });
+    }
+  }
+
+  for (const group of groupKeys.values()) {
+    const officialFiles = parsedFiles
+      .filter(
+        (f) =>
+          (f.accountId ?? f.source) === group.accountId &&
+          f.origin !== 'legacy_sheet' &&
+          f.closingBalance !== undefined,
+      )
       .sort((a, b) => a.billingMonth.localeCompare(b.billingMonth));
-    if (pdfs.length === 0) continue;
+    if (officialFiles.length === 0) continue;
 
-    const legacy = parsedFiles.find((f) => f.source === source && f.origin === 'legacy_sheet');
+    const legacy = parsedFiles.find(
+      (f) => (f.accountId ?? f.source) === group.accountId && f.origin === 'legacy_sheet',
+    );
     let prev: number | null = null;
     let prevOrigin: BalanceCheckRow['previousBalanceOrigin'] = 'none';
 
     if (legacy) {
-      const cutoff = `${pdfs[0].billingMonth}-01`;
+      const cutoff = `${officialFiles[0].billingMonth}-01`;
       for (const tx of legacy.transactions) {
         if (tx.date < cutoff && tx.balanceAfter !== undefined) {
           prev = tx.balanceAfter;
@@ -107,7 +142,7 @@ export function compareOfficialBalances(parsedFiles: CachedParsedFile[]): Balanc
       }
     }
 
-    for (const file of pdfs) {
+    for (const file of officialFiles) {
       const net = file.transactions.reduce(
         (acc, tx) => acc + (tx.type === 'income' ? tx.amount : -tx.amount),
         0,
@@ -116,7 +151,9 @@ export function compareOfficialBalances(parsedFiles: CachedParsedFile[]): Balanc
       const calculated = prev === null ? null : round2(prev + net);
       const difference = calculated === null ? null : round2(official - calculated);
       rows.push({
-        source,
+        source: group.source,
+        accountId: group.accountId,
+        accountName: group.name,
         billingMonth: file.billingMonth,
         fileName: file.fileName,
         previousBalance: prev,
@@ -132,6 +169,6 @@ export function compareOfficialBalances(parsedFiles: CachedParsedFile[]): Balanc
   }
 
   return rows.sort(
-    (a, b) => a.billingMonth.localeCompare(b.billingMonth) || a.source.localeCompare(b.source),
+    (a, b) => a.billingMonth.localeCompare(b.billingMonth) || a.accountId.localeCompare(b.accountId),
   );
 }

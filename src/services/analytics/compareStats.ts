@@ -1,4 +1,5 @@
 import { MONTHS_SHORT_PT } from '@/config/appConfig';
+import { isCreditCardTx } from '@/services/accounts/accountRegistry';
 import { getLatestPeriod } from '@/services/analytics/dashboardStats';
 import {
   QUARTERS_SHORT_PT,
@@ -6,7 +7,7 @@ import {
   type ReportSourceFilter,
 } from '@/services/analytics/reportStats';
 import { round2 } from '@/services/pdf/pdfUtils';
-import type { Transaction } from '@/types/schemas';
+import type { FinancialAccount, Transaction } from '@/types/schemas';
 
 export type CompareGranularity = 'monthly' | 'quarterly' | 'yearly';
 
@@ -160,6 +161,7 @@ function computePeriodTotals(
   ref: ComparePeriodRef,
   granularity: CompareGranularity,
   sourceFilter: ReportSourceFilter,
+  accounts?: FinancialAccount[],
 ): PeriodTotals {
   let accountIncome = 0;
   let accountExpenses = 0;
@@ -175,7 +177,7 @@ function computePeriodTotals(
     if (tx.isIgnored) continue;
     if (!matchesPeriod(tx, ref, granularity)) continue;
 
-    if (tx.source === 'santander_card') {
+    if (isCreditCardTx(tx, accounts)) {
       if (tx.type === 'expense') {
         cardExpenses += tx.amount;
         if (sourceFilter === 'all' || sourceFilter === 'card') {
@@ -230,11 +232,12 @@ export function computeComparison(params: {
   sourceFilter: ReportSourceFilter;
   periodA: ComparePeriodRef;
   periodB: ComparePeriodRef;
+  accounts?: FinancialAccount[];
 }): CompareResult {
-  const { transactions, granularity, sourceFilter, periodA, periodB } = params;
+  const { transactions, granularity, sourceFilter, periodA, periodB, accounts } = params;
 
-  const totalsA = computePeriodTotals(transactions, periodA, granularity, sourceFilter);
-  const totalsB = computePeriodTotals(transactions, periodB, granularity, sourceFilter);
+  const totalsA = computePeriodTotals(transactions, periodA, granularity, sourceFilter, accounts);
+  const totalsB = computePeriodTotals(transactions, periodB, granularity, sourceFilter, accounts);
 
   const incomeDelta = round2(totalsA.income - totalsB.income);
   const expensesDelta = round2(totalsA.expenses - totalsB.expenses);

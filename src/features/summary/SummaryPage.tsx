@@ -12,8 +12,14 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { APP_VERSION, MONTHS_FULL_PT, MONTHS_SHORT_PT, SOURCE_LABELS } from '@/config/appConfig';
+import { APP_VERSION, MONTHS_FULL_PT, MONTHS_SHORT_PT } from '@/config/appConfig';
 import { ConsumptionRootsChart } from '@/features/summary/ConsumptionRootsChart';
+import {
+  ensureAccountsFromSettings,
+  getAccountDotCssVar,
+  getAccountLabel,
+  resolveTransactionAccountId,
+} from '@/services/accounts/accountRegistry';
 import { getCategoryColor } from '@/services/analytics/categoryColors';
 import {
   computeDashboardStats,
@@ -255,24 +261,20 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
           </div>
 
           <div className="hero-bank-grid">
-            <div className="hero-bank-chip">
-              <span className="hero-bank-name">
-                <span className="hero-bank-dot" style={{ backgroundColor: 'var(--color-expense)' }} />
-                Bradesco
-              </span>
-              <span className="hero-bank-val tabular-nums privacy-value">
-                {currencyFmt.format(stats.bradescoBalance)}
-              </span>
-            </div>
-            <div className="hero-bank-chip">
-              <span className="hero-bank-name">
-                <span className="hero-bank-dot" style={{ backgroundColor: 'var(--color-income)' }} />
-                Santander
-              </span>
-              <span className="hero-bank-val tabular-nums privacy-value">
-                {currencyFmt.format(stats.santanderBalance)}
-              </span>
-            </div>
+            {stats.accountBalances.map((acc) => (
+              <div key={acc.accountId} className="hero-bank-chip">
+                <span className="hero-bank-name">
+                  <span
+                    className="hero-bank-dot"
+                    style={{ backgroundColor: getAccountDotCssVar(acc.colorToken) }}
+                  />
+                  {acc.name}
+                </span>
+                <span className="hero-bank-val tabular-nums privacy-value">
+                  {currencyFmt.format(acc.balance)}
+                </span>
+              </div>
+            ))}
           </div>
         </article>
 
@@ -288,8 +290,15 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
               {currencyFmt.format(stats.cardInvoiceTotal)}
             </div>
             <span className="summary-kpi-note">
-              Cartão Santander ·{' '}
-              {settings.cardFiscalBasis === 'invoice_month' ? 'Mês da fatura' : 'Data da compra'}
+              {stats.cardInvoices.length > 1
+                ? stats.cardInvoices
+                    .map((c) => `${c.name}: ${currencyFmt.format(c.total)}`)
+                    .join(' · ')
+                : `${stats.cardInvoices[0]?.name ?? 'Cartão'} · ${
+                    settings.cardFiscalBasis === 'invoice_month'
+                      ? 'Mês da fatura'
+                      : 'Data da compra'
+                  }`}
             </span>
           </article>
 
@@ -529,19 +538,23 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
               <span className="section-caption">Nenhum gasto registrado neste dia.</span>
             ) : (
               <div className="heatmap-detail-list">
-                {selectedDayData.transactions.map((tx) => (
-                  <div key={tx.id} className="recent-row" style={{ padding: '6px 0' }}>
-                    <div className="recent-left">
-                      <span className="recent-desc">{tx.description}</span>
-                      <span className="recent-meta">
-                        {tx.category} · {SOURCE_LABELS[tx.source]}
+                {selectedDayData.transactions.map((tx) => {
+                  const accs = ensureAccountsFromSettings(settings);
+                  const accId = resolveTransactionAccountId(tx, accs);
+                  return (
+                    <div key={tx.id} className="recent-row" style={{ padding: '6px 0' }}>
+                      <div className="recent-left">
+                        <span className="recent-desc">{tx.description}</span>
+                        <span className="recent-meta">
+                          {tx.category} · {getAccountLabel(accId, accs)}
+                        </span>
+                      </div>
+                      <span className="recent-amount recent-amount-expense tabular-nums privacy-value">
+                        -{currencyFmt.format(tx.amount)}
                       </span>
                     </div>
-                    <span className="recent-amount recent-amount-expense tabular-nums privacy-value">
-                      -{currencyFmt.format(tx.amount)}
-                    </span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -563,7 +576,7 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
           <button
             type="button"
             className="glass-button"
-            onClick={() => onNavigate('upload')}
+            onClick={() => onNavigate('data')}
           >
             <span>Ver todas</span>
             <ArrowRight size={14} />
@@ -574,25 +587,29 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
           <div className="empty-state">Nenhuma transação ativa neste mês.</div>
         ) : (
           <div className="recent-list">
-            {stats.recentTransactions.map((tx) => (
-              <div key={tx.id} className="recent-row">
-                <div className="recent-left">
-                  <span className="recent-desc">{tx.description}</span>
-                  <span className="recent-meta">
-                    {formatDatePt(tx.date)} · {tx.category} · {SOURCE_LABELS[tx.source]}
-                    {tx.origin === 'legacy_sheet' ? ' · Histórico' : ''}
+            {stats.recentTransactions.map((tx) => {
+              const accs = ensureAccountsFromSettings(settings);
+              const accId = resolveTransactionAccountId(tx, accs);
+              return (
+                <div key={tx.id} className="recent-row">
+                  <div className="recent-left">
+                    <span className="recent-desc">{tx.description}</span>
+                    <span className="recent-meta">
+                      {formatDatePt(tx.date)} · {tx.category} · {getAccountLabel(accId, accs)}
+                      {tx.origin === 'legacy_sheet' ? ' · Histórico' : ''}
+                    </span>
+                  </div>
+                  <span
+                    className={`recent-amount tabular-nums privacy-value ${
+                      tx.type === 'income' ? 'recent-amount-income' : 'recent-amount-expense'
+                    }`}
+                  >
+                    {tx.type === 'income' ? '+' : '-'}
+                    {currencyFmt.format(tx.amount)}
                   </span>
                 </div>
-                <span
-                  className={`recent-amount tabular-nums privacy-value ${
-                    tx.type === 'income' ? 'recent-amount-income' : 'recent-amount-expense'
-                  }`}
-                >
-                  {tx.type === 'income' ? '+' : '-'}
-                  {currencyFmt.format(tx.amount)}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

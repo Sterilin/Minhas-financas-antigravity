@@ -1,6 +1,18 @@
 import { MONTHS_SHORT_PT } from '@/config/appConfig';
+import {
+  ensureAccountsFromSettings,
+  getBalanceAccounts,
+  isCreditCardTx,
+  resolveTransactionAccountId,
+} from '@/services/accounts/accountRegistry';
 import { round2 } from '@/services/pdf/pdfUtils';
-import type { ParetoScope, Transaction, UserSettings } from '@/types/schemas';
+import type {
+  AccountColorToken,
+  FinancialAccount,
+  ParetoScope,
+  Transaction,
+  UserSettings,
+} from '@/types/schemas';
 
 export interface YearMonthPeriod {
   year: number;
@@ -30,12 +42,28 @@ export interface ConsumptionRootsData {
   totals: number[];
 }
 
+export interface AccountBalanceBreakdown {
+  accountId: string;
+  name: string;
+  colorToken?: AccountColorToken;
+  balance: number;
+  date: string | null;
+}
+
+export interface CardInvoiceBreakdown {
+  accountId: string;
+  name: string;
+  total: number;
+}
+
 export interface DashboardStats {
   period: YearMonthPeriod;
   scope: ParetoScope;
   realBalance: number;
   bradescoBalance: number;
   santanderBalance: number;
+  accountBalances: AccountBalanceBreakdown[];
+  cardInvoices: CardInvoiceBreakdown[];
   balanceAsOfDate: string | null;
   cardInvoiceTotal: number;
   currentMonthIncome: number;
@@ -66,9 +94,13 @@ function shiftPeriod(year: number, month0: number, deltaMonths: number): YearMon
   };
 }
 
-function matchesScope(tx: Transaction, scope: ParetoScope): boolean {
+function matchesScope(
+  tx: Transaction,
+  scope: ParetoScope,
+  accounts: FinancialAccount[],
+): boolean {
   if (scope === 'all') return true;
-  return tx.source === 'santander_card';
+  return isCreditCardTx(tx, accounts);
 }
 
 export function getAvailablePeriods(transactions: Transaction[]): YearMonthPeriod[] {
@@ -107,9 +139,10 @@ export function isLaterEntry(
   return true;
 }
 
-function getLatestBalanceUpTo(
+function getLatestBalanceForAccountUpTo(
   transactions: Transaction[],
-  source: 'bradesco' | 'santander_account',
+  accountId: string,
+  accounts: FinancialAccount[],
   endDateIso: string,
 ): { balance: number; date: string | null } {
   let latestDate = '';
@@ -118,8 +151,9 @@ function getLatestBalanceUpTo(
   let found = false;
 
   for (const tx of transactions) {
-    if (tx.source !== source || tx.balanceAfter === undefined) continue;
+    if (tx.balanceAfter === undefined) continue;
     if (tx.date > endDateIso) continue;
+    if (resolveTransactionAccountId(tx, accounts) !== accountId) continue;
     if (!found || isLaterEntry(tx.date, tx.sequence, latestDate, latestSeq)) {
       latestDate = tx.date;
       latestSeq = tx.sequence;
@@ -140,19 +174,34 @@ export function computeDashboardStats(params: {
 }): DashboardStats {
   const { transactions, settings, year, month, scope } = params;
   const targetKey = periodKey(year, month);
+  const accounts = ensureAccountsFromSettings(settings);
+  const balanceAccounts = getBalanceAccounts(accounts);
 
   // Calcula data limite para buscar o saldo bancário conhecido até o período selecionado
   const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
   const endDateIso = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDayOfMonth).padStart(2, '0')}`;
 
-  const brad = getLatestBalanceUpTo(transactions, 'bradesco', endDateIso);
-  const sant = getLatestBalanceUpTo(transactions, 'santander_account', endDateIso);
+  const accountBalances: AccountBalanceBreakdown[] = balanceAccounts.map((acc) => {
+    const latest = getLatestBalanceForAccountUpTo(transactions, acc.id, accounts, endDateIso);
+    return {
+      accountId: acc.id,
+      name: acc.name,
+      colorToken: acc.colorToken,
+      balance: latest.balance,
+      date: latest.date,
+    };
+  });
+
+  const realBalance = round2(accountBalances.reduce((acc, b) => acc + b.balance, 0));
+  const bradescoBalance = accountBalances.find((b) => b.accountId === 'bradesco')?.balance ?? 0;
+  const santanderBalance =
+    accountBalances.find((b) => b.accountId === 'santander_account')?.balance ?? 0;
   const balanceAsOfDate =
-    brad.date && sant.date
-      ? brad.date > sant.date
-        ? brad.date
-        : sant.date
-      : (brad.date ?? sant.date);
+    accountBalances
+      .map((b) => b.date)
+      .filter((d): d is string => Boolean(d))
+      .sort()
+      .pop() ?? null;
 
   const fixedSet = new Set(settings.fixedCostCategories.map((c) => c.toLowerCase().trim()));
 
@@ -168,19 +217,34 @@ export function computeDashboardStats(params: {
   const currentTxs = periodTxs.get(targetKey) ?? [];
   const activeCurrentTxs = currentTxs.filter((tx) => !tx.isIgnored);
 
-  // Fatura do mês (despesas líquidas no Cartão Santander)
-  const cardExpenses = activeCurrentTxs
-    .filter((tx) => tx.source === 'santander_card' && tx.type === 'expense')
-    .reduce((acc, tx) => acc + tx.amount, 0);
-  const cardCredits = activeCurrentTxs
-    .filter((tx) => tx.source === 'santander_card' && tx.type === 'income')
-    .reduce((acc, tx) => acc + tx.amount, 0);
-  const cardInvoiceTotal = round2(Math.max(0, cardExpenses - cardCredits));
+  // Fatura do mês (soma líquida de todos os cartões de crédito)
+  const cardTotalsMap = new Map<string, { exp: number; cred: number }>();
+  for (const tx of activeCurrentTxs) {
+    if (!isCreditCardTx(tx, accounts)) continue;
+    const accId = resolveTransactionAccountId(tx, accounts);
+    const curr = cardTotalsMap.get(accId) ?? { exp: 0, cred: 0 };
+    if (tx.type === 'expense') curr.exp += tx.amount;
+    else curr.cred += tx.amount;
+    cardTotalsMap.set(accId, curr);
+  }
+
+  const cardInvoices: CardInvoiceBreakdown[] = Array.from(cardTotalsMap.entries()).map(
+    ([accountId, vals]) => {
+      const acc = accounts.find((a) => a.id === accountId);
+      const label = acc ? (acc.cardLast4 ? `${acc.name} ••${acc.cardLast4}` : acc.name) : 'Cartão';
+      return {
+        accountId,
+        name: label,
+        total: round2(Math.max(0, vals.exp - vals.cred)),
+      };
+    },
+  );
+  const cardInvoiceTotal = round2(cardInvoices.reduce((acc, c) => acc + c.total, 0));
 
   // Receita do mês atual
   const currentMonthIncome = round2(
     activeCurrentTxs
-      .filter((tx) => tx.type === 'income' && tx.source !== 'santander_card')
+      .filter((tx) => tx.type === 'income' && !isCreditCardTx(tx, accounts))
       .reduce((acc, tx) => acc + tx.amount, 0),
   );
 
@@ -196,7 +260,7 @@ export function computeDashboardStats(params: {
     if (list.length === 0) continue;
 
     const inc = list
-      .filter((t) => t.type === 'income' && t.source !== 'santander_card')
+      .filter((t) => t.type === 'income' && !isCreditCardTx(t, accounts))
       .reduce((acc, t) => acc + t.amount, 0);
     if (inc > 0) {
       sumIncome += inc;
@@ -231,7 +295,7 @@ export function computeDashboardStats(params: {
     let monthTotal = 0;
 
     const list = (periodTxs.get(periodKey(p.year, p.month)) ?? []).filter(
-      (t) => !t.isIgnored && t.type === 'expense' && matchesScope(t, scope),
+      (t) => !t.isIgnored && t.type === 'expense' && matchesScope(t, scope, accounts),
     );
     for (const tx of list) {
       bucket.set(tx.category, round2((bucket.get(tx.category) ?? 0) + tx.amount));
@@ -250,7 +314,7 @@ export function computeDashboardStats(params: {
 
   // Pareto 80/20 do período selecionado vs média dos 3 meses anteriores
   const currentScopedExpenses = activeCurrentTxs.filter(
-    (t) => t.type === 'expense' && matchesScope(t, scope),
+    (t) => t.type === 'expense' && matchesScope(t, scope, accounts),
   );
   const currentByCat = new Map<string, number>();
   let grandTotal = 0;
@@ -266,7 +330,7 @@ export function computeDashboardStats(params: {
   for (let i = 1; i <= 3; i += 1) {
     const prev = shiftPeriod(year, month, -i);
     const list = (periodTxs.get(periodKey(prev.year, prev.month)) ?? []).filter(
-      (t) => !t.isIgnored && t.type === 'expense' && matchesScope(t, scope),
+      (t) => !t.isIgnored && t.type === 'expense' && matchesScope(t, scope, accounts),
     );
     if (list.length > 0) histMonthCount += 1;
     for (const tx of list) {
@@ -338,9 +402,11 @@ export function computeDashboardStats(params: {
   return {
     period: { year, month },
     scope,
-    realBalance: round2(brad.balance + sant.balance),
-    bradescoBalance: brad.balance,
-    santanderBalance: sant.balance,
+    realBalance,
+    bradescoBalance,
+    santanderBalance,
+    accountBalances,
+    cardInvoices,
     balanceAsOfDate,
     cardInvoiceTotal,
     currentMonthIncome,

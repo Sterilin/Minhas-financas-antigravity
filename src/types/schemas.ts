@@ -8,13 +8,44 @@ export type ParetoScope = 'card' | 'all';
 
 export type CardFiscalBasis = 'invoice_month' | 'purchase_date';
 
-export type TransactionSource = 'bradesco' | 'santander_account' | 'santander_card';
+export type TransactionSource =
+  | 'bradesco'
+  | 'santander_account'
+  | 'santander_card'
+  | 'generic_account'
+  | 'generic_card';
 
 export type TransactionType = 'income' | 'expense';
 
 export type CategorySource = 'rule' | 'manual' | 'legacy' | 'fallback';
 
-export type DataOrigin = 'pdf' | 'legacy_sheet';
+export type DataOrigin = 'pdf' | 'legacy_sheet' | 'ofx' | 'csv';
+
+export type AccountKind = 'checking' | 'credit_card' | 'investment';
+
+export type AccountParserId =
+  | 'bradesco_pdf'
+  | 'santander_account_pdf'
+  | 'santander_card_pdf'
+  | 'ofx_csv_generic';
+
+export type AccountColorToken = 'balance' | 'income' | 'expense' | 'warning' | 'neutral';
+
+export interface FinancialAccount {
+  id: string;
+  name: string;
+  institution: string;
+  kind: AccountKind;
+  parser: AccountParserId;
+  driveFolderId?: string;
+  includeInRealBalance: boolean;
+  /** Apenas os 4 últimos dígitos do cartão (nunca número completo, CVV, agência ou conta). */
+  cardLast4?: string;
+  archived: boolean;
+  colorToken?: AccountColorToken;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 export type GoalPriority = 'alta' | 'media' | 'baixa';
 
@@ -48,6 +79,7 @@ export interface UserSettings {
   syncFolderName: string;
   legacySheetName: string;
   driveFolders: DriveFolderConfig;
+  accounts?: FinancialAccount[];
   fixedCostCategories: string[];
   ignorePatterns: string[];
 }
@@ -81,6 +113,7 @@ export interface RawParsedTransaction {
   balanceAfter?: number;
   type: TransactionType;
   source: TransactionSource;
+  accountId?: string;
   legacyCategory?: string;
   origin?: DataOrigin;
   installment?: TransactionInstallment;
@@ -104,6 +137,7 @@ export interface Transaction {
   balanceAfter?: number;
   type: TransactionType;
   source: TransactionSource;
+  accountId?: string;
   category: string;
   categorySource: CategorySource;
   legacyCategory?: string;
@@ -176,6 +210,7 @@ export interface CachedParsedFile {
   fileName: string;
   folderId: string;
   source: TransactionSource;
+  accountId?: string;
   origin?: DataOrigin;
   modifiedTime: string;
   sizeBytes?: number;
