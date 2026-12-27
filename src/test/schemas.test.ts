@@ -19,13 +19,14 @@ interface ManifestSchema {
 describe('Schemas & Version Sync', () => {
   const files = fs.readdirSync(SCHEMAS_DIR).filter((file) => file.endsWith('.json'));
 
-  it('possui os 8 schemas obrigatórios em JSON Schema Draft 2020-12', () => {
+  it('possui os 9 schemas obrigatórios em JSON Schema Draft 2020-12', () => {
     expect(files.sort()).toEqual([
       'account.schema.json',
       'category-rule.schema.json',
       'goal.schema.json',
       'manifest.schema.json',
       'module-registry.schema.json',
+      'portfolio.schema.json',
       'settings.schema.json',
       'sync-state.schema.json',
       'transaction.schema.json',

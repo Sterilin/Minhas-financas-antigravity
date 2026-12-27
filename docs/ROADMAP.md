@@ -54,8 +54,11 @@ Reconstrução completa de todas as páginas, funções e filtros complexos do p
   - Evolução de *Metas* → **Patrimônio & Metas** com piso de Runway (`3m/6m/9m/12m`) e zero dupla contagem (`Balde Manual`, `Conta Específica`, `Excedente do Runway`)
   - Skills atualizadas via `/learn` (`minhas-financas-workflow` + nova `wealth-and-home-planning`)
 
-- [ ] **`v0.9.0` — Carteira Diversificada & Consolidada**
-  - Novo `schemas/portfolio.schema.json` privado no Drive, classes de ativos (Liquidez, Renda Fixa Pós, IPCA+, Prefixado, FIIs, Ações, ETFs/Exterior), Alvo vs Real e rebalanceamento por novos aportes
+- [x] **`v0.9.0` — Carteira Diversificada & Consolidada**
+  - Novo `schemas/portfolio.schema.json` privado no Drive (9 schemas Draft 2020-12), 7 classes de ativos, 3 baldes (`Reserva`, `Casa Própria`, `Longo Prazo`), liquidez (`D+0`/`D+1`/`D+30`/vencimento) e alerta de vencimentos ≤ 90 dias
+  - Benchmarks públicos automáticos do Banco Central (**CDI SGS 4391** e **IPCA SGS 433**) com cache local de 24h e edição manual offline
+  - Alvo vs Real (3 presets editáveis), rebalanceamento somente por novos aportes (`Carteira Completa` vs `Longo Prazo`), atualização em lote com snapshot mensal, CSV genérico e gráfico `Valor R$` ↔ `% vs CDI/IPCA`
+  - Integração sem dupla contagem: **Runway** soma apenas ativos `D+0`; **Metas** ganham modo `Balde da Carteira`; **Resumo** exibe `Patrimônio Total = Caixa + Carteira`; **FIRE** pré-preenchido com o total da Carteira; contraste escuro `#090a0d` reforçado no `LoginGate`
 
 - [ ] **`v0.10.0` — Planejamento da Casa Própria**
   - Meta composta em fases (Entrada, ITBI/Escritura/Registro, Reforma/Mobília, Reserva Pós-Compra), reajuste INCC/IPCA, simulador SAC × PRICE + FGTS + amortização e comparativo *Alugar + Investir × Comprar*

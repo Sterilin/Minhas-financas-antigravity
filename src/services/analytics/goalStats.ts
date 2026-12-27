@@ -10,6 +10,7 @@ import { round2 } from '@/services/pdf/pdfUtils';
 import type {
   FinancialGoal,
   GoalAllocationMode,
+  PortfolioBucketId,
   Transaction,
   UserSettings,
 } from '@/types/schemas';
@@ -25,6 +26,8 @@ export interface RunwayAccountBalance {
 
 export interface RunwayStats {
   mode: RunwayMode;
+  cashBalance: number;
+  portfolioLiquidD0: number;
   realBalance: number;
   bradescoBalance: number;
   santanderBalance: number;
@@ -46,6 +49,8 @@ export interface WealthAllocationSummary {
   runwayFloorAmount: number;
   runwayProtected: number;
   surplusAboveRunway: number;
+  totalAllocatedFromCash: number;
+  totalAllocatedFromPortfolio: number;
   totalAllocatedToGoals: number;
   unallocatedFreeCash: number;
   overAllocatedAmount: number;
@@ -127,6 +132,7 @@ export function computeRunwayStats(
   transactions: Transaction[],
   settings: UserSettings,
   mode: RunwayMode,
+  portfolioLiquidD0 = 0,
 ): RunwayStats {
   const accounts = ensureAccountsFromSettings(settings);
   const balanceIds = new Set(getBalanceAccounts(accounts).map((a) => a.id));
@@ -189,7 +195,7 @@ export function computeRunwayStats(
 
   const bradBal = latestByAcc.get('bradesco')?.balance ?? 0;
   const santBal = latestByAcc.get('santander_account')?.balance ?? 0;
-  const totalRealBal = Array.from(latestByAcc.values()).reduce((acc, item) => acc + item.balance, 0);
+  const totalCashBal = Array.from(latestByAcc.values()).reduce((acc, item) => acc + item.balance, 0);
 
   const ordered = Array.from(buckets.values()).sort((a, b) => b.serial - a.serial);
 
@@ -225,7 +231,9 @@ export function computeRunwayStats(
 
   const bradescoBalance = round2(bradBal);
   const santanderBalance = round2(santBal);
-  const realBalance = round2(totalRealBal);
+  const cashBalance = round2(totalCashBal);
+  const liquidD0 = round2(Math.max(0, portfolioLiquidD0));
+  const realBalance = round2(cashBalance + liquidD0);
   const accountBalances: RunwayAccountBalance[] = getBalanceAccounts(accounts).map((acc) => ({
     accountId: acc.id,
     name: acc.name,
@@ -249,6 +257,8 @@ export function computeRunwayStats(
 
   return {
     mode,
+    cashBalance,
+    portfolioLiquidD0: liquidD0,
     realBalance,
     bradescoBalance,
     santanderBalance,
@@ -273,7 +283,8 @@ export function resolveGoalAllocationMode(goal: FinancialGoal): GoalAllocationMo
   if (
     goal.allocationMode === 'manual' ||
     goal.allocationMode === 'account' ||
-    goal.allocationMode === 'runway_surplus'
+    goal.allocationMode === 'runway_surplus' ||
+    goal.allocationMode === 'portfolio_bucket'
   ) {
     return goal.allocationMode;
   }
@@ -285,13 +296,15 @@ export function resolveGoalAllocationMode(goal: FinancialGoal): GoalAllocationMo
  * - `manual`: usa `goal.currentAmount`.
  * - `account`: usa o saldo da conta vinculada (rateando proporcionalmente se >1 meta usar a mesma conta).
  * - `runway_surplus`: usa o excedente acima do piso do Runway (rateando se >1 meta usar esse modo).
+ * - `portfolio_bucket`: usa o balde correspondente da Carteira (sem descontar do caixa bancário).
  */
 export function computeWealthAllocationSummary(params: {
   goals: FinancialGoal[];
   runway: RunwayStats;
   runwayTargetMonths?: number;
+  portfolioBucketTotals?: Record<PortfolioBucketId, number>;
 }): WealthAllocationSummary {
-  const { goals, runway } = params;
+  const { goals, runway, portfolioBucketTotals } = params;
   const rawMonths = params.runwayTargetMonths ?? 6;
   const runwayTargetMonths = Math.min(12, Math.max(3, Math.round(rawMonths)));
 
@@ -307,6 +320,7 @@ export function computeWealthAllocationSummary(params: {
 
   const surplusGoals: FinancialGoal[] = [];
   const accountGroups = new Map<string, FinancialGoal[]>();
+  const bucketGroups = new Map<PortfolioBucketId, FinancialGoal[]>();
 
   for (const goal of activeGoals) {
     const mode = resolveGoalAllocationMode(goal);
@@ -316,6 +330,11 @@ export function computeWealthAllocationSummary(params: {
       effectiveCurrentByGoalId[goal.id] = round2(Math.max(0, goal.currentAmount));
     } else if (mode === 'runway_surplus') {
       surplusGoals.push(goal);
+    } else if (mode === 'portfolio_bucket') {
+      const bucket: PortfolioBucketId = goal.linkedBucket ?? 'housing';
+      const list = bucketGroups.get(bucket);
+      if (list) list.push(goal);
+      else bucketGroups.set(bucket, [goal]);
     } else if (mode === 'account') {
       const accId = goal.linkedAccountId ?? '';
       if (!accId) {
@@ -360,16 +379,46 @@ export function computeWealthAllocationSummary(params: {
     }
   }
 
-  const totalAllocatedToGoals = round2(
-    activeGoals.reduce((acc, g) => acc + (effectiveCurrentByGoalId[g.id] ?? 0), 0),
+  // Rateia saldo do balde da Carteira se houver mais de 1 meta vinculada ao mesmo balde
+  const bucketLabels: Record<PortfolioBucketId, string> = {
+    reserve: 'Reserva de Emergência',
+    housing: 'Médio Prazo · Casa Própria',
+    long_term: 'Longo Prazo · FIRE',
+  };
+  let totalAllocatedFromPortfolio = 0;
+  for (const [bucket, group] of bucketGroups.entries()) {
+    const bucketBal = round2(Math.max(0, portfolioBucketTotals?.[bucket] ?? 0));
+    if (group.length > 1) {
+      warnings.push(
+        `${group.length} metas usam o balde "${bucketLabels[bucket]}" da Carteira: o valor foi dividido proporcionalmente para evitar dupla contagem.`,
+      );
+    }
+    const totalWeight = group.reduce((acc, g) => acc + Math.max(1, g.targetAmount), 0);
+    for (const goal of group) {
+      const share = Math.max(1, goal.targetAmount) / totalWeight;
+      const val = round2(bucketBal * share);
+      effectiveCurrentByGoalId[goal.id] = val;
+      totalAllocatedFromPortfolio += val;
+    }
+  }
+
+  const totalAllocatedFromPortfolioR = round2(totalAllocatedFromPortfolio);
+  const totalAllocatedFromCash = round2(
+    activeGoals.reduce((acc, g) => {
+      if (modeByGoalId[g.id] === 'portfolio_bucket') return acc;
+      return acc + (effectiveCurrentByGoalId[g.id] ?? 0);
+    }, 0),
   );
-  const totalCommitted = round2(runwayProtected + totalAllocatedToGoals);
+  const totalAllocatedToGoals = round2(totalAllocatedFromCash + totalAllocatedFromPortfolioR);
+
+  // Metas vinculadas a baldes da Carteira (não-D+0) não geram falso excesso sobre o caixa
+  const totalCommitted = round2(runwayProtected + totalAllocatedFromCash);
   const overAllocatedAmount = round2(Math.max(0, totalCommitted - realBalance));
   const unallocatedFreeCash = round2(Math.max(0, realBalance - totalCommitted));
 
   if (overAllocatedAmount > 0) {
     warnings.push(
-      `A soma entre Reserva Protegida e Metas ultrapassa seu Saldo Real em R$ ${overAllocatedAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Revise os valores manuais ou contas vinculadas.`,
+      `A soma entre Reserva Protegida e Metas em caixa ultrapassa seu Saldo Real disponível em R$ ${overAllocatedAmount.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}. Revise os valores manuais ou contas vinculadas.`,
     );
   }
 
@@ -378,6 +427,8 @@ export function computeWealthAllocationSummary(params: {
     runwayFloorAmount,
     runwayProtected,
     surplusAboveRunway,
+    totalAllocatedFromCash,
+    totalAllocatedFromPortfolio: totalAllocatedFromPortfolioR,
     totalAllocatedToGoals,
     unallocatedFreeCash,
     overAllocatedAmount,

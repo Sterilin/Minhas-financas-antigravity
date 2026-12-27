@@ -2,10 +2,16 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { createPortal } from 'react-dom';
 import { ImagePlus, Link2, ShieldCheck, Smile, Trash2, X } from 'lucide-react';
 import { GOAL_ICON_MAP } from '@/features/goals/GoalCoverImage';
+import { PORTFOLIO_BUCKET_LABELS } from '@/services/analytics/portfolioStats';
 import type { RunwayAccountBalance } from '@/services/analytics/goalStats';
 import { GOAL_ICON_OPTIONS } from '@/services/goals/goalImages';
 import type { GoalUpsertInput } from '@/state/FinanceDataContext';
-import type { FinancialGoal, GoalAllocationMode, GoalPriority } from '@/types/schemas';
+import type {
+  FinancialGoal,
+  GoalAllocationMode,
+  GoalPriority,
+  PortfolioBucketId,
+} from '@/types/schemas';
 
 type CoverTab = 'upload' | 'url' | 'icon';
 
@@ -16,6 +22,7 @@ interface GoalFormModalProps {
   realBalance: number;
   surplusAboveRunway?: number;
   accountBalances?: RunwayAccountBalance[];
+  portfolioBucketTotals?: Record<PortfolioBucketId, number>;
   onClose: () => void;
   onSave: (
     input: GoalUpsertInput,
@@ -36,6 +43,7 @@ export function GoalFormModal({
   realBalance,
   surplusAboveRunway = 0,
   accountBalances = [],
+  portfolioBucketTotals,
   onClose,
   onSave,
 }: GoalFormModalProps) {
@@ -50,6 +58,7 @@ export function GoalFormModal({
   const [priority, setPriority] = useState<GoalPriority>('media');
   const [allocationMode, setAllocationMode] = useState<GoalAllocationMode>('manual');
   const [linkedAccountId, setLinkedAccountId] = useState('');
+  const [linkedBucket, setLinkedBucket] = useState<PortfolioBucketId>('housing');
   const [notes, setNotes] = useState('');
 
   const [coverTab, setCoverTab] = useState<CoverTab>('icon');
@@ -78,6 +87,7 @@ export function GoalFormModal({
       base?.allocationMode ?? (base?.trackRealBalance ? 'runway_surplus' : 'manual');
     setAllocationMode(resolvedMode);
     setLinkedAccountId(base?.linkedAccountId ?? accountBalances[0]?.accountId ?? '');
+    setLinkedBucket(base?.linkedBucket ?? 'housing');
     setNotes(base?.notes ?? '');
     setIcon(base?.icon ?? 'target');
     setImageUrl(base?.imageUrl ?? '');
@@ -165,6 +175,7 @@ export function GoalFormModal({
           trackRealBalance: allocationMode === 'runway_surplus',
           allocationMode,
           linkedAccountId: allocationMode === 'account' ? linkedAccountId || undefined : undefined,
+          linkedBucket: allocationMode === 'portfolio_bucket' ? linkedBucket : undefined,
           notes: notes.trim() || undefined,
           imageUrl: coverTab === 'url' ? imageUrl.trim() || undefined : undefined,
           imageDriveFileId:
@@ -187,6 +198,7 @@ export function GoalFormModal({
 
   const selectedAccountBal =
     accountBalances.find((a) => a.accountId === linkedAccountId)?.balance ?? 0;
+  const selectedBucketBal = portfolioBucketTotals?.[linkedBucket] ?? 0;
 
   return createPortal(
     <div
@@ -231,7 +243,7 @@ export function GoalFormModal({
 
           <div className="goal-form-field">
             <span className="goal-field-label">Origem do valor (zero dupla contagem)</span>
-            <div className="goals-segmented" role="group" aria-label="Modo de alocação da meta">
+            <div className="goals-segmented" role="group" aria-label="Modo de alocação da meta" style={{ flexWrap: 'wrap' }}>
               <button
                 id="goal-alloc-manual"
                 type="button"
@@ -259,6 +271,15 @@ export function GoalFormModal({
               >
                 Excedente Runway
               </button>
+              <button
+                id="goal-alloc-bucket"
+                type="button"
+                className="goals-segmented-btn"
+                aria-pressed={allocationMode === 'portfolio_bucket'}
+                onClick={() => setAllocationMode('portfolio_bucket')}
+              >
+                Balde da Carteira
+              </button>
             </div>
             <span className="section-caption">
               {allocationMode === 'manual' &&
@@ -267,6 +288,8 @@ export function GoalFormModal({
                 `Espelha o saldo da conta escolhida (${currencyFmt.format(Math.max(0, selectedAccountBal))}). Se mais de uma meta usar a mesma conta, o valor é dividido automaticamente.`}
               {allocationMode === 'runway_surplus' &&
                 `Usa apenas o que excede o piso da sua Reserva de Emergência (${currencyFmt.format(Math.max(0, surplusAboveRunway))} livres acima do piso; Saldo Real ${currencyFmt.format(Math.max(0, realBalance))}).`}
+              {allocationMode === 'portfolio_bucket' &&
+                `Espelha o balde da sua Carteira Investida (${currencyFmt.format(Math.max(0, selectedBucketBal))}) sem descontar duas vezes do caixa bancário.`}
             </span>
           </div>
 
@@ -290,6 +313,26 @@ export function GoalFormModal({
                     </option>
                   ))
                 )}
+              </select>
+            </div>
+          )}
+
+          {allocationMode === 'portfolio_bucket' && (
+            <div className="goal-form-field">
+              <label htmlFor="goal-linked-bucket-select" className="goal-field-label">
+                Balde da Carteira vinculado
+              </label>
+              <select
+                id="goal-linked-bucket-select"
+                className="glass-input"
+                value={linkedBucket}
+                onChange={(e) => setLinkedBucket(e.target.value as PortfolioBucketId)}
+              >
+                {(['reserve', 'housing', 'long_term'] as PortfolioBucketId[]).map((b) => (
+                  <option key={b} value={b}>
+                    {PORTFOLIO_BUCKET_LABELS[b]} ({currencyFmt.format(portfolioBucketTotals?.[b] ?? 0)})
+                  </option>
+                ))}
               </select>
             </div>
           )}
@@ -328,7 +371,9 @@ export function GoalFormModal({
                     ? currentAmount
                     : allocationMode === 'account'
                       ? String(Math.max(0, selectedAccountBal))
-                      : String(Math.max(0, surplusAboveRunway))
+                      : allocationMode === 'portfolio_bucket'
+                        ? String(Math.max(0, selectedBucketBal))
+                        : String(Math.max(0, surplusAboveRunway))
                 }
                 onChange={(e) => setCurrentAmount(e.target.value)}
               />

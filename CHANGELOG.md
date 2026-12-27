@@ -3,6 +3,26 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.9.0] - 2026-12-27
+
+### Adicionado
+- **Carteira Diversificada & Consolidada (`schemas/portfolio.schema.json` + aba `Carteira` em `Patrimônio & Metas`):**
+  - **9º schema Draft 2020-12 (`portfolio.schema.json`)** salvo de forma privada em `minhas-financas-sync.json` no Google Drive, com merge seguro (`updatedAt`, *tombstones* de 90 dias e 1 snapshot por mês `YYYY-MM`).
+  - **7 classes de ativos** (`Reserva D+0`, `Renda Fixa Pós (CDI)`, `IPCA+`, `Prefixado`, `FIIs`, `Ações BR`, `ETFs / Exterior`), **3 baldes** (`Reserva de Emergência`, `Médio Prazo · Casa Própria`, `Longo Prazo · FIRE`), **liquidez** (`D+0`, `D+1`, `D+30`, `No vencimento`) e **alerta de vencimentos próximos (≤ 90 dias)**.
+  - **Benchmarks públicos do Banco Central (`bcbBenchmarks.ts`):** busca automática de **CDI (SGS 4391)** e **IPCA (SGS 433)** sem enviar nenhum dado pessoal, com cache local de **24h**, botão *Atualizar BCB* e edição manual para uso offline.
+  - **Alvo vs Real & Rebalanceamento (apenas compras):** 3 presets editáveis (`Conservador / Casa Própria`, `Equilibrado`, `Longo Prazo / Crescimento`), soma dos alvos ao vivo e escopo `Carteira Completa` vs `Longo Prazo (sem Reserva)` (renormalizado para 100%).
+  - **Atualização em lote, Snapshots & CSV (`portfolioCsv.ts`):** modo *Atualizar Saldos do Mês* com botão *Salvar & Registrar Snapshot*, modelo/exportação/importação CSV genérica e gráfico `Chart.js` alternando **`Valor (R$)`** ↔ **`% vs CDI/IPCA`**.
+- **Integração completa sem dupla contagem:**
+  - **Resumo (`SummaryPage`):** exibe **Patrimônio Total (Caixa + Carteira)** quando há ativos cadastrados, com atalho clicável direto para a aba **Carteira**.
+  - **Runway (`goalStats.ts`):** soma **apenas** ativos com liquidez **`D+0`** ao saldo bancário (nunca ações/FIIs/títulos travados).
+  - **Objetivos (`GoalFormModal` + `GoalsPage`):** novo 4º modo **`Balde da Carteira`** (`portfolio_bucket` / `linkedBucket`) espelhando o saldo do balde sem gerar falso excesso contra o caixa.
+  - **Simulador FIRE (`SimulatorsPanel`):** campo *Patrimônio Investido* pré-preenchido automaticamente com o total da Carteira.
+  - **Backup JSON (`backupService.ts` + `BackupTab`):** exportação, validação, prévia (`Carteira`) e importação (`Mesclar`/`Substituir`) incluindo ativos, alvos, snapshots e benchmarks.
+- **Fixtures DEV & Testes:** 5 posições fictícias e 6 snapshots mensais exclusivos em `import.meta.env.DEV`, nova suíte `src/test/portfolio.test.ts` e `schemas.test.ts` atualizado para **9 schemas**.
+
+### Melhorado
+- **Contraste no Modo Escuro (`LoginGate.css`):** reforçada a legibilidade do cartão, descrição, e-mail, rodapé e botão DEV sobre o fundo profundo `#090a0d`.
+
 ## [0.8.0] - 2026-12-25
 
 ### Adicionado

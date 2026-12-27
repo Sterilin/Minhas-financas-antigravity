@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sterilin.github.io/Minhas-financas-antigravity/schemas/portfolio.schema.json",
+  "title": "Carteira Diversificada & Consolidada",
+  "description": "Posições individuais, metas de alocação por classe, snapshots mensais e referenciais CDI/IPCA sincronizados exclusivamente no arquivo privado minhas-financas-sync.json do Google Drive (zero dados pessoais ou números de conta no repositório público).",
+  "type": "object",
+  "required": ["assets", "targetAllocation", "rebalanceScope", "snapshots", "benchmarks"],
+  "properties": {
+    "assets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "institution",
+          "assetClass",
+          "bucket",
+          "liquidity",
+          "investedAmount",
+          "currentValue"
+        ],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+          "institution": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "assetClass": {
+            "type": "string",
+            "enum": ["reserve_d0", "rf_pos", "ipca", "prefixado", "fiis", "acoes_br", "etf_ext"]
+          },
+          "bucket": {
+            "type": "string",
+            "enum": ["reserve", "housing", "long_term"]
+          },
+          "liquidity": {
+            "type": "string",
+            "enum": ["d0", "d1", "d30", "maturity"]
+          },
+          "maturityDate": { "type": "string", "format": "date" },
+          "investedAmount": { "type": "number", "minimum": 0 },
+          "currentValue": { "type": "number", "minimum": 0 },
+          "notes": { "type": "string", "maxLength": 300 },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "deletedAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "targetAllocation": {
+      "type": "object",
+      "additionalProperties": { "type": "number", "minimum": 0, "maximum": 100 }
+    },
+    "rebalanceScope": {
+      "type": "string",
+      "enum": ["all", "long_term"]
+    },
+    "snapshots": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["month", "recordedAt", "totalInvested", "totalValue", "byClass", "byBucket"],
+        "properties": {
+          "month": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$" },
+          "recordedAt": { "type": "string", "format": "date-time" },
+          "totalInvested": { "type": "number", "minimum": 0 },
+          "totalValue": { "type": "number", "minimum": 0 },
+          "byClass": {
+            "type": "object",
+            "additionalProperties": { "type": "number", "minimum": 0 }
+          },
+          "byBucket": {
+            "type": "object",
+            "additionalProperties": { "type": "number", "minimum": 0 }
+          }
+        }
+      }
+    },
+    "benchmarks": {
+      "type": "object",
+      "required": ["cdiAnnualPct", "ipcaAnnualPct", "source"],
+      "properties": {
+        "cdiAnnualPct": { "type": "number", "minimum": 0, "maximum": 100 },
+        "ipcaAnnualPct": { "type": "number", "minimum": -20, "maximum": 100 },
+        "source": { "type": "string", "enum": ["bcb", "manual"] },
+        "fetchedAt": { "type": "string", "format": "date-time" },
+        "monthlyCdi": {
+          "type": "object",
+          "additionalProperties": { "type": "number" }
+        },
+        "monthlyIpca": {
+          "type": "object",
+          "additionalProperties": { "type": "number" }
+        }
+      }
+    },
+    "updatedAt": { "type": "string", "format": "date-time" }
+  }
+}

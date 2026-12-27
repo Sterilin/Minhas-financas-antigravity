@@ -150,3 +150,32 @@
     padding: 28px 22px 24px;
   }
 }
+
+html[data-theme='dark'] .login-card {
+  background: rgba(17, 19, 24, 0.88);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+html[data-theme='dark'] .login-description,
+html[data-theme='dark'] .login-guarantee-item {
+  color: #c5ccd8;
+}
+
+html[data-theme='dark'] .login-footer {
+  color: #9ba4b5;
+}
+
+html[data-theme='dark'] .login-email-chip {
+  color: #dbe2ee;
+}
+
+html[data-theme='dark'] .login-dev-btn {
+  color: #d5dce8;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+html[data-theme='dark'] .login-guarantees {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+

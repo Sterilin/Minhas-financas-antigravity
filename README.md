@@ -2,7 +2,7 @@
 
 Aplicativo pessoal de organização financeira reconstruído do zero com **React + TypeScript + Vite + CSS Modular (Apple Liquid Glass)**, **Login Google OAuth obrigatório** e integração direta com o **Google Drive** (zero dados financeiros no repositório).
 
-> **Versão atual:** `v0.8.0` — Alocação Mensal & Poupança Privada (Regra 50/20/30, Aporte Real vs Invest Fácil, Tetos com impacto em metas, Capacidade dinâmica e Patrimônio & Metas sem dupla contagem).
+> **Versão atual:** `v0.9.0` — Carteira Diversificada & Consolidada (7 classes, 3 baldes, benchmarks BCB CDI/IPCA, Alvo vs Real, rebalanceamento por novos aportes, CSV e integração sem dupla contagem com Resumo, Runway, Metas e FIRE).
 > **Publicado em:** https://sterilin.github.io/Minhas-financas-antigravity/
 
 ## Navegação Rápida
