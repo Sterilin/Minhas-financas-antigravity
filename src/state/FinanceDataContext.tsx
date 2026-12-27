@@ -9,8 +9,10 @@ import {
   type ReactNode,
 } from 'react';
 import {
+  DEFAULT_HOME_PLAN_STATE,
   DEFAULT_PORTFOLIO_STATE,
   GOAL_IMAGES_SUBFOLDER_NAME,
+  MAX_HOME_SCENARIOS,
 } from '@/config/appConfig';
 import {
   ensureAccountsFromSettings,
@@ -52,6 +54,7 @@ import {
   getFolderIdForAccount,
   getFolderIdForSource,
   mergeGoals,
+  mergeHomePlanStates,
   mergeManualOverrides,
   mergePortfolioStates,
   pushSyncStateToDrive,
@@ -69,6 +72,8 @@ import type {
   DataOrigin,
   FinancialAccount,
   FinancialGoal,
+  HomePlanState,
+  HomeScenario,
   InvestmentFlowOverride,
   ManualTransactionOverride,
   PortfolioAsset,
@@ -92,6 +97,13 @@ export type PortfolioAssetUpsertInput = Omit<
   id?: string;
 };
 
+export type HomeScenarioUpsertInput = Omit<
+  HomeScenario,
+  'id' | 'createdAt' | 'updatedAt' | 'deletedAt'
+> & {
+  id?: string;
+};
+
 interface SyncErrorItem {
   fileName: string;
   message: string;
@@ -107,6 +119,7 @@ interface FinanceDataContextValue {
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals: FinancialGoal[];
   portfolio: PortfolioState;
+  homePlan: HomePlanState;
   syncStatus: SyncStatus;
   syncProgress: SyncProgress;
   syncErrors: SyncErrorItem[];
@@ -151,6 +164,10 @@ interface FinanceDataContextValue {
   setPortfolioRebalanceScope: (scope: RebalanceScope) => void;
   setPortfolioBenchmarks: (benchmarks: PortfolioBenchmarks) => void;
   importPortfolioAssets: (drafts: PortfolioAssetDraft[], mode: 'append' | 'replace') => void;
+  saveHomeScenario: (input: HomeScenarioUpsertInput) => HomeScenario;
+  deleteHomeScenario: (scenarioId: string) => void;
+  setActiveHomeScenario: (scenarioId: string) => void;
+  duplicateHomeScenario: (scenarioId: string) => HomeScenario | null;
   loadDevSampleData: () => void;
 }
 
@@ -531,6 +548,82 @@ function createDevSamplePortfolio(): PortfolioState {
   };
 }
 
+function createDevSampleHomePlan(): HomePlanState {
+  const nowIso = new Date().toISOString();
+  return {
+    activeScenarioId: 'dev_home_ready',
+    updatedAt: nowIso,
+    scenarios: [
+      {
+        id: 'dev_home_ready',
+        name: 'Apto Pronto Exemplo',
+        mode: 'ready',
+        propertyPrice: 480000,
+        downPaymentPct: 20,
+        closingCostsPct: 4.5,
+        renovationBudget: 30000,
+        postPurchaseReserveMonths: 3,
+        useFgtsInDownPayment: true,
+        fgtsBalance: 28000,
+        fgtsMonthlyDeposit: 600,
+        useFgtsEvery24Months: true,
+        priceIndexAnnualPct: 4.5,
+        constructionMonths: 0,
+        monthlyContribution: 2200,
+        investmentYieldAnnualPct: 9.5,
+        financingTermMonths: 360,
+        interestRateAnnualPct: 10.5,
+        trAnnualPct: 1.5,
+        monthlyInsuranceAndFees: 160,
+        extraMonthlyAmortization: 500,
+        extraAmortizationMode: 'reduce_term',
+        preferredSystem: 'sac',
+        currentRentMonthly: 2000,
+        rentIndexAnnualPct: 4.5,
+        propertyAppreciationAnnualPct: 5.5,
+        ownerExtraCostsMonthly: 450,
+        waitYears: 2,
+        notes: 'Cenário fictício pronto para morar (exclusivo Modo DEV).',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'dev_home_offplan',
+        name: 'Apto na Planta Exemplo',
+        mode: 'off_plan',
+        propertyPrice: 560000,
+        downPaymentPct: 20,
+        closingCostsPct: 4.5,
+        renovationBudget: 50000,
+        postPurchaseReserveMonths: 3,
+        useFgtsInDownPayment: true,
+        fgtsBalance: 28000,
+        fgtsMonthlyDeposit: 600,
+        useFgtsEvery24Months: true,
+        priceIndexAnnualPct: 6.5,
+        constructionMonths: 24,
+        monthlyContribution: 2500,
+        investmentYieldAnnualPct: 9.5,
+        financingTermMonths: 360,
+        interestRateAnnualPct: 10.2,
+        trAnnualPct: 1.5,
+        monthlyInsuranceAndFees: 180,
+        extraMonthlyAmortization: 750,
+        extraAmortizationMode: 'reduce_term',
+        preferredSystem: 'sac',
+        currentRentMonthly: 2000,
+        rentIndexAnnualPct: 4.5,
+        propertyAppreciationAnnualPct: 6.0,
+        ownerExtraCostsMonthly: 500,
+        waitYears: 2,
+        notes: 'Cenário fictício na planta com correção INCC durante a obra (exclusivo Modo DEV).',
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ],
+  };
+}
+
 export function FinanceDataProvider({ children }: { children: ReactNode }) {
   const { status: authStatus, accessToken, user, isDevPreview } = useAuth();
   const { settings, replaceSettings } = useSettings();
@@ -545,6 +638,10 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     targetAllocation: { ...DEFAULT_PORTFOLIO_STATE.targetAllocation },
     snapshots: [],
     benchmarks: { ...DEFAULT_PORTFOLIO_STATE.benchmarks },
+  }));
+  const [homePlanState, setHomePlanState] = useState<HomePlanState>(() => ({
+    ...DEFAULT_HOME_PLAN_STATE,
+    scenarios: [],
   }));
   const [goalImagesFolderId, setGoalImagesFolderId] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -566,6 +663,8 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
   allGoalsRef.current = allGoals;
   const portfolioRef = useRef<PortfolioState>(portfolioState);
   portfolioRef.current = portfolioState;
+  const homePlanRef = useRef<HomePlanState>(homePlanState);
+  homePlanRef.current = homePlanState;
 
   // 1. Hidrata cache local (IndexedDB) ao montar
   useEffect(() => {
@@ -579,6 +678,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         setManualOverrides(meta.manualOverrides);
         setAllGoals(meta.goals ?? []);
         setPortfolioState(meta.portfolio ?? DEFAULT_PORTFOLIO_STATE);
+        setHomePlanState(meta.homePlan ?? DEFAULT_HOME_PLAN_STATE);
         setGoalImagesFolderId(meta.goalImagesFolderId ?? null);
         setLastSyncedAt(meta.lastSyncedAt);
         setSyncFolderId(meta.syncFolderId);
@@ -620,6 +720,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       manualOverrides,
       goals: allGoals,
       portfolio: portfolioState,
+      homePlan: homePlanState,
       goalImagesFolderId,
       lastSyncedAt,
       syncFolderId,
@@ -632,6 +733,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     manualOverrides,
     allGoals,
     portfolioState,
+    homePlanState,
     goalImagesFolderId,
     lastSyncedAt,
     syncFolderId,
@@ -639,7 +741,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     backupUpdatedAt,
   ]);
 
-  // 3. Sincronização incremental com Google Drive (PDFs/OFX/CSV + Planilha Histórico Legado + Metas + Carteira + Contas)
+  // 3. Sincronização incremental com Google Drive (PDFs/OFX/CSV + Histórico + Metas + Carteira + Casa Própria + Contas)
   const syncDrive = useCallback(
     async (options?: { forceReprocess?: boolean }) => {
       if (!accessToken || isDevPreview || syncInFlightRef.current) return;
@@ -665,7 +767,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         setSyncErrors(result.errors);
 
         if (result.remoteState) {
-          // Sempre mescla ajustes manuais, metas e carteira com segurança (por updatedAt/deletedAt)
+          // Sempre mescla ajustes manuais, metas, carteira e casa própria com segurança (por updatedAt/deletedAt)
           setManualOverrides((prev) =>
             mergeManualOverrides(prev, result.remoteState?.manualOverrides ?? {}),
           );
@@ -675,6 +777,11 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
           if (result.remoteState.portfolio) {
             setPortfolioState((prev) =>
               mergePortfolioStates(prev, result.remoteState?.portfolio),
+            );
+          }
+          if (result.remoteState.homePlan) {
+            setHomePlanState((prev) =>
+              mergeHomePlanStates(prev, result.remoteState?.homePlan),
             );
           }
 
@@ -744,7 +851,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     }
   }, [isCacheReady, authStatus, accessToken, isDevPreview, syncDrive]);
 
-  // 5. Push com debounce de configurações/contas/regras/ajustes/metas/carteira para minhas-financas-sync.json
+  // 5. Push com debounce de configurações/contas/regras/ajustes/metas/carteira/casa própria para minhas-financas-sync.json
   useEffect(() => {
     if (
       !isCacheReady ||
@@ -766,6 +873,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         syncFileId,
         allGoals,
         portfolioState,
+        homePlanState,
       )
         .then((res) => {
           setSyncFolderId(res.syncFolderId);
@@ -789,6 +897,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     manualOverrides,
     allGoals,
     portfolioState,
+    homePlanState,
     syncFolderId,
     syncFileId,
   ]);
@@ -885,6 +994,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         manualOverrides,
         goals: allGoalsRef.current,
         portfolio: portfolioRef.current,
+        homePlan: homePlanRef.current,
       }),
     [settings, categoryRules, manualOverrides],
   );
@@ -898,6 +1008,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
           manualOverrides,
           goals: allGoalsRef.current,
           portfolio: portfolioRef.current,
+          homePlan: homePlanRef.current,
         },
         payload,
         mode,
@@ -909,6 +1020,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       setManualOverrides(next.manualOverrides);
       setAllGoals(next.goals);
       setPortfolioState(next.portfolio);
+      setHomePlanState(next.homePlan);
     },
     [settings, categoryRules, manualOverrides, replaceSettings],
   );
@@ -921,6 +1033,9 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     setAllGoals((prev) => (prev.length > 0 ? prev : createDevSampleGoals()));
     setPortfolioState((prev) =>
       prev.assets.some((a) => !a.deletedAt) ? prev : createDevSamplePortfolio(),
+    );
+    setHomePlanState((prev) =>
+      prev.scenarios.some((s) => !s.deletedAt) ? prev : createDevSampleHomePlan(),
     );
     setLastSyncedAt(new Date().toISOString());
   }, []);
@@ -1334,6 +1449,91 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const saveHomeScenario = useCallback((input: HomeScenarioUpsertInput): HomeScenario => {
+    const now = new Date().toISOString();
+    const existing = input.id
+      ? homePlanRef.current.scenarios.find((s) => s.id === input.id)
+      : undefined;
+    const id =
+      existing?.id ??
+      input.id ??
+      `home_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+    const saved: HomeScenario = {
+      ...input,
+      id,
+      name: input.name.trim() || 'Cenário',
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+
+    isDirtyRef.current = true;
+    setHomePlanState((prev) => {
+      const exists = prev.scenarios.some((s) => s.id === saved.id);
+      const nextScenarios = exists
+        ? prev.scenarios.map((s) => (s.id === saved.id ? saved : s))
+        : [...prev.scenarios, saved];
+      return {
+        scenarios: nextScenarios,
+        activeScenarioId: saved.id,
+        updatedAt: now,
+      };
+    });
+    return saved;
+  }, []);
+
+  const deleteHomeScenario = useCallback((scenarioId: string) => {
+    const now = new Date().toISOString();
+    isDirtyRef.current = true;
+    setHomePlanState((prev) => {
+      const nextScenarios = prev.scenarios.map((s) =>
+        s.id === scenarioId ? { ...s, deletedAt: now, updatedAt: now } : s,
+      );
+      const nextActive =
+        prev.activeScenarioId === scenarioId
+          ? (nextScenarios.find((s) => !s.deletedAt)?.id ?? null)
+          : prev.activeScenarioId;
+      return {
+        scenarios: nextScenarios,
+        activeScenarioId: nextActive,
+        updatedAt: now,
+      };
+    });
+  }, []);
+
+  const setActiveHomeScenario = useCallback((scenarioId: string) => {
+    const now = new Date().toISOString();
+    isDirtyRef.current = true;
+    setHomePlanState((prev) => ({
+      ...prev,
+      activeScenarioId: scenarioId,
+      updatedAt: now,
+    }));
+  }, []);
+
+  const duplicateHomeScenario = useCallback((scenarioId: string): HomeScenario | null => {
+    const activeCount = homePlanRef.current.scenarios.filter((s) => !s.deletedAt).length;
+    if (activeCount >= MAX_HOME_SCENARIOS) return null;
+    const source = homePlanRef.current.scenarios.find((s) => s.id === scenarioId && !s.deletedAt);
+    if (!source) return null;
+    const now = new Date().toISOString();
+    const copy: HomeScenario = {
+      ...source,
+      id: `home_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: `${source.name} (Cópia)`,
+      linkedGoalId: undefined,
+      createdAt: now,
+      updatedAt: now,
+    };
+    isDirtyRef.current = true;
+    setHomePlanState((prev) => ({
+      scenarios: [...prev.scenarios, copy],
+      activeScenarioId: copy.id,
+      updatedAt: now,
+    }));
+    return copy;
+  }, []);
+
   const activeGoals = useMemo(
     () => allGoals.filter((g) => !g.deletedAt),
     [allGoals],
@@ -1377,6 +1577,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       manualOverrides,
       goals: activeGoals,
       portfolio: portfolioState,
+      homePlan: homePlanState,
       syncStatus,
       syncProgress,
       syncErrors,
@@ -1407,6 +1608,10 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       setPortfolioRebalanceScope,
       setPortfolioBenchmarks,
       importPortfolioAssets,
+      saveHomeScenario,
+      deleteHomeScenario,
+      setActiveHomeScenario,
+      duplicateHomeScenario,
       loadDevSampleData,
     }),
     [
@@ -1419,6 +1624,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       manualOverrides,
       activeGoals,
       portfolioState,
+      homePlanState,
       syncStatus,
       syncProgress,
       syncErrors,
@@ -1449,6 +1655,10 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       setPortfolioRebalanceScope,
       setPortfolioBenchmarks,
       importPortfolioAssets,
+      saveHomeScenario,
+      deleteHomeScenario,
+      setActiveHomeScenario,
+      duplicateHomeScenario,
       loadDevSampleData,
     ],
   );

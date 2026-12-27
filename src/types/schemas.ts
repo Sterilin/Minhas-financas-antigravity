@@ -95,6 +95,55 @@ export interface PortfolioState {
   updatedAt?: string;
 }
 
+export type HomePurchaseMode = 'ready' | 'off_plan';
+
+export type FinancingSystem = 'sac' | 'price';
+
+export type ExtraAmortizationMode = 'reduce_term' | 'reduce_installment';
+
+export interface HomeScenario {
+  id: string;
+  name: string;
+  mode: HomePurchaseMode;
+  propertyPrice: number;
+  downPaymentPct: number;
+  closingCostsPct: number;
+  renovationBudget: number;
+  postPurchaseReserveMonths: number;
+  useFgtsInDownPayment: boolean;
+  fgtsBalance: number;
+  fgtsMonthlyDeposit: number;
+  useFgtsEvery24Months: boolean;
+  priceIndexAnnualPct: number;
+  constructionMonths: number;
+  monthlyContribution: number;
+  investmentYieldAnnualPct: number;
+  financingTermMonths: number;
+  interestRateAnnualPct: number;
+  trAnnualPct: number;
+  monthlyInsuranceAndFees: number;
+  extraMonthlyAmortization: number;
+  extraAmortizationMode: ExtraAmortizationMode;
+  preferredSystem: FinancingSystem;
+  monthlyIncomeOverride?: number;
+  currentRentMonthly: number;
+  rentIndexAnnualPct: number;
+  propertyAppreciationAnnualPct: number;
+  ownerExtraCostsMonthly: number;
+  waitYears: number;
+  linkedGoalId?: string;
+  notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  deletedAt?: string;
+}
+
+export interface HomePlanState {
+  scenarios: HomeScenario[];
+  activeScenarioId: string | null;
+  updatedAt?: string;
+}
+
 export interface AllocationRuleConfig {
   essentialsPct: number;
   lifestylePct: number;
@@ -318,6 +367,7 @@ export interface SyncStateFile {
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals?: FinancialGoal[];
   portfolio?: PortfolioState;
+  homePlan?: HomePlanState;
 }
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';

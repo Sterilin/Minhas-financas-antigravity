@@ -93,12 +93,12 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     status: 'active',
     schema: 'schemas/goal.schema.json',
     description:
-      'Runway com liquidez D+0, alocação patrimonial sem dupla contagem, Carteira Diversificada privada, objetivos sincronizados no Drive, Viagem e FIRE.',
+      'Runway com liquidez D+0, Carteira Diversificada, Planejamento da Casa Própria (4 fases, SAC × PRICE, FGTS, Alugar × Comprar), Objetivos e Simuladores.',
     features: [
       'Runway de Emergência (Caixa + D+0 da Carteira) com piso rápido 3m/6m/9m/12m',
       'Carteira Diversificada com 7 classes, 3 baldes, BCB CDI/IPCA, Alvo vs Real e rebalanceamento por aportes',
-      'Objetivos sem dupla contagem (Manual, Conta, Excedente Runway ou Balde da Carteira) com fotos no Drive',
-      'Simulador de Viagem e Calculadora FIRE pré-preenchida (pronto para Casa Própria v0.10.0)',
+      'Casa Própria: múltiplos cenários (Pronto/IPCA ou Planta/INCC), 4 fases, SAC × PRICE + FGTS e Alugar × Comprar × Esperar',
+      'Objetivos sem dupla contagem com fotos privadas no Drive, Simulador de Viagem e FIRE',
     ],
   },
   {
@@ -210,16 +210,16 @@ export const ROADMAP_MILESTONES: RoadmapMilestone[] = [
   {
     version: 'v0.10.0',
     title: 'Planejamento Casa Própria',
-    summary: 'Meta composta em fases (Entrada, ITBI/Registro, Reforma), INCC e simulador SAC × PRICE + FGTS.',
+    summary: 'Meta composta em 4 fases (Entrada, ITBI/Registro, Reserva Pós-Compra, Reforma), INCC/IPCA, SAC × PRICE + FGTS e Alugar × Comprar × Esperar.',
     targetModule: 'goals',
-    state: 'next',
+    state: 'done',
   },
   {
     version: 'v1.0.0',
     title: 'Lançamento Oficial',
     summary: 'Declarado por você após validar todas as telas com extratos reais no PC e celular.',
     targetModule: 'summary',
-    state: 'upcoming',
+    state: 'next',
   },
 ];
 

@@ -3,15 +3,18 @@ import type {
   AssetClassId,
   DriveFolderConfig,
   FinancialAccount,
+  HomePlanState,
   PortfolioBenchmarks,
   PortfolioState,
   TransactionSource,
   UserSettings,
 } from '@/types/schemas';
 
-export const APP_VERSION = '0.9.0';
+export const APP_VERSION = '0.10.0';
 
-export const SCHEMA_COUNT = 9;
+export const SCHEMA_COUNT = 10;
+
+export const MAX_HOME_SCENARIOS = 5;
 
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
@@ -258,4 +261,9 @@ export const DEFAULT_PORTFOLIO_STATE: PortfolioState = {
   rebalanceScope: 'all',
   snapshots: [],
   benchmarks: { ...DEFAULT_PORTFOLIO_BENCHMARKS },
+};
+
+export const DEFAULT_HOME_PLAN_STATE: HomePlanState = {
+  scenarios: [],
+  activeScenarioId: null,
 };

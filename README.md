@@ -2,7 +2,7 @@
 
 Aplicativo pessoal de organização financeira reconstruído do zero com **React + TypeScript + Vite + CSS Modular (Apple Liquid Glass)**, **Login Google OAuth obrigatório** e integração direta com o **Google Drive** (zero dados financeiros no repositório).
 
-> **Versão atual:** `v0.9.0` — Carteira Diversificada & Consolidada (7 classes, 3 baldes, benchmarks BCB CDI/IPCA, Alvo vs Real, rebalanceamento por novos aportes, CSV e integração sem dupla contagem com Resumo, Runway, Metas e FIRE).
+> **Versão atual:** `v0.10.0` — Planejamento da Casa Própria (múltiplos cenários Pronto/IPCA e Planta/INCC, meta composta em 4 fases em cascata com FGTS + balde Casa Própria, simulador SAC × PRICE + amortização + Regra dos 30%, comparativo Alugar + Investir × Comprar × Esperar e atalho no Resumo).
 > **Publicado em:** https://sterilin.github.io/Minhas-financas-antigravity/
 
 ## Navegação Rápida

@@ -1,9 +1,10 @@
-import { DEFAULT_PORTFOLIO_STATE } from '@/config/appConfig';
+import { DEFAULT_HOME_PLAN_STATE, DEFAULT_PORTFOLIO_STATE } from '@/config/appConfig';
 import { DEFAULT_CATEGORY_RULES } from '@/services/categorizer/defaultRules';
 import type {
   CachedParsedFile,
   CategoryRule,
   FinancialGoal,
+  HomePlanState,
   ManualTransactionOverride,
   PortfolioState,
 } from '@/types/schemas';
@@ -19,6 +20,7 @@ export interface LocalFinanceMeta {
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals: FinancialGoal[];
   portfolio: PortfolioState;
+  homePlan: HomePlanState;
   goalImagesFolderId: string | null;
   lastSyncedAt: string | null;
   syncFolderId: string | null;
@@ -31,6 +33,7 @@ export const DEFAULT_LOCAL_META: LocalFinanceMeta = {
   manualOverrides: {},
   goals: [],
   portfolio: DEFAULT_PORTFOLIO_STATE,
+  homePlan: DEFAULT_HOME_PLAN_STATE,
   goalImagesFolderId: null,
   lastSyncedAt: null,
   syncFolderId: null,
@@ -148,6 +151,7 @@ export async function loadLocalMeta(): Promise<LocalFinanceMeta> {
       ...memoryMeta,
       goals: Array.isArray(memoryMeta.goals) ? memoryMeta.goals : [],
       portfolio: memoryMeta.portfolio ?? DEFAULT_PORTFOLIO_STATE,
+      homePlan: memoryMeta.homePlan ?? DEFAULT_HOME_PLAN_STATE,
     };
   }
   const db = await openDatabase();
@@ -167,6 +171,7 @@ export async function loadLocalMeta(): Promise<LocalFinanceMeta> {
       manualOverrides: raw.manualOverrides ?? {},
       goals: Array.isArray(raw.goals) ? raw.goals : [],
       portfolio: raw.portfolio ?? DEFAULT_PORTFOLIO_STATE,
+      homePlan: raw.homePlan ?? DEFAULT_HOME_PLAN_STATE,
       goalImagesFolderId: raw.goalImagesFolderId ?? null,
     };
   } finally {

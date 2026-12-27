@@ -3,6 +3,19 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.10.0] - 2026-12-27
+
+### Adicionado
+- **Planejamento da Casa Própria (`schemas/home-plan.schema.json` + 4ª aba `Casa Própria` em `Patrimônio & Metas`):**
+  - **10º schema Draft 2020-12 (`home-plan.schema.json`)** salvo de forma privada em `minhas-financas-sync.json` no Google Drive, com merge seguro (`updatedAt` + *tombstones* de 90 dias) e suporte a **até 5 cenários** lado a lado.
+  - **Imóvel Pronto/Usado (IPCA) vs Na Planta (INCC):** seletor por cenário com correção durante a acumulação e cálculo de ajuste INCC durante os meses de obra.
+  - **Meta Composta em 4 Fases (Zero Dupla Contagem):** o **FGTS** abate primeiro a *Entrada*; depois o balde **`Médio Prazo · Casa Própria`** da Carteira preenche em cascata *1) Entrada restante → 2) ITBI/Escritura/Registro (~4,5% editável) → 3) Reserva Pós-Compra → 4) Reforma/Mobília* (mantendo o Runway intocado), com projeção mês a mês ajustada pela inflação e botão **Criar/Atualizar Meta em Objetivos**.
+  - **Simulador de Financiamento Completo (`SAC × PRICE + FGTS`):** juros anuais + TR + seguros MIP/DFI/taxa adm, amortização extraordinária mensal **+ FGTS a cada 24 meses** (*Reduzir Prazo* vs *Reduzir Parcela*), economia total de juros/meses e gráfico `Saldo Devedor` ↔ `Parcela Mensal`.
+  - **Regra dos 30% automática:** soma a 1ª parcela do financiamento + parcelas ativas do cartão de crédito (`installmentStats.ts`) contra a renda mensal real (com farol verde/amarelo/vermelho).
+  - **Comparativo Estratégico em 3 Caminhos:** gráfico de Patrimônio Líquido em **5 / 10 / 20 / 30 anos** com ponto de virada (*breakeven*), comparando **Comprar Financiado agora**, **Alugar + Investir a diferença** (puxando aluguel real dos extratos) e **Esperar juntando entrada maior**.
+  - **Integração com Resumo & Backup JSON:** card discreto **`#summary-home-plan-card`** no **Resumo** (quando há cenário salvo, com `%` das 4 fases e atalho direto para a aba), contagem **`Casa Própria`** no **Backup JSON Seguro** (`Mesclar`/`Substituir`).
+- **Fixtures DEV & Testes:** 2 cenários fictícios genéricos (*Apto Pronto Exemplo* e *Apto na Planta Exemplo*) protegidos exclusivamente atrás de `import.meta.env.DEV`, nova suíte `src/test/homePlan.test.ts` e `schemas.test.ts` atualizado para **10 schemas**.
+
 ## [0.9.0] - 2026-12-27
 
 ### Adicionado

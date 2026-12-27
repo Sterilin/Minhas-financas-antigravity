@@ -579,7 +579,7 @@ export function SettingsPage() {
             </div>
             <div className="meta-row">
               <span className="section-caption">Próximo marco</span>
-              <span className="meta-mono">v0.10.0 (Planejamento Casa Própria)</span>
+              <span className="meta-mono">v1.0.0 (Lançamento Oficial)</span>
             </div>
           </div>
         </section>

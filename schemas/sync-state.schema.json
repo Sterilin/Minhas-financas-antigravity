@@ -32,6 +32,9 @@
     },
     "portfolio": {
       "$ref": "portfolio.schema.json"
+    },
+    "homePlan": {
+      "$ref": "home-plan.schema.json"
     }
   }
 }

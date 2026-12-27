@@ -31,6 +31,8 @@ import {
   getAvailablePeriods,
   getLatestPeriod,
 } from '@/services/analytics/dashboardStats';
+import { computeRunwayStats } from '@/services/analytics/goalStats';
+import { computeHomePhasesProgress } from '@/services/analytics/homePlanStats';
 import { computePortfolioSummary } from '@/services/analytics/portfolioStats';
 import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
@@ -58,6 +60,7 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
   const {
     transactions,
     portfolio,
+    homePlan,
     pdfFileCount,
     legacyFileCount,
     loadDevSampleData,
@@ -67,6 +70,26 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
     () => computePortfolioSummary(portfolio),
     [portfolio],
   );
+
+  const activeHomeScenario = useMemo(() => {
+    const actives = homePlan.scenarios.filter((s) => !s.deletedAt);
+    return actives.find((s) => s.id === homePlan.activeScenarioId) ?? actives[0] ?? null;
+  }, [homePlan]);
+
+  const activeHomeProgress = useMemo(() => {
+    if (!activeHomeScenario) return null;
+    const runway = computeRunwayStats(
+      transactions,
+      settings,
+      'lifestyle',
+      portfolioSummary.liquidD0Total,
+    );
+    return computeHomePhasesProgress(
+      activeHomeScenario,
+      portfolioSummary.bucketTotals.housing ?? 0,
+      runway.monthlyBurn,
+    );
+  }, [activeHomeScenario, transactions, settings, portfolioSummary]);
 
   const availablePeriods = useMemo(() => getAvailablePeriods(transactions), [transactions]);
   const latestPeriod = useMemo(() => getLatestPeriod(transactions), [transactions]);
@@ -550,6 +573,71 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
           </div>
         </div>
       </section>
+
+      {/* Linha 1.6: Atalho discreto para Casa Própria (v0.10.0) */}
+      {activeHomeScenario && activeHomeProgress && (
+        <section
+          id="summary-home-plan-card"
+          className="glass-card"
+          style={{
+            padding: '16px 20px',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 14,
+          }}
+          aria-labelledby="summary-home-plan-heading"
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 280px', minWidth: 0 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+              <Home size={16} style={{ color: 'var(--color-balance)', flexShrink: 0 }} />
+              <h2 id="summary-home-plan-heading" className="section-heading" style={{ fontSize: '0.96rem' }}>
+                Casa Própria · {activeHomeScenario.name}
+              </h2>
+              <span className="glass-pill">
+                {activeHomeScenario.mode === 'off_plan' ? 'Planta (INCC)' : 'Pronto (IPCA)'}
+              </span>
+            </div>
+
+            <div className="alloc-track" aria-hidden="true">
+              <div
+                className="alloc-bar-seg"
+                style={{
+                  width: `${Math.min(100, activeHomeProgress.overallProgressPct)}%`,
+                  background: 'var(--color-balance)',
+                }}
+              />
+            </div>
+
+            <span className="section-caption tabular-nums privacy-value">
+              {activeHomeProgress.overallProgressPct.toFixed(1)}% das 4 fases (
+              {currencyFmt.format(activeHomeProgress.totalCoveredToday)} /{' '}
+              {currencyFmt.format(activeHomeProgress.totalTargetToday)})
+              {activeHomeProgress.projectedCompletionLabel
+                ? ` · Previsão: ${activeHomeProgress.projectedCompletionLabel}`
+                : ''}
+            </span>
+          </div>
+
+          <button
+            id="btn-summary-open-home"
+            type="button"
+            className="glass-button"
+            onClick={() => {
+              try {
+                window.sessionStorage.setItem('mf_goals_tab', 'home');
+              } catch {
+                // ignora erro de sessionStorage
+              }
+              onNavigate('goals');
+            }}
+          >
+            <span>Abrir Casa Própria</span>
+            <ArrowRight size={14} style={{ flexShrink: 0 }} />
+          </button>
+        </section>
+      )}
 
       {/* Linha 2: Raízes do Consumo (12 meses) + Poda de Despesas (Pareto 80/20) */}
       <section className="bento-mid-grid">
