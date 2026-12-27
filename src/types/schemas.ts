@@ -35,7 +35,65 @@ export type InvestmentFlowKind = 'contribution' | 'redemption';
 
 export type InvestmentFlowOverride = 'contribution' | 'redemption' | 'none';
 
-export type GoalAllocationMode = 'manual' | 'account' | 'runway_surplus';
+export type GoalAllocationMode = 'manual' | 'account' | 'runway_surplus' | 'portfolio_bucket';
+
+export type AssetClassId =
+  | 'reserve_d0'
+  | 'rf_pos'
+  | 'ipca'
+  | 'prefixado'
+  | 'fiis'
+  | 'acoes_br'
+  | 'etf_ext';
+
+export type PortfolioBucketId = 'reserve' | 'housing' | 'long_term';
+
+export type AssetLiquidity = 'd0' | 'd1' | 'd30' | 'maturity';
+
+export type RebalanceScope = 'all' | 'long_term';
+
+export interface PortfolioAsset {
+  id: string;
+  name: string;
+  institution: string;
+  assetClass: AssetClassId;
+  bucket: PortfolioBucketId;
+  liquidity: AssetLiquidity;
+  maturityDate?: string;
+  investedAmount: number;
+  currentValue: number;
+  notes?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  deletedAt?: string;
+}
+
+export interface PortfolioSnapshot {
+  month: string; // YYYY-MM
+  recordedAt: string;
+  totalInvested: number;
+  totalValue: number;
+  byClass: Record<string, number>;
+  byBucket: Record<string, number>;
+}
+
+export interface PortfolioBenchmarks {
+  cdiAnnualPct: number;
+  ipcaAnnualPct: number;
+  source: 'bcb' | 'manual';
+  fetchedAt?: string;
+  monthlyCdi?: Record<string, number>;
+  monthlyIpca?: Record<string, number>;
+}
+
+export interface PortfolioState {
+  assets: PortfolioAsset[];
+  targetAllocation: Record<AssetClassId, number>;
+  rebalanceScope: RebalanceScope;
+  snapshots: PortfolioSnapshot[];
+  benchmarks: PortfolioBenchmarks;
+  updatedAt?: string;
+}
 
 export interface AllocationRuleConfig {
   essentialsPct: number;
@@ -212,6 +270,8 @@ export interface FinancialGoal {
   allocationMode?: GoalAllocationMode;
   /** Conta vinculada quando `allocationMode === 'account'` (v0.8.0). */
   linkedAccountId?: string;
+  /** Balde da Carteira vinculado quando `allocationMode === 'portfolio_bucket'` (v0.9.0). */
+  linkedBucket?: PortfolioBucketId;
   notes?: string;
   createdAt?: string;
   updatedAt?: string;
@@ -257,6 +317,7 @@ export interface SyncStateFile {
   categoryRules: CategoryRule[];
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals?: FinancialGoal[];
+  portfolio?: PortfolioState;
 }
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'error';

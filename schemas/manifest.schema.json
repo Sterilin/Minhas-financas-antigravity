@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.8.0" },
+    "appVersion": { "type": "string", "const": "0.9.0" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -18,6 +18,7 @@
         "categoryRule",
         "goal",
         "account",
+        "portfolio",
         "moduleRegistry",
         "syncState"
       ],
@@ -27,6 +28,7 @@
         "categoryRule": { "type": "string", "const": "schemas/category-rule.schema.json" },
         "goal": { "type": "string", "const": "schemas/goal.schema.json" },
         "account": { "type": "string", "const": "schemas/account.schema.json" },
+        "portfolio": { "type": "string", "const": "schemas/portfolio.schema.json" },
         "moduleRegistry": { "type": "string", "const": "schemas/module-registry.schema.json" },
         "syncState": { "type": "string", "const": "schemas/sync-state.schema.json" }
       }
@@ -103,6 +105,12 @@
           "tag": "v0.8.0",
           "date": "2026-12-25",
           "summary": "Alocação Mensal & Poupança Privada: separação entre aplicações automáticas (Invest Fácil) e aportes/resgates intencionais, Regra de Alocação 50/20/30 editável com barra empilhada (Aporte Real + Sobra em Conta), Tetos de Orçamento com impacto em meses na meta, Capacidade Real de Aporte dinâmica (parcelas liberadas), Taxa de Aporte Real no Comparativo e Patrimônio & Metas sem dupla contagem."
+        },
+        {
+          "version": "0.9.0",
+          "tag": "v0.9.0",
+          "date": "2026-12-27",
+          "summary": "Carteira Diversificada & Consolidada: 9º schema portfolio.schema.json privado no Drive, posições individuais em 7 classes e 3 baldes de prazo, atualização rápida em lote, CSV simples, rebalanceamento por novos aportes (sem vendas), snapshots mensais com CDI/IPCA do Banco Central (cache 24h + fallback manual), integração com Runway (somente D+0), 4º modo de meta (Balde da Carteira), Patrimônio Total no Resumo, FIRE pré-preenchido e ajuste de contraste na tela de Login escura."
         }
       ]
     }

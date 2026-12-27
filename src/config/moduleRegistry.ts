@@ -93,12 +93,12 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     status: 'active',
     schema: 'schemas/goal.schema.json',
     description:
-      'Runway com piso configurável, alocação patrimonial sem dupla contagem, objetivos sincronizados no Drive, Simulador de Viagem e FIRE.',
+      'Runway com liquidez D+0, alocação patrimonial sem dupla contagem, Carteira Diversificada privada, objetivos sincronizados no Drive, Viagem e FIRE.',
     features: [
-      'Runway de Emergência (Padrão de Vida ou Essencial) com piso rápido 3m/6m/9m/12m',
-      'Alocação do patrimônio sem dupla contagem (Balde Manual, Conta Específica ou Excedente acima do Runway)',
-      'Objetivos sincronizados no Drive com fotos privadas, aporte rápido e rendimento % a.a.',
-      'Simulador de Viagem e Calculadora FIRE (preparado para Carteira v0.9.0 e Casa Própria v0.10.0)',
+      'Runway de Emergência (Caixa + D+0 da Carteira) com piso rápido 3m/6m/9m/12m',
+      'Carteira Diversificada com 7 classes, 3 baldes, BCB CDI/IPCA, Alvo vs Real e rebalanceamento por aportes',
+      'Objetivos sem dupla contagem (Manual, Conta, Excedente Runway ou Balde da Carteira) com fotos no Drive',
+      'Simulador de Viagem e Calculadora FIRE pré-preenchida (pronto para Casa Própria v0.10.0)',
     ],
   },
   {
@@ -203,16 +203,16 @@ export const ROADMAP_MILESTONES: RoadmapMilestone[] = [
   {
     version: 'v0.9.0',
     title: 'Carteira Diversificada',
-    summary: 'Posições e classes de ativos privadas no Drive, Alvo vs Real e rebalanceamento por novos aportes.',
+    summary: 'Posições e classes de ativos privadas no Drive, BCB CDI/IPCA, Alvo vs Real e rebalanceamento por novos aportes.',
     targetModule: 'goals',
-    state: 'next',
+    state: 'done',
   },
   {
     version: 'v0.10.0',
     title: 'Planejamento Casa Própria',
     summary: 'Meta composta em fases (Entrada, ITBI/Registro, Reforma), INCC e simulador SAC × PRICE + FGTS.',
     targetModule: 'goals',
-    state: 'upcoming',
+    state: 'next',
   },
   {
     version: 'v1.0.0',

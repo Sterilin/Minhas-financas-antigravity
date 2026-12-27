@@ -31,6 +31,7 @@ import {
   getAvailablePeriods,
   getLatestPeriod,
 } from '@/services/analytics/dashboardStats';
+import { computePortfolioSummary } from '@/services/analytics/portfolioStats';
 import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
 import type { ModuleId, ParetoScope } from '@/types/schemas';
@@ -56,10 +57,16 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
   const { settings, resolvedTheme } = useSettings();
   const {
     transactions,
+    portfolio,
     pdfFileCount,
     legacyFileCount,
     loadDevSampleData,
   } = useFinanceData();
+
+  const portfolioSummary = useMemo(
+    () => computePortfolioSummary(portfolio),
+    [portfolio],
+  );
 
   const availablePeriods = useMemo(() => getAvailablePeriods(transactions), [transactions]);
   const latestPeriod = useMemo(() => getLatestPeriod(transactions), [transactions]);
@@ -267,11 +274,24 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
       <section className="bento-top-grid" aria-label="Saldos e indicadores principais">
         <article className="glass-card hero-balance-card">
           <div>
-            <span className="hero-balance-label">Saldo Real Consolidado</span>
+            <span className="hero-balance-label">
+              {portfolioSummary.totalValue > 0
+                ? 'Patrimônio Total (Caixa + Carteira)'
+                : 'Saldo Real Consolidado'}
+            </span>
             <div className="hero-balance-value tabular-nums privacy-value" id="dash-real-balance">
-              {currencyFmt.format(stats.realBalance)}
+              {currencyFmt.format(stats.realBalance + portfolioSummary.totalValue)}
             </div>
             <p className="summary-kpi-note" style={{ marginTop: 6 }}>
+              {portfolioSummary.totalValue > 0 ? (
+                <>
+                  Caixa:{' '}
+                  <span className="privacy-value tabular-nums">
+                    {currencyFmt.format(stats.realBalance)}
+                  </span>{' '}
+                  ·{' '}
+                </>
+              ) : null}
               {stats.balanceAsOfDate
                 ? `Último saldo conhecido até ${formatDatePt(stats.balanceAsOfDate)}`
                 : 'Aguardando saldo bancário'}
@@ -293,6 +313,39 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
                 </span>
               </div>
             ))}
+            {portfolioSummary.totalValue > 0 && (
+              <button
+                id="summary-portfolio-chip"
+                type="button"
+                className="hero-bank-chip"
+                style={{
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  border: '1px solid var(--border-subtle)',
+                  background: 'var(--bg-subtle)',
+                }}
+                onClick={() => {
+                  try {
+                    sessionStorage.setItem('mf_goals_tab', 'portfolio');
+                  } catch {
+                    // ignora se sessionStorage não estiver disponível
+                  }
+                  onNavigate('goals');
+                }}
+                title="Abrir aba Carteira em Patrimônio & Metas"
+              >
+                <span className="hero-bank-name">
+                  <span
+                    className="hero-bank-dot"
+                    style={{ backgroundColor: 'var(--color-balance)' }}
+                  />
+                  Carteira Investida →
+                </span>
+                <span className="hero-bank-val tabular-nums privacy-value">
+                  {currencyFmt.format(portfolioSummary.totalValue)}
+                </span>
+              </button>
+            )}
           </div>
         </article>
 

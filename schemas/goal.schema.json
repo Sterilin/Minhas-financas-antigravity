@@ -20,12 +20,17 @@
     "trackRealBalance": { "type": "boolean" },
     "allocationMode": {
       "type": "string",
-      "enum": ["manual", "account", "runway_surplus"],
-      "description": "Define origem do valor acumulado sem dupla contagem: balde manual, conta específica ou excedente acima do piso do Runway (v0.8.0)."
+      "enum": ["manual", "account", "runway_surplus", "portfolio_bucket"],
+      "description": "Define origem do valor acumulado sem dupla contagem: balde manual, conta específica, excedente acima do piso do Runway ou balde da Carteira (v0.9.0)."
     },
     "linkedAccountId": {
       "type": "string",
       "description": "ID da conta vinculada quando allocationMode === 'account' (v0.8.0)."
+    },
+    "linkedBucket": {
+      "type": "string",
+      "enum": ["reserve", "housing", "long_term"],
+      "description": "Balde da Carteira vinculado quando allocationMode === 'portfolio_bucket' (v0.9.0)."
     },
     "notes": { "type": "string" },
     "createdAt": { "type": "string", "format": "date-time" },

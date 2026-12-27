@@ -1,4 +1,8 @@
-import { APP_VERSION, DEFAULT_SETTINGS } from '@/config/appConfig';
+import {
+  APP_VERSION,
+  DEFAULT_PORTFOLIO_STATE,
+  DEFAULT_SETTINGS,
+} from '@/config/appConfig';
 import {
   ensureAccountsFromSettings,
   mergeAccounts,
@@ -6,8 +10,13 @@ import {
   syncLegacyDriveFolders,
 } from '@/services/accounts/accountRegistry';
 import {
+  ASSET_CLASS_ORDER,
+  normalizePortfolioTargets,
+} from '@/services/analytics/portfolioStats';
+import {
   mergeGoals,
   mergeManualOverrides,
+  mergePortfolioStates,
   pruneOldGoalTombstones,
 } from '@/services/sync/syncOrchestrator';
 import type {
@@ -15,6 +24,9 @@ import type {
   FinancialAccount,
   FinancialGoal,
   ManualTransactionOverride,
+  PortfolioAsset,
+  PortfolioSnapshot,
+  PortfolioState,
   UserSettings,
 } from '@/types/schemas';
 
@@ -55,6 +67,7 @@ export interface SafeBackupPayload {
   categoryRules: CategoryRule[];
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals: FinancialGoal[];
+  portfolio?: PortfolioState;
 }
 
 export interface BackupImportPreview {
@@ -65,6 +78,7 @@ export interface BackupImportPreview {
     categoryRules: number;
     manualOverrides: number;
     goals: number;
+    portfolioAssets: number;
   };
 }
 
@@ -200,12 +214,16 @@ function sanitizeGoal(raw: unknown): FinancialGoal | null {
   if (
     g.allocationMode === 'manual' ||
     g.allocationMode === 'account' ||
-    g.allocationMode === 'runway_surplus'
+    g.allocationMode === 'runway_surplus' ||
+    g.allocationMode === 'portfolio_bucket'
   ) {
     clean.allocationMode = g.allocationMode;
   }
   if (typeof g.linkedAccountId === 'string' && g.linkedAccountId.trim()) {
     clean.linkedAccountId = g.linkedAccountId.trim();
+  }
+  if (g.linkedBucket === 'reserve' || g.linkedBucket === 'housing' || g.linkedBucket === 'long_term') {
+    clean.linkedBucket = g.linkedBucket;
   }
   if (typeof g.notes === 'string' && g.notes.trim()) clean.notes = g.notes.trim();
   if (typeof g.createdAt === 'string' && g.createdAt.trim()) clean.createdAt = g.createdAt;
@@ -319,6 +337,144 @@ function sanitizeSafeSettings(raw: unknown): SafeBackupSettings {
   };
 }
 
+const VALID_ASSET_CLASSES = new Set<string>(ASSET_CLASS_ORDER);
+const VALID_BUCKETS = new Set<string>(['reserve', 'housing', 'long_term']);
+const VALID_LIQUIDITIES = new Set<string>(['d0', 'd1', 'd30', 'maturity']);
+
+function sanitizeNumberMap(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (k.trim() && typeof v === 'number' && Number.isFinite(v)) {
+      out[k.trim()] = Math.round(v * 100) / 100;
+    }
+  }
+  return out;
+}
+
+function sanitizePortfolioAsset(raw: unknown): PortfolioAsset | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const a = raw as Partial<PortfolioAsset>;
+  const id = typeof a.id === 'string' && a.id.trim() ? a.id.trim() : '';
+  const name = typeof a.name === 'string' && a.name.trim() ? a.name.trim() : '';
+  const institution =
+    typeof a.institution === 'string' && a.institution.trim() ? a.institution.trim() : 'Corretora';
+  if (!id || !name) return null;
+
+  const assetClass = (
+    typeof a.assetClass === 'string' && VALID_ASSET_CLASSES.has(a.assetClass)
+      ? a.assetClass
+      : 'rf_pos'
+  ) as PortfolioAsset['assetClass'];
+  const bucket = (
+    typeof a.bucket === 'string' && VALID_BUCKETS.has(a.bucket) ? a.bucket : 'long_term'
+  ) as PortfolioAsset['bucket'];
+  const liquidity = (
+    typeof a.liquidity === 'string' && VALID_LIQUIDITIES.has(a.liquidity) ? a.liquidity : 'd1'
+  ) as PortfolioAsset['liquidity'];
+
+  const investedAmount =
+    typeof a.investedAmount === 'number' && Number.isFinite(a.investedAmount) && a.investedAmount >= 0
+      ? Math.round(a.investedAmount * 100) / 100
+      : 0;
+  const currentValue =
+    typeof a.currentValue === 'number' && Number.isFinite(a.currentValue) && a.currentValue >= 0
+      ? Math.round(a.currentValue * 100) / 100
+      : investedAmount;
+
+  const clean: PortfolioAsset = {
+    id,
+    name,
+    institution,
+    assetClass,
+    bucket,
+    liquidity,
+    investedAmount,
+    currentValue,
+  };
+
+  if (typeof a.maturityDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(a.maturityDate)) {
+    clean.maturityDate = a.maturityDate;
+  }
+  if (typeof a.notes === 'string' && a.notes.trim()) clean.notes = a.notes.trim();
+  if (typeof a.createdAt === 'string' && a.createdAt.trim()) clean.createdAt = a.createdAt;
+  if (typeof a.updatedAt === 'string' && a.updatedAt.trim()) clean.updatedAt = a.updatedAt;
+  if (typeof a.deletedAt === 'string' && a.deletedAt.trim()) clean.deletedAt = a.deletedAt;
+
+  return clean;
+}
+
+function sanitizePortfolioSnapshot(raw: unknown): PortfolioSnapshot | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = raw as Partial<PortfolioSnapshot>;
+  if (typeof s.month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(s.month)) return null;
+  if (typeof s.totalInvested !== 'number' || !Number.isFinite(s.totalInvested) || s.totalInvested < 0) {
+    return null;
+  }
+  if (typeof s.totalValue !== 'number' || !Number.isFinite(s.totalValue) || s.totalValue < 0) {
+    return null;
+  }
+
+  return {
+    month: s.month,
+    recordedAt:
+      typeof s.recordedAt === 'string' && s.recordedAt.trim()
+        ? s.recordedAt
+        : new Date().toISOString(),
+    totalInvested: Math.round(s.totalInvested * 100) / 100,
+    totalValue: Math.round(s.totalValue * 100) / 100,
+    byClass: sanitizeNumberMap(s.byClass),
+    byBucket: sanitizeNumberMap(s.byBucket),
+  };
+}
+
+function sanitizePortfolio(raw: unknown): PortfolioState {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      ...DEFAULT_PORTFOLIO_STATE,
+      assets: [],
+      targetAllocation: { ...DEFAULT_PORTFOLIO_STATE.targetAllocation },
+      snapshots: [],
+      benchmarks: { ...DEFAULT_PORTFOLIO_STATE.benchmarks },
+    };
+  }
+  const p = raw as Partial<PortfolioState>;
+  const assets = Array.isArray(p.assets)
+    ? p.assets.map((a) => sanitizePortfolioAsset(a)).filter((a): a is PortfolioAsset => a !== null)
+    : [];
+  const snapshots = Array.isArray(p.snapshots)
+    ? p.snapshots
+        .map((s) => sanitizePortfolioSnapshot(s))
+        .filter((s): s is PortfolioSnapshot => s !== null)
+        .sort((a, b) => a.month.localeCompare(b.month))
+    : [];
+  const b = (p.benchmarks && typeof p.benchmarks === 'object' ? p.benchmarks : {}) as Partial<
+    PortfolioState['benchmarks']
+  >;
+
+  return {
+    assets,
+    targetAllocation: normalizePortfolioTargets(p.targetAllocation ?? DEFAULT_PORTFOLIO_STATE.targetAllocation),
+    rebalanceScope: p.rebalanceScope === 'long_term' ? 'long_term' : 'all',
+    snapshots,
+    benchmarks: {
+      cdiAnnualPct:
+        typeof b.cdiAnnualPct === 'number' && Number.isFinite(b.cdiAnnualPct)
+          ? Math.max(0, Math.min(100, Math.round(b.cdiAnnualPct * 100) / 100))
+          : DEFAULT_PORTFOLIO_STATE.benchmarks.cdiAnnualPct,
+      ipcaAnnualPct:
+        typeof b.ipcaAnnualPct === 'number' && Number.isFinite(b.ipcaAnnualPct)
+          ? Math.max(-20, Math.min(100, Math.round(b.ipcaAnnualPct * 100) / 100))
+          : DEFAULT_PORTFOLIO_STATE.benchmarks.ipcaAnnualPct,
+      source: b.source === 'bcb' ? 'bcb' : 'manual',
+      ...(typeof b.fetchedAt === 'string' && b.fetchedAt.trim() ? { fetchedAt: b.fetchedAt } : {}),
+      ...(b.monthlyCdi ? { monthlyCdi: sanitizeNumberMap(b.monthlyCdi) } : {}),
+      ...(b.monthlyIpca ? { monthlyIpca: sanitizeNumberMap(b.monthlyIpca) } : {}),
+    },
+    ...(typeof p.updatedAt === 'string' && p.updatedAt.trim() ? { updatedAt: p.updatedAt } : {}),
+  };
+}
+
 /**
  * Gera um espelho seguro de `minhas-financas-sync.json` sem e-mail autorizado,
  * sem tokens OAuth, sem dados bancários sensíveis e sem extratos brutos.
@@ -328,6 +484,7 @@ export function buildSafeBackupExport(params: {
   categoryRules: CategoryRule[];
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals: FinancialGoal[];
+  portfolio?: PortfolioState;
 }): SafeBackupPayload {
   const safeSettings = sanitizeSafeSettings(params.settings);
   const categoryRules = params.categoryRules
@@ -337,6 +494,7 @@ export function buildSafeBackupExport(params: {
   const goals = pruneOldGoalTombstones(
     params.goals.map((g) => sanitizeGoal(g)).filter((g): g is FinancialGoal => g !== null),
   );
+  const portfolio = sanitizePortfolio(params.portfolio);
 
   return {
     schemaVersion: '1.0.0',
@@ -346,6 +504,7 @@ export function buildSafeBackupExport(params: {
     categoryRules,
     manualOverrides,
     goals,
+    portfolio,
   };
 }
 
@@ -384,7 +543,7 @@ export function validateAndParseBackupJson(rawText: string): BackupParseResult {
 
   if ('transactions' in root || 'parsedFiles' in root || 'rawTransactions' in root) {
     warnings.push(
-      'Dados de extratos/transações encontrados no arquivo foram ignorados (este backup importa apenas contas, preferências, regras, ajustes e metas).',
+      'Dados de extratos/transações encontrados no arquivo foram ignorados (este backup importa apenas contas, preferências, regras, ajustes, metas e carteira).',
     );
   }
 
@@ -402,6 +561,7 @@ export function validateAndParseBackupJson(rawText: string): BackupParseResult {
   const goals = Array.isArray(root.goals)
     ? root.goals.map((g) => sanitizeGoal(g)).filter((g): g is FinancialGoal => g !== null)
     : [];
+  const portfolio = root.portfolio !== undefined ? sanitizePortfolio(root.portfolio) : undefined;
 
   return {
     ok: true,
@@ -414,6 +574,7 @@ export function validateAndParseBackupJson(rawText: string): BackupParseResult {
         categoryRules,
         manualOverrides,
         goals,
+        ...(portfolio ? { portfolio } : {}),
       },
       warnings,
       counts: {
@@ -421,6 +582,7 @@ export function validateAndParseBackupJson(rawText: string): BackupParseResult {
         categoryRules: categoryRules.length,
         manualOverrides: Object.keys(manualOverrides).length,
         goals: goals.filter((g) => !g.deletedAt).length,
+        portfolioAssets: portfolio ? portfolio.assets.filter((a) => !a.deletedAt).length : 0,
       },
     },
   };
@@ -448,6 +610,7 @@ export function applyBackupToState(
     categoryRules: CategoryRule[];
     manualOverrides: Record<string, ManualTransactionOverride>;
     goals: FinancialGoal[];
+    portfolio?: PortfolioState;
   },
   incoming: SafeBackupPayload,
   mode: 'merge' | 'replace',
@@ -456,6 +619,7 @@ export function applyBackupToState(
   categoryRules: CategoryRule[];
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals: FinancialGoal[];
+  portfolio: PortfolioState;
 } {
   // Regra de segurança: allowedEmail local NUNCA é sobrescrito por backup importado
   const lockedAllowedEmail = current.settings.allowedEmail;
@@ -473,6 +637,13 @@ export function applyBackupToState(
       categoryRules: incoming.categoryRules,
       manualOverrides: incoming.manualOverrides,
       goals: incoming.goals,
+      portfolio: incoming.portfolio ?? {
+        ...DEFAULT_PORTFOLIO_STATE,
+        assets: [],
+        targetAllocation: { ...DEFAULT_PORTFOLIO_STATE.targetAllocation },
+        snapshots: [],
+        benchmarks: { ...DEFAULT_PORTFOLIO_STATE.benchmarks },
+      },
     };
   }
 
@@ -525,5 +696,6 @@ export function applyBackupToState(
     categoryRules: mergeCategoryRules(current.categoryRules, incoming.categoryRules),
     manualOverrides: mergeManualOverrides(current.manualOverrides, incoming.manualOverrides),
     goals: mergeGoals(current.goals, incoming.goals),
+    portfolio: mergePortfolioStates(current.portfolio, incoming.portfolio),
   };
 }

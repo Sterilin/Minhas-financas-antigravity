@@ -1,14 +1,17 @@
 import type {
   AllocationRuleConfig,
+  AssetClassId,
   DriveFolderConfig,
   FinancialAccount,
+  PortfolioBenchmarks,
+  PortfolioState,
   TransactionSource,
   UserSettings,
 } from '@/types/schemas';
 
-export const APP_VERSION = '0.8.0';
+export const APP_VERSION = '0.9.0';
 
-export const SCHEMA_COUNT = 8;
+export const SCHEMA_COUNT = 9;
 
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID ?? '').trim();
 
@@ -231,4 +234,28 @@ export const SOURCE_LABELS: Record<TransactionSource, string> = {
   santander_card: 'Cartão Santander',
   generic_account: 'Conta (OFX/CSV)',
   generic_card: 'Cartão (OFX/CSV)',
+};
+
+export const DEFAULT_PORTFOLIO_TARGETS: Record<AssetClassId, number> = {
+  reserve_d0: 25,
+  rf_pos: 30,
+  ipca: 20,
+  prefixado: 5,
+  fiis: 5,
+  acoes_br: 5,
+  etf_ext: 10,
+};
+
+export const DEFAULT_PORTFOLIO_BENCHMARKS: PortfolioBenchmarks = {
+  cdiAnnualPct: 13.15,
+  ipcaAnnualPct: 4.5,
+  source: 'manual',
+};
+
+export const DEFAULT_PORTFOLIO_STATE: PortfolioState = {
+  assets: [],
+  targetAllocation: { ...DEFAULT_PORTFOLIO_TARGETS },
+  rebalanceScope: 'all',
+  snapshots: [],
+  benchmarks: { ...DEFAULT_PORTFOLIO_BENCHMARKS },
 };

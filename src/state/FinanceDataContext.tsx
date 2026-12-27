@@ -8,12 +8,19 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { GOAL_IMAGES_SUBFOLDER_NAME } from '@/config/appConfig';
+import {
+  DEFAULT_PORTFOLIO_STATE,
+  GOAL_IMAGES_SUBFOLDER_NAME,
+} from '@/config/appConfig';
 import {
   ensureAccountsFromSettings,
   mergeAccounts,
   syncLegacyDriveFolders,
 } from '@/services/accounts/accountRegistry';
+import {
+  buildSnapshotFromPortfolio,
+  normalizePortfolioTargets,
+} from '@/services/analytics/portfolioStats';
 import {
   applyBackupToState,
   buildSafeBackupExport,
@@ -30,6 +37,7 @@ import {
 import { compressGoalImage } from '@/services/goals/goalImages';
 import { mergePdfAndLegacyTransactions } from '@/services/legacy/mergeSources';
 import type { ParsedPdfResult } from '@/services/pdf';
+import type { PortfolioAssetDraft } from '@/services/portfolio/portfolioCsv';
 import {
   deleteGoalImageBlob,
   loadAllParsedFiles,
@@ -45,6 +53,7 @@ import {
   getFolderIdForSource,
   mergeGoals,
   mergeManualOverrides,
+  mergePortfolioStates,
   pushSyncStateToDrive,
   syncDriveIncremental,
   uploadAndStorePdf,
@@ -53,6 +62,7 @@ import {
 import { useAuth } from '@/state/AuthContext';
 import { useSettings } from '@/state/SettingsContext';
 import type {
+  AssetClassId,
   AuditDecisionKind,
   CachedParsedFile,
   CategoryRule,
@@ -61,13 +71,24 @@ import type {
   FinancialGoal,
   InvestmentFlowOverride,
   ManualTransactionOverride,
+  PortfolioAsset,
+  PortfolioBenchmarks,
+  PortfolioState,
   RawParsedTransaction,
+  RebalanceScope,
   SyncProgress,
   SyncStatus,
   Transaction,
 } from '@/types/schemas';
 
 export type GoalUpsertInput = Omit<FinancialGoal, 'id' | 'createdAt' | 'updatedAt' | 'deletedAt'> & {
+  id?: string;
+};
+
+export type PortfolioAssetUpsertInput = Omit<
+  PortfolioAsset,
+  'id' | 'createdAt' | 'updatedAt' | 'deletedAt'
+> & {
   id?: string;
 };
 
@@ -85,6 +106,7 @@ interface FinanceDataContextValue {
   categoryRules: CategoryRule[];
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals: FinancialGoal[];
+  portfolio: PortfolioState;
   syncStatus: SyncStatus;
   syncProgress: SyncProgress;
   syncErrors: SyncErrorItem[];
@@ -118,6 +140,17 @@ interface FinanceDataContextValue {
   ) => Promise<FinancialGoal>;
   addGoalContribution: (goalId: string, amount: number) => void;
   deleteGoal: (goalId: string) => Promise<void>;
+  savePortfolioAsset: (input: PortfolioAssetUpsertInput) => PortfolioAsset;
+  deletePortfolioAsset: (assetId: string) => void;
+  batchUpdatePortfolioAssets: (
+    updates: Array<{ id: string; investedAmount: number; currentValue: number }>,
+    alsoRecordSnapshot?: boolean,
+  ) => void;
+  recordPortfolioSnapshot: (yearMonth?: string) => void;
+  setPortfolioTargetAllocation: (targets: Record<AssetClassId, number>) => void;
+  setPortfolioRebalanceScope: (scope: RebalanceScope) => void;
+  setPortfolioBenchmarks: (benchmarks: PortfolioBenchmarks) => void;
+  importPortfolioAssets: (drafts: PortfolioAssetDraft[], mode: 'append' | 'replace') => void;
   loadDevSampleData: () => void;
 }
 
@@ -383,6 +416,121 @@ function createDevSampleGoals(): FinancialGoal[] {
   ];
 }
 
+function createDevSamplePortfolio(): PortfolioState {
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const matDate = new Date(now.getTime() + 48 * 86_400_000);
+  const maturitySoon = `${matDate.getFullYear()}-${String(matDate.getMonth() + 1).padStart(2, '0')}-${String(matDate.getDate()).padStart(2, '0')}`;
+
+  const assets: PortfolioAsset[] = [
+    {
+      id: 'dev_asset_selic',
+      name: 'Tesouro Selic Exemplo',
+      institution: 'Corretora Demo',
+      assetClass: 'reserve_d0',
+      bucket: 'reserve',
+      liquidity: 'd0',
+      investedAmount: 18000,
+      currentValue: 19620,
+      notes: 'Reserva líquida de emergência com resgate imediato (D+0).',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'dev_asset_cdb',
+      name: 'CDB 105% CDI Exemplo',
+      institution: 'Banco Demo',
+      assetClass: 'rf_pos',
+      bucket: 'housing',
+      liquidity: 'maturity',
+      maturityDate: maturitySoon,
+      investedAmount: 24000,
+      currentValue: 26340,
+      notes: 'Entrada da casa própria — vencimento próximo para testar alerta.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'dev_asset_ipca',
+      name: 'Tesouro IPCA+ Exemplo',
+      institution: 'Corretora Demo',
+      assetClass: 'ipca',
+      bucket: 'housing',
+      liquidity: 'd1',
+      investedAmount: 15000,
+      currentValue: 16480,
+      notes: 'Proteção contra inflação para horizonte de médio prazo.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'dev_asset_fii',
+      name: 'FII Tijolo Exemplo',
+      institution: 'Corretora Demo',
+      assetClass: 'fiis',
+      bucket: 'long_term',
+      liquidity: 'd1',
+      investedAmount: 8500,
+      currentValue: 9120,
+      notes: 'Geração de renda passiva mensal.',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'dev_asset_etf',
+      name: 'ETF Global Exemplo',
+      institution: 'Corretora Global',
+      assetClass: 'etf_ext',
+      bucket: 'long_term',
+      liquidity: 'd1',
+      investedAmount: 11000,
+      currentValue: 12650,
+      notes: 'Diversificação internacional para longo prazo (FIRE).',
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+
+  const snapshots = [
+    { month: '2026-05', totalInvested: 65000, totalValue: 68200 },
+    { month: '2026-06', totalInvested: 67500, totalValue: 71350 },
+    { month: '2026-07', totalInvested: 70000, totalValue: 74900 },
+    { month: '2026-08', totalInvested: 72200, totalValue: 77820 },
+    { month: '2026-09', totalInvested: 74500, totalValue: 81180 },
+    { month: '2026-10', totalInvested: 76500, totalValue: 84210 },
+  ].map((s) => ({
+    month: s.month,
+    recordedAt: nowIso,
+    totalInvested: s.totalInvested,
+    totalValue: s.totalValue,
+    byClass: {
+      reserve_d0: Math.round(s.totalValue * 0.23),
+      rf_pos: Math.round(s.totalValue * 0.31),
+      ipca: Math.round(s.totalValue * 0.20),
+      fiis: Math.round(s.totalValue * 0.11),
+      etf_ext: Math.round(s.totalValue * 0.15),
+    },
+    byBucket: {
+      reserve: Math.round(s.totalValue * 0.23),
+      housing: Math.round(s.totalValue * 0.51),
+      long_term: Math.round(s.totalValue * 0.26),
+    },
+  }));
+
+  return {
+    assets,
+    targetAllocation: { ...DEFAULT_PORTFOLIO_STATE.targetAllocation },
+    rebalanceScope: 'all',
+    snapshots,
+    benchmarks: {
+      cdiAnnualPct: 10.9,
+      ipcaAnnualPct: 4.5,
+      source: 'manual',
+    },
+    updatedAt: nowIso,
+  };
+}
+
 export function FinanceDataProvider({ children }: { children: ReactNode }) {
   const { status: authStatus, accessToken, user, isDevPreview } = useAuth();
   const { settings, replaceSettings } = useSettings();
@@ -391,6 +539,13 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
   const [categoryRules, setCategoryRules] = useState<CategoryRule[]>(DEFAULT_CATEGORY_RULES);
   const [manualOverrides, setManualOverrides] = useState<Record<string, ManualTransactionOverride>>({});
   const [allGoals, setAllGoals] = useState<FinancialGoal[]>([]);
+  const [portfolioState, setPortfolioState] = useState<PortfolioState>(() => ({
+    ...DEFAULT_PORTFOLIO_STATE,
+    assets: [],
+    targetAllocation: { ...DEFAULT_PORTFOLIO_STATE.targetAllocation },
+    snapshots: [],
+    benchmarks: { ...DEFAULT_PORTFOLIO_STATE.benchmarks },
+  }));
   const [goalImagesFolderId, setGoalImagesFolderId] = useState<string | null>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [syncFolderId, setSyncFolderId] = useState<string | null>(null);
@@ -409,6 +564,8 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
   parsedFilesRef.current = parsedFiles;
   const allGoalsRef = useRef<FinancialGoal[]>([]);
   allGoalsRef.current = allGoals;
+  const portfolioRef = useRef<PortfolioState>(portfolioState);
+  portfolioRef.current = portfolioState;
 
   // 1. Hidrata cache local (IndexedDB) ao montar
   useEffect(() => {
@@ -421,6 +578,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         setCategoryRules(meta.categoryRules);
         setManualOverrides(meta.manualOverrides);
         setAllGoals(meta.goals ?? []);
+        setPortfolioState(meta.portfolio ?? DEFAULT_PORTFOLIO_STATE);
         setGoalImagesFolderId(meta.goalImagesFolderId ?? null);
         setLastSyncedAt(meta.lastSyncedAt);
         setSyncFolderId(meta.syncFolderId);
@@ -461,6 +619,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       categoryRules,
       manualOverrides,
       goals: allGoals,
+      portfolio: portfolioState,
       goalImagesFolderId,
       lastSyncedAt,
       syncFolderId,
@@ -472,6 +631,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     categoryRules,
     manualOverrides,
     allGoals,
+    portfolioState,
     goalImagesFolderId,
     lastSyncedAt,
     syncFolderId,
@@ -479,7 +639,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     backupUpdatedAt,
   ]);
 
-  // 3. Sincronização incremental com Google Drive (PDFs/OFX/CSV + Planilha Histórico Legado + Metas + Contas)
+  // 3. Sincronização incremental com Google Drive (PDFs/OFX/CSV + Planilha Histórico Legado + Metas + Carteira + Contas)
   const syncDrive = useCallback(
     async (options?: { forceReprocess?: boolean }) => {
       if (!accessToken || isDevPreview || syncInFlightRef.current) return;
@@ -505,12 +665,17 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         setSyncErrors(result.errors);
 
         if (result.remoteState) {
-          // Sempre mescla ajustes manuais e metas com segurança (por updatedAt/deletedAt)
+          // Sempre mescla ajustes manuais, metas e carteira com segurança (por updatedAt/deletedAt)
           setManualOverrides((prev) =>
             mergeManualOverrides(prev, result.remoteState?.manualOverrides ?? {}),
           );
           if (Array.isArray(result.remoteState.goals)) {
             setAllGoals((prev) => mergeGoals(prev, result.remoteState?.goals ?? []));
+          }
+          if (result.remoteState.portfolio) {
+            setPortfolioState((prev) =>
+              mergePortfolioStates(prev, result.remoteState?.portfolio),
+            );
           }
 
           if (result.remoteIsNewer) {
@@ -579,7 +744,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     }
   }, [isCacheReady, authStatus, accessToken, isDevPreview, syncDrive]);
 
-  // 5. Push com debounce de configurações/contas/regras/ajustes/metas para minhas-financas-sync.json
+  // 5. Push com debounce de configurações/contas/regras/ajustes/metas/carteira para minhas-financas-sync.json
   useEffect(() => {
     if (
       !isCacheReady ||
@@ -600,6 +765,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         syncFolderId,
         syncFileId,
         allGoals,
+        portfolioState,
       )
         .then((res) => {
           setSyncFolderId(res.syncFolderId);
@@ -622,6 +788,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     categoryRules,
     manualOverrides,
     allGoals,
+    portfolioState,
     syncFolderId,
     syncFileId,
   ]);
@@ -717,6 +884,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
         categoryRules,
         manualOverrides,
         goals: allGoalsRef.current,
+        portfolio: portfolioRef.current,
       }),
     [settings, categoryRules, manualOverrides],
   );
@@ -729,6 +897,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
           categoryRules,
           manualOverrides,
           goals: allGoalsRef.current,
+          portfolio: portfolioRef.current,
         },
         payload,
         mode,
@@ -739,6 +908,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       setCategoryRules(next.categoryRules);
       setManualOverrides(next.manualOverrides);
       setAllGoals(next.goals);
+      setPortfolioState(next.portfolio);
     },
     [settings, categoryRules, manualOverrides, replaceSettings],
   );
@@ -749,6 +919,9 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     const sample = createDevFixtureFiles();
     setParsedFiles(sample);
     setAllGoals((prev) => (prev.length > 0 ? prev : createDevSampleGoals()));
+    setPortfolioState((prev) =>
+      prev.assets.some((a) => !a.deletedAt) ? prev : createDevSamplePortfolio(),
+    );
     setLastSyncedAt(new Date().toISOString());
   }, []);
 
@@ -940,6 +1113,10 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
           allocationMode === 'account' && input.linkedAccountId?.trim()
             ? input.linkedAccountId.trim()
             : undefined,
+        linkedBucket:
+          allocationMode === 'portfolio_bucket' && input.linkedBucket
+            ? input.linkedBucket
+            : undefined,
         notes: input.notes?.trim() || undefined,
         createdAt: existing?.createdAt ?? now,
         updatedAt: now,
@@ -993,6 +1170,170 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     [trashOldGoalImageIfAny],
   );
 
+  const upsertSnapshot = (
+    snapshots: PortfolioState['snapshots'],
+    snapshot: PortfolioState['snapshots'][number],
+  ) =>
+    [...snapshots.filter((s) => s.month !== snapshot.month), snapshot].sort((a, b) =>
+      a.month.localeCompare(b.month),
+    );
+
+  const savePortfolioAsset = useCallback((input: PortfolioAssetUpsertInput): PortfolioAsset => {
+    const now = new Date().toISOString();
+    const existing = input.id
+      ? portfolioRef.current.assets.find((a) => a.id === input.id)
+      : undefined;
+    const id =
+      existing?.id ??
+      input.id ??
+      `asset_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+    const saved: PortfolioAsset = {
+      id,
+      name: input.name.trim(),
+      institution: input.institution.trim() || 'Corretora',
+      assetClass: input.assetClass,
+      bucket: input.bucket,
+      liquidity: input.liquidity,
+      maturityDate: input.maturityDate?.trim() || undefined,
+      investedAmount: Math.max(0, Math.round(Number(input.investedAmount || 0) * 100) / 100),
+      currentValue: Math.max(0, Math.round(Number(input.currentValue || 0) * 100) / 100),
+      notes: input.notes?.trim() || undefined,
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    };
+
+    isDirtyRef.current = true;
+    setPortfolioState((prev) => {
+      const exists = prev.assets.some((a) => a.id === saved.id);
+      return {
+        ...prev,
+        assets: exists
+          ? prev.assets.map((a) => (a.id === saved.id ? saved : a))
+          : [...prev.assets, saved],
+        updatedAt: now,
+      };
+    });
+    return saved;
+  }, []);
+
+  const deletePortfolioAsset = useCallback((assetId: string) => {
+    const now = new Date().toISOString();
+    isDirtyRef.current = true;
+    setPortfolioState((prev) => ({
+      ...prev,
+      assets: prev.assets.map((a) =>
+        a.id === assetId ? { ...a, deletedAt: now, updatedAt: now } : a,
+      ),
+      updatedAt: now,
+    }));
+  }, []);
+
+  const batchUpdatePortfolioAssets = useCallback(
+    (
+      updates: Array<{ id: string; investedAmount: number; currentValue: number }>,
+      alsoRecordSnapshot = true,
+    ) => {
+      const now = new Date().toISOString();
+      const map = new Map(updates.map((u) => [u.id, u]));
+      isDirtyRef.current = true;
+      setPortfolioState((prev) => {
+        const nextAssets = prev.assets.map((a) => {
+          const upd = map.get(a.id);
+          if (!upd) return a;
+          return {
+            ...a,
+            investedAmount: Math.max(0, Math.round(Number(upd.investedAmount || 0) * 100) / 100),
+            currentValue: Math.max(0, Math.round(Number(upd.currentValue || 0) * 100) / 100),
+            updatedAt: now,
+          };
+        });
+        const draft: PortfolioState = { ...prev, assets: nextAssets, updatedAt: now };
+        if (!alsoRecordSnapshot) return draft;
+        const snap = buildSnapshotFromPortfolio(draft);
+        return {
+          ...draft,
+          snapshots: upsertSnapshot(prev.snapshots, snap),
+        };
+      });
+    },
+    [],
+  );
+
+  const recordPortfolioSnapshot = useCallback((yearMonth?: string) => {
+    const now = new Date().toISOString();
+    isDirtyRef.current = true;
+    setPortfolioState((prev) => {
+      const snap = buildSnapshotFromPortfolio(prev, yearMonth);
+      return {
+        ...prev,
+        snapshots: upsertSnapshot(prev.snapshots, snap),
+        updatedAt: now,
+      };
+    });
+  }, []);
+
+  const setPortfolioTargetAllocation = useCallback((targets: Record<AssetClassId, number>) => {
+    const now = new Date().toISOString();
+    isDirtyRef.current = true;
+    setPortfolioState((prev) => ({
+      ...prev,
+      targetAllocation: normalizePortfolioTargets(targets),
+      updatedAt: now,
+    }));
+  }, []);
+
+  const setPortfolioRebalanceScope = useCallback((scope: RebalanceScope) => {
+    const now = new Date().toISOString();
+    isDirtyRef.current = true;
+    setPortfolioState((prev) => ({
+      ...prev,
+      rebalanceScope: scope,
+      updatedAt: now,
+    }));
+  }, []);
+
+  const setPortfolioBenchmarks = useCallback((benchmarks: PortfolioBenchmarks) => {
+    const now = new Date().toISOString();
+    isDirtyRef.current = true;
+    setPortfolioState((prev) => ({
+      ...prev,
+      benchmarks,
+      updatedAt: now,
+    }));
+  }, []);
+
+  const importPortfolioAssets = useCallback(
+    (drafts: PortfolioAssetDraft[], mode: 'append' | 'replace') => {
+      if (drafts.length === 0) return;
+      const now = new Date().toISOString();
+      const imported: PortfolioAsset[] = drafts.map((d, idx) => ({
+        id: `asset_csv_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+        ...d,
+        createdAt: now,
+        updatedAt: now,
+      }));
+      isDirtyRef.current = true;
+      setPortfolioState((prev) => {
+        const nextAssets =
+          mode === 'replace'
+            ? [
+                ...prev.assets
+                  .filter((a) => !a.deletedAt)
+                  .map((a) => ({ ...a, deletedAt: now, updatedAt: now })),
+                ...imported,
+              ]
+            : [...prev.assets, ...imported];
+        return {
+          ...prev,
+          assets: nextAssets,
+          updatedAt: now,
+        };
+      });
+    },
+    [],
+  );
+
   const activeGoals = useMemo(
     () => allGoals.filter((g) => !g.deletedAt),
     [allGoals],
@@ -1035,6 +1376,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       categoryRules,
       manualOverrides,
       goals: activeGoals,
+      portfolio: portfolioState,
       syncStatus,
       syncProgress,
       syncErrors,
@@ -1057,6 +1399,14 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       saveGoal,
       addGoalContribution,
       deleteGoal,
+      savePortfolioAsset,
+      deletePortfolioAsset,
+      batchUpdatePortfolioAssets,
+      recordPortfolioSnapshot,
+      setPortfolioTargetAllocation,
+      setPortfolioRebalanceScope,
+      setPortfolioBenchmarks,
+      importPortfolioAssets,
       loadDevSampleData,
     }),
     [
@@ -1068,6 +1418,7 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       categoryRules,
       manualOverrides,
       activeGoals,
+      portfolioState,
       syncStatus,
       syncProgress,
       syncErrors,
@@ -1090,6 +1441,14 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       saveGoal,
       addGoalContribution,
       deleteGoal,
+      savePortfolioAsset,
+      deletePortfolioAsset,
+      batchUpdatePortfolioAssets,
+      recordPortfolioSnapshot,
+      setPortfolioTargetAllocation,
+      setPortfolioRebalanceScope,
+      setPortfolioBenchmarks,
+      importPortfolioAssets,
       loadDevSampleData,
     ],
   );

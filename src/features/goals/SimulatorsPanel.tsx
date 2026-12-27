@@ -14,10 +14,15 @@ const currencyFmt = new Intl.NumberFormat('pt-BR', {
 
 interface SimulatorsPanelProps {
   runway: RunwayStats;
+  portfolioTotalValue?: number;
   onCreateGoalFromSim: (prefill: Partial<GoalUpsertInput>) => void;
 }
 
-export function SimulatorsPanel({ runway, onCreateGoalFromSim }: SimulatorsPanelProps) {
+export function SimulatorsPanel({
+  runway,
+  portfolioTotalValue = 0,
+  onCreateGoalFromSim,
+}: SimulatorsPanelProps) {
   // Simulador de Viagem
   const [days, setDays] = useState(5);
   const [people, setPeople] = useState(2);
@@ -33,15 +38,19 @@ export function SimulatorsPanel({ runway, onCreateGoalFromSim }: SimulatorsPanel
   const [travelMonths, setTravelMonths] = useState(8);
   const [copied, setCopied] = useState(false);
 
-  // Calculadora FIRE (pré-preenchida com dados reais editáveis)
+  // Calculadora FIRE (pré-preenchida com dados reais editáveis; prioriza total da Carteira)
   const initialFireExpense = runway.avgExpense6m > 0 ? Math.round(runway.avgExpense6m) : 5000;
   const initialFireContrib =
     runway.avgIncome3m > runway.avgExpense6m
       ? Math.round(runway.avgIncome3m - runway.avgExpense6m)
       : 1500;
+  const initialFireCurrent =
+    portfolioTotalValue > 0
+      ? Math.round(portfolioTotalValue)
+      : Math.max(0, Math.round(runway.realBalance));
 
   const [fireExpenses, setFireExpenses] = useState(initialFireExpense);
-  const [fireCurrent, setFireCurrent] = useState(Math.max(0, Math.round(runway.realBalance)));
+  const [fireCurrent, setFireCurrent] = useState(initialFireCurrent);
   const [fireMonthly, setFireMonthly] = useState(Math.max(0, initialFireContrib));
   const [fireSwr, setFireSwr] = useState(4);
   const [fireReturn, setFireReturn] = useState(6);

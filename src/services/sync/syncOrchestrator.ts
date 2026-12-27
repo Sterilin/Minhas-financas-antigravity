@@ -1,3 +1,4 @@
+import { DEFAULT_PORTFOLIO_STATE } from '@/config/appConfig';
 import {
   defaultSourceForAccount,
   ensureAccountsFromSettings,
@@ -27,6 +28,9 @@ import type {
   FinancialAccount,
   FinancialGoal,
   ManualTransactionOverride,
+  PortfolioAsset,
+  PortfolioSnapshot,
+  PortfolioState,
   SyncProgress,
   SyncStateFile,
   TransactionSource,
@@ -107,6 +111,59 @@ export function pruneOldGoalTombstones(
     const deletedMs = Date.parse(g.deletedAt);
     return Number.isNaN(deletedMs) || deletedMs >= cutoffMs;
   });
+}
+
+export function mergePortfolioStates(
+  local: PortfolioState | undefined,
+  remote: PortfolioState | undefined,
+  maxAgeDays = 90,
+): PortfolioState {
+  const l = local ?? DEFAULT_PORTFOLIO_STATE;
+  if (!remote) return l;
+
+  const assetMap = new Map<string, PortfolioAsset>();
+  const getAssetTs = (a: PortfolioAsset) => a.updatedAt ?? a.createdAt ?? '';
+  for (const a of l.assets) assetMap.set(a.id, a);
+  for (const ra of remote.assets) {
+    const existing = assetMap.get(ra.id);
+    if (!existing || getAssetTs(ra) >= getAssetTs(existing)) {
+      assetMap.set(ra.id, ra);
+    }
+  }
+
+  const cutoffMs = Date.now() - maxAgeDays * 86_400_000;
+  const mergedAssets = Array.from(assetMap.values())
+    .filter((a) => {
+      if (!a.deletedAt) return true;
+      const ms = Date.parse(a.deletedAt);
+      return Number.isNaN(ms) || ms >= cutoffMs;
+    })
+    .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
+
+  const snapMap = new Map<string, PortfolioSnapshot>();
+  for (const s of l.snapshots) snapMap.set(s.month, s);
+  for (const rs of remote.snapshots) {
+    const existing = snapMap.get(rs.month);
+    if (!existing || rs.recordedAt >= existing.recordedAt) {
+      snapMap.set(rs.month, rs);
+    }
+  }
+  const mergedSnapshots = Array.from(snapMap.values()).sort((a, b) =>
+    a.month.localeCompare(b.month),
+  );
+
+  const remoteIsNewer = (remote.updatedAt ?? '') >= (l.updatedAt ?? '');
+  return {
+    assets: mergedAssets,
+    targetAllocation: remoteIsNewer ? remote.targetAllocation : l.targetAllocation,
+    rebalanceScope: remoteIsNewer ? remote.rebalanceScope : l.rebalanceScope,
+    snapshots: mergedSnapshots,
+    benchmarks:
+      (remote.benchmarks.fetchedAt ?? '') >= (l.benchmarks.fetchedAt ?? '') && remoteIsNewer
+        ? remote.benchmarks
+        : l.benchmarks,
+    updatedAt: remoteIsNewer ? remote.updatedAt : l.updatedAt,
+  };
 }
 
 export interface IncrementalSyncResult {
@@ -493,6 +550,7 @@ export async function pushSyncStateToDrive(
   syncFolderId: string | null,
   syncFileId: string | null,
   goals: FinancialGoal[] = [],
+  portfolio?: PortfolioState,
 ): Promise<{ syncFolderId: string; syncFileId: string; updatedAt: string }> {
   const folderId =
     syncFolderId ?? (await findOrCreateSyncFolder(accessToken, settings.syncFolderName));
@@ -504,6 +562,7 @@ export async function pushSyncStateToDrive(
     categoryRules,
     manualOverrides,
     goals: pruneOldGoalTombstones(goals),
+    portfolio,
   };
   const fileId = await writeSyncStateFile(accessToken, folderId, syncFileId, payload);
   return { syncFolderId: folderId, syncFileId: fileId, updatedAt };

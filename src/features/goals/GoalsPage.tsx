@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  Briefcase,
   Check,
   Edit3,
   Flame,
@@ -13,6 +14,7 @@ import {
 } from 'lucide-react';
 import { GoalCoverImage } from '@/features/goals/GoalCoverImage';
 import { GoalFormModal } from '@/features/goals/GoalFormModal';
+import { PortfolioTab } from '@/features/goals/PortfolioTab';
 import { SimulatorsPanel } from '@/features/goals/SimulatorsPanel';
 import {
   computeContributionCapacity,
@@ -25,13 +27,17 @@ import {
   type RunwayMode,
   type RunwayStatus,
 } from '@/services/analytics/goalStats';
+import {
+  computePortfolioSummary,
+  PORTFOLIO_BUCKET_LABELS,
+} from '@/services/analytics/portfolioStats';
 import { useFinanceData, type GoalUpsertInput } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
 import type { FinancialGoal, GoalPriority, ModuleId } from '@/types/schemas';
 import '@/features/reports/AllocationAndBudgetTab.css';
 import '@/features/goals/GoalsPage.css';
 
-type GoalsMainTab = 'list' | 'simulators';
+type GoalsMainTab = 'list' | 'portfolio' | 'simulators';
 type PriorityFilter = 'all' | GoalPriority;
 
 interface GoalsPageProps {
@@ -74,6 +80,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
   const {
     transactions,
     goals,
+    portfolio,
     saveGoal,
     addGoalContribution,
     deleteGoal,
@@ -83,6 +90,18 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
   const [runwayMode, setRunwayMode] = useState<RunwayMode>('lifestyle');
   const [activeTab, setActiveTab] = useState<GoalsMainTab>('list');
   const [priorityFilter, setPriorityFilter] = useState<PriorityFilter>('all');
+
+  useEffect(() => {
+    try {
+      const requested = sessionStorage.getItem('mf_goals_tab');
+      if (requested === 'list' || requested === 'portfolio' || requested === 'simulators') {
+        setActiveTab(requested);
+        sessionStorage.removeItem('mf_goals_tab');
+      }
+    } catch {
+      // ignora se sessionStorage não estiver disponível
+    }
+  }, []);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGoal, setEditingGoal] = useState<FinancialGoal | null>(null);
@@ -95,9 +114,14 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
 
   const allocCfg = useMemo(() => getEffectiveAllocationConfig(settings), [settings]);
 
+  const portfolioSummary = useMemo(
+    () => computePortfolioSummary(portfolio),
+    [portfolio],
+  );
+
   const runway = useMemo(
-    () => computeRunwayStats(transactions, settings, runwayMode),
-    [transactions, settings, runwayMode],
+    () => computeRunwayStats(transactions, settings, runwayMode, portfolioSummary.liquidD0Total),
+    [transactions, settings, runwayMode, portfolioSummary.liquidD0Total],
   );
 
   const wealthSummary = useMemo(
@@ -106,8 +130,9 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
         goals,
         runway,
         runwayTargetMonths: allocCfg.runwayTargetMonths,
+        portfolioBucketTotals: portfolioSummary.bucketTotals,
       }),
-    [goals, runway, allocCfg.runwayTargetMonths],
+    [goals, runway, allocCfg.runwayTargetMonths, portfolioSummary.bucketTotals],
   );
 
   const capacity = useMemo(
@@ -189,14 +214,14 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
         <div>
           <span className="glass-pill">
             <Target size={13} />
-            <span>Patrimônio &amp; Metas · v0.8.0</span>
+            <span>Patrimônio &amp; Metas · v0.9.0</span>
           </span>
           <h1 className="page-title" style={{ marginTop: 10 }}>
             Patrimônio &amp; Metas
           </h1>
           <p className="page-subtitle">
-            Proteja sua reserva de emergência sem dupla contagem, acompanhe sua capacidade real de
-            aporte e gerencie objetivos sincronizados no Drive (pronto para Carteira e Casa Própria).
+            Proteja sua reserva de emergência sem dupla contagem, gerencie sua Carteira
+            Diversificada privada e acompanhe objetivos sincronizados no Drive.
           </p>
         </div>
 
@@ -322,10 +347,19 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
 
         <div className="runway-footer-grid">
           <div className="runway-stat-box">
-            <span className="section-caption">Saldo Real Consolidado (Contas ativas)</span>
+            <span className="section-caption">
+              {runway.portfolioLiquidD0 > 0
+                ? 'Saldo Real + D+0 da Carteira'
+                : 'Saldo Real Consolidado (Contas ativas)'}
+            </span>
             <strong id="goal-total-balance" className="runway-stat-val tabular-nums privacy-value">
               {currencyFmt.format(runway.realBalance)}
             </strong>
+            {runway.portfolioLiquidD0 > 0 && (
+              <span className="section-caption tabular-nums">
+                Caixa {currencyFmt.format(runway.cashBalance)} + D+0 {currencyFmt.format(runway.portfolioLiquidD0)}
+              </span>
+            )}
           </div>
           <div className="runway-stat-box">
             <span className="section-caption">
@@ -354,7 +388,10 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
             </h2>
             <p className="section-caption">
               Cada real aparece uma única vez entre Reserva Protegida ({wealthSummary.runwayTargetMonths}m),
-              Metas alocadas e Saldo livre para novos objetivos.
+              Metas alocadas no caixa e Saldo livre para novos objetivos.
+              {wealthSummary.totalAllocatedFromPortfolio > 0
+                ? ` Metas ligadas a baldes da Carteira (${currencyFmt.format(wealthSummary.totalAllocatedFromPortfolio)}) não descontam do caixa.`
+                : ''}
             </p>
           </div>
           <span
@@ -379,9 +416,9 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
           <div
             className="alloc-bar-seg alloc-bar-essentials"
             style={{
-              width: `${runway.realBalance > 0 ? Math.min(100, (wealthSummary.totalAllocatedToGoals / runway.realBalance) * 100) : 0}%`,
+              width: `${runway.realBalance > 0 ? Math.min(100, (wealthSummary.totalAllocatedFromCash / runway.realBalance) * 100) : 0}%`,
             }}
-            title={`Alocado em metas: ${currencyFmt.format(wealthSummary.totalAllocatedToGoals)}`}
+            title={`Alocado em metas (caixa): ${currencyFmt.format(wealthSummary.totalAllocatedFromCash)}`}
           />
           <div
             className="alloc-bar-seg alloc-bar-idle"
@@ -446,9 +483,9 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
         ))}
       </section>
 
-      {/* Navegação em 2 abas segmentadas */}
+      {/* Navegação em 3 abas segmentadas */}
       <div className="goals-main-tabs">
-        <div className="goals-segmented" role="tablist" aria-label="Seções de Metas">
+        <div className="goals-segmented" role="tablist" aria-label="Seções de Patrimônio e Metas" style={{ flexWrap: 'wrap' }}>
           <button
             id="goals-tab-list"
             type="button"
@@ -458,8 +495,20 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
             className="goals-segmented-btn"
             onClick={() => setActiveTab('list')}
           >
-            <Target size={14} />
+            <Target size={14} style={{ flexShrink: 0 }} />
             <span>Objetivos ({goals.length})</span>
+          </button>
+          <button
+            id="goals-tab-portfolio"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'portfolio'}
+            aria-pressed={activeTab === 'portfolio'}
+            className="goals-segmented-btn"
+            onClick={() => setActiveTab('portfolio')}
+          >
+            <Briefcase size={14} style={{ flexShrink: 0 }} />
+            <span>Carteira ({portfolioSummary.activeAssets.length})</span>
           </button>
           <button
             id="goals-tab-simulators"
@@ -470,7 +519,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
             className="goals-segmented-btn"
             onClick={() => setActiveTab('simulators')}
           >
-            <Flame size={14} />
+            <Flame size={14} style={{ flexShrink: 0 }} />
             <span>Simuladores</span>
           </button>
         </div>
@@ -596,6 +645,11 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
                             {allocMode === 'account' && (
                               <span className="glass-pill glass-pill-balance">
                                 Conta: {linkedAccName}
+                              </span>
+                            )}
+                            {allocMode === 'portfolio_bucket' && (
+                              <span className="glass-pill glass-pill-balance">
+                                Balde: {PORTFOLIO_BUCKET_LABELS[goal.linkedBucket ?? 'housing']}
                               </span>
                             )}
                             {proj.isCompleted && (
@@ -783,9 +837,15 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
             </div>
           )}
         </>
+      ) : activeTab === 'portfolio' ? (
+        <PortfolioTab
+          summary={portfolioSummary}
+          suggestedContribution={capacity.baseMonthlySurplus}
+        />
       ) : (
         <SimulatorsPanel
           runway={runway}
+          portfolioTotalValue={portfolioSummary.totalValue}
           onCreateGoalFromSim={(prefill) => openNewGoalModal(prefill)}
         />
       )}
@@ -797,6 +857,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
         realBalance={runway.realBalance}
         surplusAboveRunway={wealthSummary.surplusAboveRunway}
         accountBalances={runway.accountBalances}
+        portfolioBucketTotals={portfolioSummary.bucketTotals}
         onClose={() => {
           setIsModalOpen(false);
           setEditingGoal(null);
