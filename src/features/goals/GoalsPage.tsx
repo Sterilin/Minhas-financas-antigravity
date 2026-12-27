@@ -4,6 +4,7 @@ import {
   Check,
   Edit3,
   Flame,
+  Home,
   Plus,
   PlusCircle,
   ShieldCheck,
@@ -14,6 +15,7 @@ import {
 } from 'lucide-react';
 import { GoalCoverImage } from '@/features/goals/GoalCoverImage';
 import { GoalFormModal } from '@/features/goals/GoalFormModal';
+import { HomePlanTab } from '@/features/goals/HomePlanTab';
 import { PortfolioTab } from '@/features/goals/PortfolioTab';
 import { SimulatorsPanel } from '@/features/goals/SimulatorsPanel';
 import {
@@ -37,7 +39,7 @@ import type { FinancialGoal, GoalPriority, ModuleId } from '@/types/schemas';
 import '@/features/reports/AllocationAndBudgetTab.css';
 import '@/features/goals/GoalsPage.css';
 
-type GoalsMainTab = 'list' | 'portfolio' | 'simulators';
+type GoalsMainTab = 'list' | 'portfolio' | 'home' | 'simulators';
 type PriorityFilter = 'all' | GoalPriority;
 
 interface GoalsPageProps {
@@ -81,6 +83,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
     transactions,
     goals,
     portfolio,
+    homePlan,
     saveGoal,
     addGoalContribution,
     deleteGoal,
@@ -94,7 +97,12 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
   useEffect(() => {
     try {
       const requested = sessionStorage.getItem('mf_goals_tab');
-      if (requested === 'list' || requested === 'portfolio' || requested === 'simulators') {
+      if (
+        requested === 'list' ||
+        requested === 'portfolio' ||
+        requested === 'home' ||
+        requested === 'simulators'
+      ) {
         setActiveTab(requested);
         sessionStorage.removeItem('mf_goals_tab');
       }
@@ -214,14 +222,14 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
         <div>
           <span className="glass-pill">
             <Target size={13} />
-            <span>Patrimônio &amp; Metas · v0.9.0</span>
+            <span>Patrimônio &amp; Metas · v0.10.0</span>
           </span>
           <h1 className="page-title" style={{ marginTop: 10 }}>
             Patrimônio &amp; Metas
           </h1>
           <p className="page-subtitle">
             Proteja sua reserva de emergência sem dupla contagem, gerencie sua Carteira
-            Diversificada privada e acompanhe objetivos sincronizados no Drive.
+            Diversificada, planeje sua Casa Própria e acompanhe objetivos no Drive.
           </p>
         </div>
 
@@ -483,7 +491,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
         ))}
       </section>
 
-      {/* Navegação em 3 abas segmentadas */}
+      {/* Navegação em 4 abas segmentadas */}
       <div className="goals-main-tabs">
         <div className="goals-segmented" role="tablist" aria-label="Seções de Patrimônio e Metas" style={{ flexWrap: 'wrap' }}>
           <button
@@ -509,6 +517,18 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
           >
             <Briefcase size={14} style={{ flexShrink: 0 }} />
             <span>Carteira ({portfolioSummary.activeAssets.length})</span>
+          </button>
+          <button
+            id="goals-tab-home"
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'home'}
+            aria-pressed={activeTab === 'home'}
+            className="goals-segmented-btn"
+            onClick={() => setActiveTab('home')}
+          >
+            <Home size={14} style={{ flexShrink: 0 }} />
+            <span>Casa Própria ({homePlan.scenarios.filter((s) => !s.deletedAt).length})</span>
           </button>
           <button
             id="goals-tab-simulators"
@@ -841,6 +861,11 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
         <PortfolioTab
           summary={portfolioSummary}
           suggestedContribution={capacity.baseMonthlySurplus}
+        />
+      ) : activeTab === 'home' ? (
+        <HomePlanTab
+          portfolioSummary={portfolioSummary}
+          runway={runway}
         />
       ) : (
         <SimulatorsPanel

@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.9.0" },
+    "appVersion": { "type": "string", "const": "0.10.0" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -19,6 +19,7 @@
         "goal",
         "account",
         "portfolio",
+        "homePlan",
         "moduleRegistry",
         "syncState"
       ],
@@ -29,6 +30,7 @@
         "goal": { "type": "string", "const": "schemas/goal.schema.json" },
         "account": { "type": "string", "const": "schemas/account.schema.json" },
         "portfolio": { "type": "string", "const": "schemas/portfolio.schema.json" },
+        "homePlan": { "type": "string", "const": "schemas/home-plan.schema.json" },
         "moduleRegistry": { "type": "string", "const": "schemas/module-registry.schema.json" },
         "syncState": { "type": "string", "const": "schemas/sync-state.schema.json" }
       }
@@ -111,6 +113,12 @@
           "tag": "v0.9.0",
           "date": "2026-12-27",
           "summary": "Carteira Diversificada & Consolidada: 9º schema portfolio.schema.json privado no Drive, posições individuais em 7 classes e 3 baldes de prazo, atualização rápida em lote, CSV simples, rebalanceamento por novos aportes (sem vendas), snapshots mensais com CDI/IPCA do Banco Central (cache 24h + fallback manual), integração com Runway (somente D+0), 4º modo de meta (Balde da Carteira), Patrimônio Total no Resumo, FIRE pré-preenchido e ajuste de contraste na tela de Login escura."
+        },
+        {
+          "version": "0.10.0",
+          "tag": "v0.10.0",
+          "date": "2026-12-27",
+          "summary": "Planejamento da Casa Própria: 10º schema home-plan.schema.json privado no Drive, múltiplos cenários (Pronto/IPCA ou Planta/INCC), meta composta em 4 fases em cascata (FGTS + balde Casa Própria sem tocar no Runway), simulador completo SAC × PRICE + FGTS + amortização extraordinária + regra dos 30% somada às parcelas ativas do cartão, comparativo estratégico em 3 caminhos (Comprar × Alugar + Investir × Esperar) e card discreto no Resumo."
         }
       ]
     }

@@ -1,5 +1,6 @@
 import {
   APP_VERSION,
+  DEFAULT_HOME_PLAN_STATE,
   DEFAULT_PORTFOLIO_STATE,
   DEFAULT_SETTINGS,
 } from '@/config/appConfig';
@@ -15,6 +16,7 @@ import {
 } from '@/services/analytics/portfolioStats';
 import {
   mergeGoals,
+  mergeHomePlanStates,
   mergeManualOverrides,
   mergePortfolioStates,
   pruneOldGoalTombstones,
@@ -23,6 +25,8 @@ import type {
   CategoryRule,
   FinancialAccount,
   FinancialGoal,
+  HomePlanState,
+  HomeScenario,
   ManualTransactionOverride,
   PortfolioAsset,
   PortfolioSnapshot,
@@ -68,6 +72,7 @@ export interface SafeBackupPayload {
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals: FinancialGoal[];
   portfolio?: PortfolioState;
+  homePlan?: HomePlanState;
 }
 
 export interface BackupImportPreview {
@@ -79,6 +84,7 @@ export interface BackupImportPreview {
     manualOverrides: number;
     goals: number;
     portfolioAssets: number;
+    homeScenarios: number;
   };
 }
 
@@ -475,6 +481,94 @@ function sanitizePortfolio(raw: unknown): PortfolioState {
   };
 }
 
+const clampNum = (val: unknown, fallback: number, min: number, max: number): number => {
+  if (typeof val !== 'number' || !Number.isFinite(val)) return fallback;
+  return Math.round(Math.min(max, Math.max(min, val)) * 100) / 100;
+};
+
+function sanitizeHomeScenario(raw: unknown): HomeScenario | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const s = raw as Partial<HomeScenario>;
+  const id = typeof s.id === 'string' && s.id.trim() ? s.id.trim() : '';
+  const name = typeof s.name === 'string' && s.name.trim() ? s.name.trim() : '';
+  if (!id || !name) return null;
+  if (typeof s.propertyPrice !== 'number' || !Number.isFinite(s.propertyPrice) || s.propertyPrice <= 0) {
+    return null;
+  }
+
+  const clean: HomeScenario = {
+    id,
+    name,
+    mode: s.mode === 'off_plan' ? 'off_plan' : 'ready',
+    propertyPrice: Math.round(s.propertyPrice * 100) / 100,
+    downPaymentPct: clampNum(s.downPaymentPct, 20, 0, 100),
+    closingCostsPct: clampNum(s.closingCostsPct, 4.5, 0, 30),
+    renovationBudget: clampNum(s.renovationBudget, 0, 0, 50_000_000),
+    postPurchaseReserveMonths: clampNum(s.postPurchaseReserveMonths, 3, 0, 24),
+    useFgtsInDownPayment: s.useFgtsInDownPayment !== false,
+    fgtsBalance: clampNum(s.fgtsBalance, 0, 0, 50_000_000),
+    fgtsMonthlyDeposit: clampNum(s.fgtsMonthlyDeposit, 0, 0, 1_000_000),
+    useFgtsEvery24Months: s.useFgtsEvery24Months !== false,
+    priceIndexAnnualPct: clampNum(s.priceIndexAnnualPct, 4.5, -10, 40),
+    constructionMonths: Math.round(clampNum(s.constructionMonths, 0, 0, 120)),
+    monthlyContribution: clampNum(s.monthlyContribution, 0, 0, 5_000_000),
+    investmentYieldAnnualPct: clampNum(s.investmentYieldAnnualPct, 9, 0, 40),
+    financingTermMonths: Math.round(clampNum(s.financingTermMonths, 360, 12, 420)),
+    interestRateAnnualPct: clampNum(s.interestRateAnnualPct, 10.5, 0, 40),
+    trAnnualPct: clampNum(s.trAnnualPct, 1.5, 0, 15),
+    monthlyInsuranceAndFees: clampNum(s.monthlyInsuranceAndFees, 160, 0, 100_000),
+    extraMonthlyAmortization: clampNum(s.extraMonthlyAmortization, 0, 0, 5_000_000),
+    extraAmortizationMode:
+      s.extraAmortizationMode === 'reduce_installment' ? 'reduce_installment' : 'reduce_term',
+    preferredSystem: s.preferredSystem === 'price' ? 'price' : 'sac',
+    currentRentMonthly: clampNum(s.currentRentMonthly, 2000, 0, 1_000_000),
+    rentIndexAnnualPct: clampNum(s.rentIndexAnnualPct, 4.5, -10, 40),
+    propertyAppreciationAnnualPct: clampNum(s.propertyAppreciationAnnualPct, 5.5, -10, 40),
+    ownerExtraCostsMonthly: clampNum(s.ownerExtraCostsMonthly, 450, 0, 1_000_000),
+    waitYears: Math.round(clampNum(s.waitYears, 2, 1, 10)),
+  };
+
+  if (
+    typeof s.monthlyIncomeOverride === 'number' &&
+    Number.isFinite(s.monthlyIncomeOverride) &&
+    s.monthlyIncomeOverride >= 0
+  ) {
+    clean.monthlyIncomeOverride = Math.round(s.monthlyIncomeOverride * 100) / 100;
+  }
+  if (typeof s.linkedGoalId === 'string' && s.linkedGoalId.trim()) {
+    clean.linkedGoalId = s.linkedGoalId.trim();
+  }
+  if (typeof s.notes === 'string' && s.notes.trim()) clean.notes = s.notes.trim();
+  if (typeof s.createdAt === 'string' && s.createdAt.trim()) clean.createdAt = s.createdAt;
+  if (typeof s.updatedAt === 'string' && s.updatedAt.trim()) clean.updatedAt = s.updatedAt;
+  if (typeof s.deletedAt === 'string' && s.deletedAt.trim()) clean.deletedAt = s.deletedAt;
+
+  return clean;
+}
+
+function sanitizeHomePlan(raw: unknown): HomePlanState {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...DEFAULT_HOME_PLAN_STATE, scenarios: [] };
+  }
+  const h = raw as Partial<HomePlanState>;
+  const scenarios = Array.isArray(h.scenarios)
+    ? h.scenarios
+        .map((s) => sanitizeHomeScenario(s))
+        .filter((s): s is HomeScenario => s !== null)
+    : [];
+  const activeExists =
+    typeof h.activeScenarioId === 'string' &&
+    scenarios.some((s) => s.id === h.activeScenarioId && !s.deletedAt);
+
+  return {
+    scenarios,
+    activeScenarioId: activeExists
+      ? (h.activeScenarioId as string)
+      : (scenarios.find((s) => !s.deletedAt)?.id ?? null),
+    ...(typeof h.updatedAt === 'string' && h.updatedAt.trim() ? { updatedAt: h.updatedAt } : {}),
+  };
+}
+
 /**
  * Gera um espelho seguro de `minhas-financas-sync.json` sem e-mail autorizado,
  * sem tokens OAuth, sem dados bancários sensíveis e sem extratos brutos.
@@ -485,6 +579,7 @@ export function buildSafeBackupExport(params: {
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals: FinancialGoal[];
   portfolio?: PortfolioState;
+  homePlan?: HomePlanState;
 }): SafeBackupPayload {
   const safeSettings = sanitizeSafeSettings(params.settings);
   const categoryRules = params.categoryRules
@@ -495,6 +590,7 @@ export function buildSafeBackupExport(params: {
     params.goals.map((g) => sanitizeGoal(g)).filter((g): g is FinancialGoal => g !== null),
   );
   const portfolio = sanitizePortfolio(params.portfolio);
+  const homePlan = sanitizeHomePlan(params.homePlan);
 
   return {
     schemaVersion: '1.0.0',
@@ -505,6 +601,7 @@ export function buildSafeBackupExport(params: {
     manualOverrides,
     goals,
     portfolio,
+    homePlan,
   };
 }
 
@@ -543,7 +640,7 @@ export function validateAndParseBackupJson(rawText: string): BackupParseResult {
 
   if ('transactions' in root || 'parsedFiles' in root || 'rawTransactions' in root) {
     warnings.push(
-      'Dados de extratos/transações encontrados no arquivo foram ignorados (este backup importa apenas contas, preferências, regras, ajustes, metas e carteira).',
+      'Dados de extratos/transações encontrados no arquivo foram ignorados (este backup importa apenas contas, preferências, regras, ajustes, metas, carteira e casa própria).',
     );
   }
 
@@ -562,6 +659,7 @@ export function validateAndParseBackupJson(rawText: string): BackupParseResult {
     ? root.goals.map((g) => sanitizeGoal(g)).filter((g): g is FinancialGoal => g !== null)
     : [];
   const portfolio = root.portfolio !== undefined ? sanitizePortfolio(root.portfolio) : undefined;
+  const homePlan = root.homePlan !== undefined ? sanitizeHomePlan(root.homePlan) : undefined;
 
   return {
     ok: true,
@@ -575,6 +673,7 @@ export function validateAndParseBackupJson(rawText: string): BackupParseResult {
         manualOverrides,
         goals,
         ...(portfolio ? { portfolio } : {}),
+        ...(homePlan ? { homePlan } : {}),
       },
       warnings,
       counts: {
@@ -583,6 +682,7 @@ export function validateAndParseBackupJson(rawText: string): BackupParseResult {
         manualOverrides: Object.keys(manualOverrides).length,
         goals: goals.filter((g) => !g.deletedAt).length,
         portfolioAssets: portfolio ? portfolio.assets.filter((a) => !a.deletedAt).length : 0,
+        homeScenarios: homePlan ? homePlan.scenarios.filter((s) => !s.deletedAt).length : 0,
       },
     },
   };
@@ -611,6 +711,7 @@ export function applyBackupToState(
     manualOverrides: Record<string, ManualTransactionOverride>;
     goals: FinancialGoal[];
     portfolio?: PortfolioState;
+    homePlan?: HomePlanState;
   },
   incoming: SafeBackupPayload,
   mode: 'merge' | 'replace',
@@ -620,6 +721,7 @@ export function applyBackupToState(
   manualOverrides: Record<string, ManualTransactionOverride>;
   goals: FinancialGoal[];
   portfolio: PortfolioState;
+  homePlan: HomePlanState;
 } {
   // Regra de segurança: allowedEmail local NUNCA é sobrescrito por backup importado
   const lockedAllowedEmail = current.settings.allowedEmail;
@@ -644,6 +746,7 @@ export function applyBackupToState(
         snapshots: [],
         benchmarks: { ...DEFAULT_PORTFOLIO_STATE.benchmarks },
       },
+      homePlan: incoming.homePlan ?? { ...DEFAULT_HOME_PLAN_STATE, scenarios: [] },
     };
   }
 
@@ -697,5 +800,6 @@ export function applyBackupToState(
     manualOverrides: mergeManualOverrides(current.manualOverrides, incoming.manualOverrides),
     goals: mergeGoals(current.goals, incoming.goals),
     portfolio: mergePortfolioStates(current.portfolio, incoming.portfolio),
+    homePlan: mergeHomePlanStates(current.homePlan, incoming.homePlan),
   };
 }

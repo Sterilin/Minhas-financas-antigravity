@@ -1,4 +1,4 @@
-import { DEFAULT_PORTFOLIO_STATE } from '@/config/appConfig';
+import { DEFAULT_HOME_PLAN_STATE, DEFAULT_PORTFOLIO_STATE } from '@/config/appConfig';
 import {
   defaultSourceForAccount,
   ensureAccountsFromSettings,
@@ -27,6 +27,8 @@ import type {
   DataOrigin,
   FinancialAccount,
   FinancialGoal,
+  HomePlanState,
+  HomeScenario,
   ManualTransactionOverride,
   PortfolioAsset,
   PortfolioSnapshot,
@@ -162,6 +164,47 @@ export function mergePortfolioStates(
       (remote.benchmarks.fetchedAt ?? '') >= (l.benchmarks.fetchedAt ?? '') && remoteIsNewer
         ? remote.benchmarks
         : l.benchmarks,
+    updatedAt: remoteIsNewer ? remote.updatedAt : l.updatedAt,
+  };
+}
+
+export function mergeHomePlanStates(
+  local: HomePlanState | undefined,
+  remote: HomePlanState | undefined,
+  maxAgeDays = 90,
+): HomePlanState {
+  const l = local ?? DEFAULT_HOME_PLAN_STATE;
+  if (!remote) return l;
+
+  const map = new Map<string, HomeScenario>();
+  const getTs = (s: HomeScenario) => s.updatedAt ?? s.createdAt ?? '';
+  for (const s of l.scenarios) map.set(s.id, s);
+  for (const rs of remote.scenarios) {
+    const existing = map.get(rs.id);
+    if (!existing || getTs(rs) >= getTs(existing)) {
+      map.set(rs.id, rs);
+    }
+  }
+
+  const cutoffMs = Date.now() - maxAgeDays * 86_400_000;
+  const scenarios = Array.from(map.values())
+    .filter((s) => {
+      if (!s.deletedAt) return true;
+      const ms = Date.parse(s.deletedAt);
+      return Number.isNaN(ms) || ms >= cutoffMs;
+    })
+    .sort((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''));
+
+  const remoteIsNewer = (remote.updatedAt ?? '') >= (l.updatedAt ?? '');
+  const activeCandidate = remoteIsNewer ? remote.activeScenarioId : l.activeScenarioId;
+  const activeExists = activeCandidate
+    ? scenarios.some((s) => s.id === activeCandidate && !s.deletedAt)
+    : false;
+  const firstActive = scenarios.find((s) => !s.deletedAt)?.id ?? null;
+
+  return {
+    scenarios,
+    activeScenarioId: activeExists ? activeCandidate : firstActive,
     updatedAt: remoteIsNewer ? remote.updatedAt : l.updatedAt,
   };
 }
@@ -551,6 +594,7 @@ export async function pushSyncStateToDrive(
   syncFileId: string | null,
   goals: FinancialGoal[] = [],
   portfolio?: PortfolioState,
+  homePlan?: HomePlanState,
 ): Promise<{ syncFolderId: string; syncFileId: string; updatedAt: string }> {
   const folderId =
     syncFolderId ?? (await findOrCreateSyncFolder(accessToken, settings.syncFolderName));
@@ -563,6 +607,7 @@ export async function pushSyncStateToDrive(
     manualOverrides,
     goals: pruneOldGoalTombstones(goals),
     portfolio,
+    homePlan,
   };
   const fileId = await writeSyncStateFile(accessToken, folderId, syncFileId, payload);
   return { syncFolderId: folderId, syncFileId: fileId, updatedAt };

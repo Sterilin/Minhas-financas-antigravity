@@ -60,8 +60,11 @@ Reconstrução completa de todas as páginas, funções e filtros complexos do p
   - Alvo vs Real (3 presets editáveis), rebalanceamento somente por novos aportes (`Carteira Completa` vs `Longo Prazo`), atualização em lote com snapshot mensal, CSV genérico e gráfico `Valor R$` ↔ `% vs CDI/IPCA`
   - Integração sem dupla contagem: **Runway** soma apenas ativos `D+0`; **Metas** ganham modo `Balde da Carteira`; **Resumo** exibe `Patrimônio Total = Caixa + Carteira`; **FIRE** pré-preenchido com o total da Carteira; contraste escuro `#090a0d` reforçado no `LoginGate`
 
-- [ ] **`v0.10.0` — Planejamento da Casa Própria**
-  - Meta composta em fases (Entrada, ITBI/Escritura/Registro, Reforma/Mobília, Reserva Pós-Compra), reajuste INCC/IPCA, simulador SAC × PRICE + FGTS + amortização e comparativo *Alugar + Investir × Comprar*
+- [x] **`v0.10.0` — Planejamento da Casa Própria**
+  - Novo `schemas/home-plan.schema.json` privado no Drive (10 schemas Draft 2020-12), múltiplos cenários (`Pronto/IPCA` e `Planta/INCC`) e comparação lado a lado
+  - Meta composta em 4 fases em cascata (FGTS abate Entrada primeiro → `Entrada` → `ITBI/Escritura/Registro` → `Reserva Pós-Compra` → `Reforma/Mobília`), mantendo o Runway 100% protegido
+  - Simulador completo **SAC × PRICE + FGTS + TR/seguros + amortização extraordinária** (*Reduzir Prazo* vs *Reduzir Parcela*) e alerta automático da **Regra dos 30%** somada às parcelas ativas do cartão
+  - Comparativo estratégico em 3 caminhos (**Comprar Financiado agora** × **Alugar + Investir a diferença** × **Esperar com entrada maior**) em 5/10/20/30 anos + ponto de virada (*breakeven*) e card discreto no **Resumo**
 
 - [ ] **`v1.0.0` — Lançamento Oficial (declarado por você)**
   - Apenas quando você validar todas as telas com seus PDFs reais no PC e no celular.

@@ -21,10 +21,12 @@ export function BackupTab() {
     manualOverrides,
     goals,
     portfolio,
+    homePlan,
     exportSafeBackup,
     importSafeBackup,
   } = useFinanceData();
   const activePortfolioCount = portfolio.assets.filter((a) => !a.deletedAt).length;
+  const activeHomeCount = homePlan.scenarios.filter((s) => !s.deletedAt).length;
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [preview, setPreview] = useState<BackupImportPreview | null>(null);
@@ -101,7 +103,7 @@ export function BackupTab() {
           <strong>Backup JSON Seguro (espelho de <code>minhas-financas-sync.json</code>):</strong>{' '}
           exporta e importa apenas suas <strong>contas/cartões</strong>, <strong>preferências</strong>,{' '}
           <strong>regras de categoria</strong>, <strong>ajustes manuais</strong>,{' '}
-          <strong>metas</strong> e <strong>carteira</strong>. Seus extratos ficam sempre protegidos no Google Drive — e este
+          <strong>metas</strong>, <strong>carteira</strong> e <strong>casa própria</strong>. Seus extratos ficam sempre protegidos no Google Drive — e este
           arquivo <strong>nunca</strong> inclui tokens de login, senhas, CPF, número completo de
           cartão ou <code>allowedEmail</code>.
         </p>
@@ -132,8 +134,8 @@ export function BackupTab() {
               Exportar Backup JSON
             </h2>
             <p className="section-caption">
-              Salve uma cópia local leve das suas configurações, metas e carteira antes de fazer
-              grandes mudanças.
+              Salve uma cópia local leve das suas configurações, metas, carteira e cenários de casa
+              própria antes de fazer grandes mudanças.
             </p>
           </div>
 
@@ -157,6 +159,10 @@ export function BackupTab() {
             <div className="backup-stat-cell">
               <span className="section-caption">Carteira</span>
               <strong className="tabular-nums">{activePortfolioCount}</strong>
+            </div>
+            <div className="backup-stat-cell">
+              <span className="section-caption">Casa Própria</span>
+              <strong className="tabular-nums">{activeHomeCount}</strong>
             </div>
           </div>
 
@@ -231,6 +237,10 @@ export function BackupTab() {
                 <div className="backup-stat-cell">
                   <span className="section-caption">Carteira</span>
                   <strong className="tabular-nums">{preview.counts.portfolioAssets}</strong>
+                </div>
+                <div className="backup-stat-cell">
+                  <span className="section-caption">Casa Própria</span>
+                  <strong className="tabular-nums">{preview.counts.homeScenarios}</strong>
                 </div>
               </div>
 
