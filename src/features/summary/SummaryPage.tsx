@@ -14,18 +14,24 @@ import {
   X,
 } from 'lucide-react';
 import { APP_VERSION, MONTHS_FULL_PT, MONTHS_SHORT_PT } from '@/config/appConfig';
-import { ConsumptionRootsChart } from '@/features/summary/ConsumptionRootsChart';
+import { ConsumptionRootsChart, type RootsViewMode } from '@/features/summary/ConsumptionRootsChart';
 import {
   ensureAccountsFromSettings,
   getAccountDotCssVar,
   getAccountLabel,
+  isCreditCardTx,
   resolveTransactionAccountId,
 } from '@/services/accounts/accountRegistry';
 import {
   computePeriodAllocation,
   getEffectiveAllocationConfig,
 } from '@/services/analytics/allocationStats';
-import { getCategoryColor } from '@/services/analytics/categoryColors';
+import {
+  ensureCategoryDefinitions,
+  ensureCategoryGroups,
+  getCategoryColor,
+  getGroupColor,
+} from '@/services/analytics/categoryColors';
 import {
   computeDashboardStats,
   getAvailablePeriods,
@@ -34,9 +40,13 @@ import {
 import { computeRunwayStats } from '@/services/analytics/goalStats';
 import { computeHomePhasesProgress } from '@/services/analytics/homePlanStats';
 import { computePortfolioSummary } from '@/services/analytics/portfolioStats';
+import {
+  PAYMENT_METHOD_LABELS,
+  detectPaymentMethod,
+} from '@/services/categorizer/categorizer';
 import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
-import type { ModuleId, ParetoScope } from '@/types/schemas';
+import type { ModuleId, ParetoScope, PaymentMethod } from '@/types/schemas';
 import '@/features/reports/AllocationAndBudgetTab.css';
 import './SummaryPage.css';
 
@@ -94,8 +104,15 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
   const availablePeriods = useMemo(() => getAvailablePeriods(transactions), [transactions]);
   const latestPeriod = useMemo(() => getLatestPeriod(transactions), [transactions]);
 
+  const categoryGroups = useMemo(() => ensureCategoryGroups(settings), [settings]);
+  const categoryDefinitions = useMemo(() => ensureCategoryDefinitions(settings), [settings]);
+  const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
+
   const [selectedPeriod, setSelectedPeriod] = useState(latestPeriod);
   const [scope, setScope] = useState<ParetoScope>(settings.paretoScope);
+  const [rootsViewMode, setRootsViewMode] = useState<RootsViewMode>('category');
+  const [paretoViewMode, setParetoViewMode] = useState<RootsViewMode>('category');
+  const [rootsMethodFilter, setRootsMethodFilter] = useState<PaymentMethod | 'all'>('all');
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [userPickedPeriod, setUserPickedPeriod] = useState(false);
 
@@ -111,6 +128,13 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
     setSelectedDay(null);
   }, [selectedPeriod.year, selectedPeriod.month, scope]);
 
+  // Reseta filtro de método se trocar de escopo (ex.: para Somente Cartão)
+  useEffect(() => {
+    if (scope === 'card' && rootsMethodFilter !== 'all' && rootsMethodFilter !== 'card') {
+      setRootsMethodFilter('all');
+    }
+  }, [scope, rootsMethodFilter]);
+
   const stats = useMemo(
     () =>
       computeDashboardStats({
@@ -119,9 +143,20 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
         year: selectedPeriod.year,
         month: selectedPeriod.month,
         scope,
+        paymentMethodFilter: rootsMethodFilter,
       }),
-    [transactions, settings, selectedPeriod.year, selectedPeriod.month, scope],
+    [transactions, settings, selectedPeriod.year, selectedPeriod.month, scope, rootsMethodFilter],
   );
+
+  const handleOpenUncategorized = () => {
+    try {
+      window.sessionStorage.setItem('mf_data_tab', 'tables');
+      window.sessionStorage.setItem('mf_data_category_filter', 'Sem Categoria');
+    } catch {
+      // ignora erro de sessionStorage
+    }
+    onNavigate('data');
+  };
 
   const allocConfig = useMemo(() => getEffectiveAllocationConfig(settings), [settings]);
   const allocStats = useMemo(
@@ -652,90 +687,244 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
                 {scope === 'card' ? 'Somente Cartão' : 'Cartão + Conta'})
               </p>
             </div>
-            <span className="glass-pill">Histórico 2019–2026</span>
+            <div className="panel-head-actions">
+              <div className="mode-toggle" role="group" aria-label="Visualização das Raízes do Consumo">
+                <button
+                  id="roots-mode-category"
+                  type="button"
+                  className="mode-toggle-btn"
+                  aria-pressed={rootsViewMode === 'category'}
+                  onClick={() => setRootsViewMode('category')}
+                >
+                  Por Categoria
+                </button>
+                <button
+                  id="roots-mode-group"
+                  type="button"
+                  className="mode-toggle-btn"
+                  aria-pressed={rootsViewMode === 'group'}
+                  onClick={() => setRootsViewMode('group')}
+                >
+                  Por Grupo
+                </button>
+              </div>
+              <span className="glass-pill">Histórico 2019–2026</span>
+            </div>
           </div>
 
-          <ConsumptionRootsChart data={stats.consumptionRoots12m} theme={resolvedTheme} />
+          <ConsumptionRootsChart
+            data={stats.consumptionRoots12m}
+            theme={resolvedTheme}
+            viewMode={rootsViewMode}
+            categoryGroups={categoryGroups}
+            categoryDefinitions={categoryDefinitions}
+            paymentMethodFilter={rootsMethodFilter}
+            onSelectPaymentMethod={setRootsMethodFilter}
+            onOpenUncategorized={handleOpenUncategorized}
+          />
         </article>
 
         <article className="glass-card panel-card" aria-labelledby="pareto-heading">
-          <div>
-            <h2 id="pareto-heading" className="section-heading">
-              Poda de Despesas
-            </h2>
-            <p className="section-caption">
-              Categorias que concentram ~80% dos gastos vs média de 3 meses
-            </p>
+          <div className="panel-head" style={{ gap: 8 }}>
+            <div>
+              <h2 id="pareto-heading" className="section-heading">
+                Poda de Despesas
+              </h2>
+              <p className="section-caption">
+                {paretoViewMode === 'group'
+                  ? 'Blocos de grupos que concentram ~80% dos gastos vs média de 3 meses'
+                  : 'Categorias que concentram ~80% dos gastos vs média de 3 meses'}
+              </p>
+            </div>
+            <div className="mode-toggle" role="group" aria-label="Visualização do Pareto">
+              <button
+                id="pareto-mode-category"
+                type="button"
+                className="mode-toggle-btn"
+                aria-pressed={paretoViewMode === 'category'}
+                onClick={() => setParetoViewMode('category')}
+              >
+                Por Categoria
+              </button>
+              <button
+                id="pareto-mode-group"
+                type="button"
+                className="mode-toggle-btn"
+                aria-pressed={paretoViewMode === 'group'}
+                onClick={() => setParetoViewMode('group')}
+              >
+                Por Grupo
+              </button>
+            </div>
           </div>
 
-          {stats.pareto.items.length === 0 ? (
+          {paretoViewMode === 'category' ? (
+            stats.pareto.items.length === 0 ? (
+              <div className="empty-state">Sem despesas neste período para o escopo selecionado.</div>
+            ) : (
+              <>
+                <div className="pareto-summary">
+                  <div>
+                    <div className="pareto-big tabular-nums">{stats.pareto.items.length}</div>
+                    <div className="section-caption">Focos centrais</div>
+                  </div>
+                  <div style={{ textAlign: 'right' }}>
+                    <div
+                      className="pareto-big tabular-nums"
+                      style={{ color: 'var(--color-balance)' }}
+                    >
+                      {stats.pareto.coveragePct.toFixed(0)}%
+                    </div>
+                    <div className="section-caption">Do total gasto</div>
+                  </div>
+                </div>
+
+                <div className="pareto-list">
+                  {stats.pareto.items.map((item) => {
+                    const maxRef = Math.max(item.current, item.avgLimit3m, 1);
+                    const fillPct = Math.min(100, (item.current / maxRef) * 100);
+                    const markerPct = Math.min(100, (item.avgLimit3m / maxRef) * 100);
+                    return (
+                      <div key={item.category} className="pareto-row">
+                        <div className="pareto-row-top">
+                          <span className="pareto-cat">
+                            <span
+                              className="pareto-dot"
+                              style={{
+                                backgroundColor: getCategoryColor(
+                                  item.category,
+                                  resolvedTheme,
+                                  categoryDefinitions,
+                                ),
+                              }}
+                            />
+                            {item.category}
+                          </span>
+                          <div className="pareto-values">
+                            <div className="pareto-current tabular-nums privacy-value">
+                              {currencyFmt.format(item.current)}
+                            </div>
+                            <div
+                              className="pareto-ref tabular-nums"
+                              style={{
+                                color: item.isOverLimit
+                                  ? 'var(--color-expense)'
+                                  : 'var(--color-income)',
+                              }}
+                            >
+                              Média: {currencyFmt.format(item.avgLimit3m)}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="pareto-track">
+                          {item.avgLimit3m > 0 && (
+                            <span
+                              className="pareto-marker"
+                              style={{ left: `${markerPct}%` }}
+                              title={`Média 3m: ${currencyFmt.format(item.avgLimit3m)}`}
+                            />
+                          )}
+                          <div
+                            className={`pareto-fill ${
+                              item.isOverLimit ? 'pareto-fill-over' : 'pareto-fill-ok'
+                            }`}
+                            style={{ width: `${fillPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            )
+          ) : stats.paretoByGroup.items.length === 0 ? (
             <div className="empty-state">Sem despesas neste período para o escopo selecionado.</div>
           ) : (
             <>
               <div className="pareto-summary">
                 <div>
-                  <div className="pareto-big tabular-nums">{stats.pareto.items.length}</div>
-                  <div className="section-caption">Focos centrais</div>
+                  <div className="pareto-big tabular-nums">{stats.paretoByGroup.items.length}</div>
+                  <div className="section-caption">Blocos centrais</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>
                   <div
                     className="pareto-big tabular-nums"
                     style={{ color: 'var(--color-balance)' }}
                   >
-                    {stats.pareto.coveragePct.toFixed(0)}%
+                    {stats.paretoByGroup.coveragePct.toFixed(0)}%
                   </div>
                   <div className="section-caption">Do total gasto</div>
                 </div>
               </div>
 
               <div className="pareto-list">
-                {stats.pareto.items.map((item) => {
-                  const maxRef = Math.max(item.current, item.avgLimit3m, 1);
-                  const fillPct = Math.min(100, (item.current / maxRef) * 100);
-                  const markerPct = Math.min(100, (item.avgLimit3m / maxRef) * 100);
+                {stats.paretoByGroup.items.map((grp) => {
+                  const gColor = getGroupColor(grp.groupId, categoryGroups, resolvedTheme);
+                  const maxRef = Math.max(grp.current, grp.avgLimit3m, 1);
+                  const fillPct = Math.min(100, (grp.current / maxRef) * 100);
+                  const markerPct = Math.min(100, (grp.avgLimit3m / maxRef) * 100);
                   return (
-                    <div key={item.category} className="pareto-row">
+                    <div
+                      key={grp.groupId}
+                      className="pareto-group-block"
+                      style={{ borderLeftColor: gColor }}
+                    >
                       <div className="pareto-row-top">
                         <span className="pareto-cat">
-                          <span
-                            className="pareto-dot"
-                            style={{
-                              backgroundColor: getCategoryColor(item.category, resolvedTheme),
-                            }}
-                          />
-                          {item.category}
+                          <span className="pareto-dot" style={{ backgroundColor: gColor }} />
+                          {grp.groupName}
                         </span>
                         <div className="pareto-values">
                           <div className="pareto-current tabular-nums privacy-value">
-                            {currencyFmt.format(item.current)}
+                            {currencyFmt.format(grp.current)}
                           </div>
                           <div
                             className="pareto-ref tabular-nums"
                             style={{
-                              color: item.isOverLimit
+                              color: grp.isOverLimit
                                 ? 'var(--color-expense)'
                                 : 'var(--color-income)',
                             }}
                           >
-                            Média: {currencyFmt.format(item.avgLimit3m)}
+                            Média: {currencyFmt.format(grp.avgLimit3m)}
                           </div>
                         </div>
                       </div>
                       <div className="pareto-track">
-                        {item.avgLimit3m > 0 && (
+                        {grp.avgLimit3m > 0 && (
                           <span
                             className="pareto-marker"
                             style={{ left: `${markerPct}%` }}
-                            title={`Média 3m: ${currencyFmt.format(item.avgLimit3m)}`}
+                            title={`Média 3m: ${currencyFmt.format(grp.avgLimit3m)}`}
                           />
                         )}
                         <div
-                          className={`pareto-fill ${
-                            item.isOverLimit ? 'pareto-fill-over' : 'pareto-fill-ok'
-                          }`}
-                          style={{ width: `${fillPct}%` }}
+                          className="pareto-fill"
+                          style={{ width: `${fillPct}%`, backgroundColor: gColor }}
                         />
                       </div>
+                      {grp.children.length > 0 && (
+                        <div className="pareto-group-children">
+                          {grp.children.map((ch) => (
+                            <span key={ch.category} className="roots-group-child-chip tabular-nums">
+                              <span
+                                className="roots-group-child-dot"
+                                style={{
+                                  backgroundColor: getCategoryColor(
+                                    ch.category,
+                                    resolvedTheme,
+                                    categoryDefinitions,
+                                  ),
+                                }}
+                              />
+                              {ch.category}{' '}
+                              <span className="privacy-value" style={{ opacity: 0.78 }}>
+                                {currencyFmt.format(ch.amount)}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   );
                 })}
@@ -765,7 +954,9 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
           {stats.dailyHeatmap.map((day) => {
             const hasSpend = day.total > 0;
             const isSelected = selectedDay === day.day;
-            const bgColor = hasSpend ? getCategoryColor(day.topCategory, resolvedTheme) : undefined;
+            const bgColor = hasSpend
+              ? getCategoryColor(day.topCategory, resolvedTheme, categoryDefinitions)
+              : undefined;
             return (
               <button
                 key={day.day}
@@ -823,14 +1014,26 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
             ) : (
               <div className="heatmap-detail-list">
                 {selectedDayData.transactions.map((tx) => {
-                  const accs = ensureAccountsFromSettings(settings);
-                  const accId = resolveTransactionAccountId(tx, accs);
+                  const accId = resolveTransactionAccountId(tx, accounts);
+                  const method =
+                    tx.paymentMethod ?? detectPaymentMethod(tx, isCreditCardTx(tx, accounts));
                   return (
                     <div key={tx.id} className="recent-row" style={{ padding: '6px 0' }}>
                       <div className="recent-left">
                         <span className="recent-desc">{tx.description}</span>
                         <span className="recent-meta">
-                          {tx.category} · {getAccountLabel(accId, accs)}
+                          <span
+                            className="inline-cat-dot"
+                            style={{
+                              backgroundColor: getCategoryColor(
+                                tx.category,
+                                resolvedTheme,
+                                categoryDefinitions,
+                              ),
+                            }}
+                          />
+                          {tx.category} · {getAccountLabel(accId, accounts)}
+                          <span className="method-micro-tag">{PAYMENT_METHOD_LABELS[method]}</span>
                         </span>
                       </div>
                       <span className="recent-amount recent-amount-expense tabular-nums privacy-value">
@@ -872,14 +1075,27 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
         ) : (
           <div className="recent-list">
             {stats.recentTransactions.map((tx) => {
-              const accs = ensureAccountsFromSettings(settings);
-              const accId = resolveTransactionAccountId(tx, accs);
+              const accId = resolveTransactionAccountId(tx, accounts);
+              const method =
+                tx.paymentMethod ?? detectPaymentMethod(tx, isCreditCardTx(tx, accounts));
               return (
                 <div key={tx.id} className="recent-row">
                   <div className="recent-left">
                     <span className="recent-desc">{tx.description}</span>
                     <span className="recent-meta">
-                      {formatDatePt(tx.date)} · {tx.category} · {getAccountLabel(accId, accs)}
+                      {formatDatePt(tx.date)} ·{' '}
+                      <span
+                        className="inline-cat-dot"
+                        style={{
+                          backgroundColor: getCategoryColor(
+                            tx.category,
+                            resolvedTheme,
+                            categoryDefinitions,
+                          ),
+                        }}
+                      />
+                      {tx.category} · {getAccountLabel(accId, accounts)}
+                      <span className="method-micro-tag">{PAYMENT_METHOD_LABELS[method]}</span>
                       {tx.origin === 'legacy_sheet' ? ' · Histórico' : ''}
                     </span>
                   </div>

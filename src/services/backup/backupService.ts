@@ -1,5 +1,7 @@
 import {
   APP_VERSION,
+  DEFAULT_CATEGORY_DEFINITIONS,
+  DEFAULT_CATEGORY_GROUPS,
   DEFAULT_HOME_PLAN_STATE,
   DEFAULT_PORTFOLIO_STATE,
   DEFAULT_SETTINGS,
@@ -10,6 +12,10 @@ import {
   sanitizeAccount,
   syncLegacyDriveFolders,
 } from '@/services/accounts/accountRegistry';
+import {
+  COLOR_FAMILY_ORDER,
+  normalizeHex,
+} from '@/services/analytics/categoryColors';
 import {
   ASSET_CLASS_ORDER,
   normalizePortfolioTargets,
@@ -22,7 +28,10 @@ import {
   pruneOldGoalTombstones,
 } from '@/services/sync/syncOrchestrator';
 import type {
+  CategoryDefinition,
+  CategoryGroup,
   CategoryRule,
+  ColorFamilyId,
   FinancialAccount,
   FinancialGoal,
   HomePlanState,
@@ -340,7 +349,62 @@ function sanitizeSafeSettings(raw: unknown): SafeBackupSettings {
       typeof s.runwayTargetMonths === 'number' && Number.isFinite(s.runwayTargetMonths)
         ? Math.min(12, Math.max(3, Math.round(s.runwayTargetMonths)))
         : DEFAULT_SETTINGS.runwayTargetMonths ?? 6,
+    categoryGroups: sanitizeCategoryGroups(s.categoryGroups),
+    categoryDefinitions: sanitizeCategoryDefinitions(s.categoryDefinitions),
   };
+}
+
+const VALID_COLOR_FAMILIES = new Set<string>(COLOR_FAMILY_ORDER);
+
+function sanitizeCategoryGroups(raw: unknown): CategoryGroup[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return DEFAULT_CATEGORY_GROUPS.map((g) => ({ ...g }));
+  }
+  const seen = new Set<string>();
+  const out: CategoryGroup[] = [];
+  for (let i = 0; i < raw.length; i += 1) {
+    const item = raw[i] as Partial<CategoryGroup> | null;
+    if (!item || typeof item !== 'object') continue;
+    const id = typeof item.id === 'string' && item.id.trim() ? item.id.trim() : '';
+    const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : '';
+    if (!id || !name || seen.has(id)) continue;
+    seen.add(id);
+    const colorFamily: ColorFamilyId =
+      typeof item.colorFamily === 'string' && VALID_COLOR_FAMILIES.has(item.colorFamily)
+        ? (item.colorFamily as ColorFamilyId)
+        : 'slate';
+    const order =
+      typeof item.order === 'number' && Number.isFinite(item.order)
+        ? Math.max(0, Math.round(item.order))
+        : i;
+    out.push({ id, name, colorFamily, order });
+  }
+  return out.length > 0 ? out.sort((a, b) => a.order - b.order) : DEFAULT_CATEGORY_GROUPS.map((g) => ({ ...g }));
+}
+
+function sanitizeCategoryDefinitions(raw: unknown): CategoryDefinition[] {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    return DEFAULT_CATEGORY_DEFINITIONS.map((d) => ({ ...d }));
+  }
+  const seen = new Set<string>();
+  const out: CategoryDefinition[] = [];
+  for (const item of raw as Array<Partial<CategoryDefinition> | null>) {
+    if (!item || typeof item !== 'object') continue;
+    const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : '';
+    const color = typeof item.color === 'string' ? normalizeHex(item.color) : '';
+    if (!name || !color) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const def: CategoryDefinition = { name, color };
+    if (typeof item.groupId === 'string' && item.groupId.trim()) {
+      def.groupId = item.groupId.trim();
+    }
+    const darkColor = typeof item.darkColor === 'string' ? normalizeHex(item.darkColor) : '';
+    if (darkColor) def.darkColor = darkColor;
+    out.push(def);
+  }
+  return out.length > 0 ? out : DEFAULT_CATEGORY_DEFINITIONS.map((d) => ({ ...d }));
 }
 
 const VALID_ASSET_CLASSES = new Set<string>(ASSET_CLASS_ORDER);
@@ -775,6 +839,19 @@ export function applyBackupToState(
     ...(current.settings.categoryBudgets ?? {}),
     ...(incoming.settings.categoryBudgets ?? {}),
   };
+  const groupMap = new Map<string, CategoryGroup>();
+  for (const g of current.settings.categoryGroups ?? DEFAULT_CATEGORY_GROUPS) groupMap.set(g.id, g);
+  for (const g of incoming.settings.categoryGroups ?? []) groupMap.set(g.id, g);
+  const mergedGroups = Array.from(groupMap.values()).sort((a, b) => a.order - b.order);
+
+  const defMap = new Map<string, CategoryDefinition>();
+  for (const d of current.settings.categoryDefinitions ?? DEFAULT_CATEGORY_DEFINITIONS) {
+    defMap.set(d.name.trim().toLowerCase(), d);
+  }
+  for (const d of incoming.settings.categoryDefinitions ?? []) {
+    defMap.set(d.name.trim().toLowerCase(), d);
+  }
+  const mergedDefs = Array.from(defMap.values());
 
   return {
     settings: {
@@ -794,6 +871,8 @@ export function applyBackupToState(
       investmentRedemptionPatterns: Array.from(redempSet),
       categoryBudgets: mergedBudgets,
       runwayTargetMonths: incoming.settings.runwayTargetMonths ?? current.settings.runwayTargetMonths,
+      categoryGroups: mergedGroups,
+      categoryDefinitions: mergedDefs,
       allowedEmail: lockedAllowedEmail,
     },
     categoryRules: mergeCategoryRules(current.categoryRules, incoming.categoryRules),

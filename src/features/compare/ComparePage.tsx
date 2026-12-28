@@ -8,7 +8,12 @@ import {
 } from 'lucide-react';
 import { APP_VERSION, MONTHS_SHORT_PT } from '@/config/appConfig';
 import { DivergentFlowChart } from '@/features/compare/DivergentFlowChart';
-import { getCategoryColor } from '@/services/analytics/categoryColors';
+import {
+  ensureCategoryDefinitions,
+  ensureCategoryGroups,
+  getCategoryColor,
+  getGroupColor,
+} from '@/services/analytics/categoryColors';
 import { ensureAccountsFromSettings } from '@/services/accounts/accountRegistry';
 import {
   buildInitialCompareSelection,
@@ -56,6 +61,8 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
   const { settings, resolvedTheme } = useSettings();
   const { transactions, pdfFileCount, legacyFileCount, loadDevSampleData } = useFinanceData();
   const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
+  const categoryGroups = useMemo(() => ensureCategoryGroups(settings), [settings]);
+  const categoryDefinitions = useMemo(() => ensureCategoryDefinitions(settings), [settings]);
 
   const availableYears = useMemo(() => getAvailableYears(transactions), [transactions]);
   const dataSignature = useMemo(() => {
@@ -71,6 +78,7 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
 
   const [granularity, setGranularity] = useState<CompareGranularity>('monthly');
   const [sourceFilter, setSourceFilter] = useState<ReportSourceFilter>('all');
+  const [diffsViewMode, setDiffsViewMode] = useState<'category' | 'group'>('category');
   const [autoSync, setAutoSync] = useState<boolean>(true);
   const [sliderOffset, setSliderOffset] = useState<number>(initial.sliderOffset);
   const [isCustomDiff, setIsCustomDiff] = useState<boolean>(false);
@@ -183,8 +191,10 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
         periodA,
         periodB,
         accounts,
+        categoryGroups,
+        categoryDefinitions,
       }),
-    [transactions, granularity, sourceFilter, periodA, periodB, accounts],
+    [transactions, granularity, sourceFilter, periodA, periodB, accounts, categoryGroups, categoryDefinitions],
   );
 
   const sliderMax = granularity === 'monthly' ? 12 : 4;
@@ -630,49 +640,153 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
         </article>
       </section>
 
-      {/* Maiores diferenças por categoria */}
+      {/* Maiores diferenças por categoria ou grupo */}
       <section className="glass-card compare-panel" aria-labelledby="compare-cats-heading">
-        <div>
-          <h2 id="compare-cats-heading" className="section-heading">
-            Principais Diferenças por Categoria
-          </h2>
-          <p className="section-caption">
-            Onde seus gastos mais subiram ou caíram comparando {result.periodA.label} contra{' '}
-            {result.periodB.label}.
-          </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+          <div>
+            <h2 id="compare-cats-heading" className="section-heading">
+              {diffsViewMode === 'group'
+                ? 'Principais Diferenças por Grupo'
+                : 'Principais Diferenças por Categoria'}
+            </h2>
+            <p className="section-caption">
+              {diffsViewMode === 'group'
+                ? `Blocos consolidados de gastos comparando ${result.periodA.label} contra ${result.periodB.label}.`
+                : `Onde seus gastos mais subiram ou caíram comparando ${result.periodA.label} contra ${result.periodB.label}.`}
+            </p>
+          </div>
+          <div className="compare-segmented" role="group" aria-label="Modo de agrupamento das diferenças">
+            <button
+              id="compare-mode-category"
+              type="button"
+              className="compare-segmented-btn"
+              aria-pressed={diffsViewMode === 'category'}
+              onClick={() => setDiffsViewMode('category')}
+            >
+              Por Categoria
+            </button>
+            <button
+              id="compare-mode-group"
+              type="button"
+              className="compare-segmented-btn"
+              aria-pressed={diffsViewMode === 'group'}
+              onClick={() => setDiffsViewMode('group')}
+            >
+              Por Grupo
+            </button>
+          </div>
         </div>
 
-        {result.topCategoryDiffs.length === 0 ? (
+        {diffsViewMode === 'category' ? (
+          result.topCategoryDiffs.length === 0 ? (
+            <div className="empty-state">
+              Sem despesas registradas para comparar nesses dois períodos.
+            </div>
+          ) : (
+            <div className="compare-cat-list">
+              {result.topCategoryDiffs.map((item) => {
+                const isIncrease = item.delta > 0;
+                return (
+                  <div key={item.category} className="compare-cat-row">
+                    <span className="compare-cat-name">
+                      <span
+                        className="compare-cat-dot"
+                        style={{
+                          backgroundColor: getCategoryColor(
+                            item.category,
+                            resolvedTheme,
+                            categoryDefinitions,
+                          ),
+                        }}
+                      />
+                      {item.category}
+                    </span>
+                    <span className="compare-cat-values tabular-nums privacy-value">
+                      {result.periodA.label}: <strong>{currencyFmt.format(item.amountA)}</strong> ·{' '}
+                      {result.periodB.label}: {currencyFmt.format(item.amountB)}
+                    </span>
+                    <span
+                      className={`glass-pill tabular-nums privacy-value ${
+                        isIncrease ? 'glass-pill-expense' : 'glass-pill-income'
+                      }`}
+                    >
+                      {isIncrease ? '+' : item.delta < 0 ? '−' : ''}
+                      {currencyFmt.format(Math.abs(item.delta))}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : result.topGroupDiffs.length === 0 ? (
           <div className="empty-state">
             Sem despesas registradas para comparar nesses dois períodos.
           </div>
         ) : (
-          <div className="compare-cat-list">
-            {result.topCategoryDiffs.map((item) => {
-              const isIncrease = item.delta > 0;
+          <div className="compare-group-list">
+            {result.topGroupDiffs.map((grp) => {
+              const gColor = getGroupColor(grp.groupId, categoryGroups, resolvedTheme);
+              const isIncrease = grp.delta > 0;
               return (
-                <div key={item.category} className="compare-cat-row">
-                  <span className="compare-cat-name">
+                <div
+                  key={grp.groupId}
+                  className="compare-group-block"
+                  style={{ borderLeftColor: gColor }}
+                >
+                  <div className="compare-cat-row" style={{ padding: 0, borderBottom: 'none' }}>
+                    <span className="compare-cat-name">
+                      <span className="compare-cat-dot" style={{ backgroundColor: gColor }} />
+                      {grp.groupName}
+                    </span>
+                    <span className="compare-cat-values tabular-nums privacy-value">
+                      {result.periodA.label}: <strong>{currencyFmt.format(grp.amountA)}</strong> ·{' '}
+                      {result.periodB.label}: {currencyFmt.format(grp.amountB)}
+                    </span>
                     <span
-                      className="compare-cat-dot"
-                      style={{
-                        backgroundColor: getCategoryColor(item.category, resolvedTheme),
-                      }}
-                    />
-                    {item.category}
-                  </span>
-                  <span className="compare-cat-values tabular-nums privacy-value">
-                    {result.periodA.label}: <strong>{currencyFmt.format(item.amountA)}</strong> ·{' '}
-                    {result.periodB.label}: {currencyFmt.format(item.amountB)}
-                  </span>
-                  <span
-                    className={`glass-pill tabular-nums privacy-value ${
-                      isIncrease ? 'glass-pill-expense' : 'glass-pill-income'
-                    }`}
-                  >
-                    {isIncrease ? '+' : item.delta < 0 ? '−' : ''}
-                    {currencyFmt.format(Math.abs(item.delta))}
-                  </span>
+                      className={`glass-pill tabular-nums privacy-value ${
+                        isIncrease ? 'glass-pill-expense' : 'glass-pill-income'
+                      }`}
+                    >
+                      {isIncrease ? '+' : grp.delta < 0 ? '−' : ''}
+                      {currencyFmt.format(Math.abs(grp.delta))}
+                    </span>
+                  </div>
+                  {grp.children.length > 0 && (
+                    <div className="compare-group-children">
+                      {grp.children.map((child) => {
+                        const childInc = child.delta > 0;
+                        return (
+                          <span key={child.category} className="compare-group-child tabular-nums">
+                            <span
+                              className="compare-group-child-dot"
+                              style={{
+                                backgroundColor: getCategoryColor(
+                                  child.category,
+                                  resolvedTheme,
+                                  categoryDefinitions,
+                                ),
+                              }}
+                            />
+                            <span>{child.category}</span>
+                            <span
+                              className="privacy-value"
+                              style={{
+                                fontWeight: 600,
+                                color: childInc
+                                  ? 'var(--color-expense)'
+                                  : child.delta < 0
+                                    ? 'var(--color-income)'
+                                    : 'var(--text-tertiary)',
+                              }}
+                            >
+                              {childInc ? '+' : child.delta < 0 ? '−' : ''}
+                              {currencyFmt.format(Math.abs(child.delta))}
+                            </span>
+                          </span>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               );
             })}

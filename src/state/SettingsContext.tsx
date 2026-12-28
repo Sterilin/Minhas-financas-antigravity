@@ -7,12 +7,23 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from '@/config/appConfig';
+import {
+  DEFAULT_CATEGORY_DEFINITIONS,
+  DEFAULT_CATEGORY_GROUPS,
+  DEFAULT_SETTINGS,
+  SETTINGS_STORAGE_KEY,
+} from '@/config/appConfig';
 import {
   ensureAccountsFromSettings,
   sanitizeAccount,
   syncLegacyDriveFolders,
 } from '@/services/accounts/accountRegistry';
+import {
+  deriveDarkCounterpart,
+  ensureCategoryDefinitions,
+  ensureCategoryGroups,
+  normalizeHex,
+} from '@/services/analytics/categoryColors';
 import {
   clampIntensity,
   computeGlassStyleVars,
@@ -22,6 +33,8 @@ import {
 import type {
   AllocationRuleConfig,
   CardFiscalBasis,
+  CategoryDefinition,
+  CategoryGroup,
   DriveFolderConfig,
   FinancialAccount,
   GlassPreset,
@@ -63,6 +76,12 @@ interface SettingsContextValue {
   setCategoryBudget: (category: string, limit: number | null) => void;
   replaceCategoryBudgets: (budgets: Record<string, number>) => void;
   setRunwayTargetMonths: (months: number) => void;
+  saveCategoryGroup: (group: CategoryGroup) => void;
+  deleteCategoryGroup: (groupId: string, reassignToGroupId?: string) => void;
+  saveCategoryDefinition: (def: CategoryDefinition) => void;
+  renameCategoryInSettings: (oldName: string, newName: string) => void;
+  deleteCategoryInSettings: (name: string) => void;
+  resetCategoriesToDefaults: () => void;
   replaceSettings: (next: UserSettings) => void;
   resetSettings: () => void;
 }
@@ -148,6 +167,8 @@ function sanitizeSettings(raw: Partial<UserSettings>): UserSettings {
     ...base,
     accounts,
     driveFolders: syncLegacyDriveFolders(accounts, driveFolders),
+    categoryGroups: ensureCategoryGroups(base),
+    categoryDefinitions: ensureCategoryDefinitions(base),
   };
 }
 
@@ -470,6 +491,129 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({ ...prev, runwayTargetMonths: clamped }));
   }, []);
 
+  const saveCategoryGroup = useCallback((group: CategoryGroup) => {
+    const cleanName = group.name.trim();
+    const cleanId = group.id.trim();
+    if (!cleanName || !cleanId) return;
+    setSettings((prev) => {
+      const current = ensureCategoryGroups(prev);
+      const exists = current.some((g) => g.id === cleanId);
+      const next = exists
+        ? current.map((g) => (g.id === cleanId ? { ...group, id: cleanId, name: cleanName } : g))
+        : [...current, { ...group, id: cleanId, name: cleanName, order: current.length }];
+      return { ...prev, categoryGroups: next };
+    });
+  }, []);
+
+  const deleteCategoryGroup = useCallback((groupId: string, reassignToGroupId?: string) => {
+    setSettings((prev) => {
+      const nextGroups = ensureCategoryGroups(prev)
+        .filter((g) => g.id !== groupId)
+        .map((g, idx) => ({ ...g, order: idx }));
+      const nextDefs = ensureCategoryDefinitions(prev).map((d) => {
+        if (d.groupId !== groupId) return d;
+        return { ...d, groupId: reassignToGroupId || undefined };
+      });
+      return {
+        ...prev,
+        categoryGroups: nextGroups,
+        categoryDefinitions: nextDefs,
+      };
+    });
+  }, []);
+
+  const saveCategoryDefinition = useCallback((def: CategoryDefinition) => {
+    const cleanName = def.name.trim();
+    const lightHex = normalizeHex(def.color);
+    if (!cleanName || !lightHex) return;
+    const darkHex = normalizeHex(def.darkColor ?? '') || deriveDarkCounterpart(lightHex);
+    const cleanDef: CategoryDefinition = {
+      name: cleanName,
+      groupId: def.groupId?.trim() || undefined,
+      color: lightHex,
+      darkColor: darkHex,
+    };
+
+    setSettings((prev) => {
+      const current = ensureCategoryDefinitions(prev);
+      const idx = current.findIndex(
+        (item) => item.name.trim().toLowerCase() === cleanName.toLowerCase(),
+      );
+      const next =
+        idx >= 0
+          ? current.map((item, i) => (i === idx ? cleanDef : item))
+          : [...current, cleanDef];
+      return { ...prev, categoryDefinitions: next };
+    });
+  }, []);
+
+  const renameCategoryInSettings = useCallback((oldName: string, newName: string) => {
+    const oldTrim = oldName.trim();
+    const newTrim = newName.trim();
+    if (!oldTrim || !newTrim || oldTrim.toLowerCase() === newTrim.toLowerCase()) return;
+    const oldKey = oldTrim.toLowerCase();
+    const newKey = newTrim.toLowerCase();
+
+    setSettings((prev) => {
+      const nextDefs = ensureCategoryDefinitions(prev)
+        .filter((d) => d.name.trim().toLowerCase() !== newKey || d.name.trim().toLowerCase() === oldKey)
+        .map((d) => (d.name.trim().toLowerCase() === oldKey ? { ...d, name: newTrim } : d));
+
+      const renameList = (list: string[]) => {
+        const mapped = list.map((item) => (item.trim().toLowerCase() === oldKey ? newTrim : item));
+        return Array.from(new Set(mapped));
+      };
+
+      const nextBudgets: Record<string, number> = {};
+      for (const [k, v] of Object.entries(prev.categoryBudgets ?? {})) {
+        nextBudgets[k.trim().toLowerCase() === oldKey ? newTrim : k] = v;
+      }
+
+      return {
+        ...prev,
+        categoryDefinitions: nextDefs,
+        fixedCostCategories: renameList(prev.fixedCostCategories),
+        essentialCategories: renameList(prev.essentialCategories ?? []),
+        categoryBudgets: nextBudgets,
+      };
+    });
+  }, []);
+
+  const deleteCategoryInSettings = useCallback((name: string) => {
+    const targetKey = name.trim().toLowerCase();
+    if (!targetKey) return;
+    setSettings((prev) => {
+      const nextDefs = ensureCategoryDefinitions(prev).filter(
+        (d) => d.name.trim().toLowerCase() !== targetKey,
+      );
+      const nextBudgets: Record<string, number> = {};
+      for (const [k, v] of Object.entries(prev.categoryBudgets ?? {})) {
+        if (k.trim().toLowerCase() !== targetKey) {
+          nextBudgets[k] = v;
+        }
+      }
+      return {
+        ...prev,
+        categoryDefinitions: nextDefs,
+        fixedCostCategories: prev.fixedCostCategories.filter(
+          (c) => c.trim().toLowerCase() !== targetKey,
+        ),
+        essentialCategories: (prev.essentialCategories ?? []).filter(
+          (c) => c.trim().toLowerCase() !== targetKey,
+        ),
+        categoryBudgets: nextBudgets,
+      };
+    });
+  }, []);
+
+  const resetCategoriesToDefaults = useCallback(() => {
+    setSettings((prev) => ({
+      ...prev,
+      categoryGroups: DEFAULT_CATEGORY_GROUPS.map((g) => ({ ...g })),
+      categoryDefinitions: DEFAULT_CATEGORY_DEFINITIONS.map((d) => ({ ...d })),
+    }));
+  }, []);
+
   const replaceSettings = useCallback((next: UserSettings) => {
     setSettings(sanitizeSettings(next));
   }, []);
@@ -511,6 +655,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setCategoryBudget,
       replaceCategoryBudgets,
       setRunwayTargetMonths,
+      saveCategoryGroup,
+      deleteCategoryGroup,
+      saveCategoryDefinition,
+      renameCategoryInSettings,
+      deleteCategoryInSettings,
+      resetCategoriesToDefaults,
       replaceSettings,
       resetSettings,
     }),
@@ -546,6 +696,12 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       setCategoryBudget,
       replaceCategoryBudgets,
       setRunwayTargetMonths,
+      saveCategoryGroup,
+      deleteCategoryGroup,
+      saveCategoryDefinition,
+      renameCategoryInSettings,
+      deleteCategoryInSettings,
+      resetCategoriesToDefaults,
       replaceSettings,
       resetSettings,
     ],

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -7,10 +7,7 @@ import {
   FileUp,
   FolderSync,
   Landmark,
-  Plus,
   RefreshCw,
-  RotateCcw,
-  Trash2,
   X,
 } from 'lucide-react';
 import { APP_VERSION, MONTHS_SHORT_PT } from '@/config/appConfig';
@@ -20,8 +17,6 @@ import {
   getAccountDotCssVar,
   getAccountLabel,
 } from '@/services/accounts/accountRegistry';
-import { doesRuleMatch } from '@/services/categorizer/categorizer';
-import { KNOWN_CATEGORIES } from '@/services/categorizer/defaultRules';
 import {
   detectStatementFileType,
   parseCsvText,
@@ -38,14 +33,11 @@ import { useAuth } from '@/state/AuthContext';
 import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
 import type {
-  CategoryRule,
   DataOrigin,
   FinancialAccount,
   ModuleId,
 } from '@/types/schemas';
 import './UploadAndSyncPage.css';
-
-type UploadTab = 'rules' | 'files';
 
 interface QueueItem {
   queueId: string;
@@ -104,29 +96,18 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
     backupUpdatedAt,
     syncDrive,
     uploadStatementFile,
-    addCategoryRule,
-    toggleCategoryRule,
-    deleteCategoryRule,
-    resetCategoryRules,
   } = useFinanceData();
 
   const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
   const activeAccounts = useMemo(() => accounts.filter((a) => !a.archived), [accounts]);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [activeTab, setActiveTab] = useState<UploadTab>('rules');
   const [isDragging, setIsDragging] = useState(false);
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [queueMessage, setQueueMessage] = useState<string | null>(null);
   const [defaultTargetAccountId, setDefaultTargetAccountId] = useState<string>(
     () => activeAccounts[0]?.id ?? 'santander_card',
   );
-
-  // Formulário de nova regra
-  const [rulePattern, setRulePattern] = useState('');
-  const [ruleMatchType, setRuleMatchType] = useState<CategoryRule['matchType']>('contains');
-  const [ruleCategory, setRuleCategory] = useState<string>('Restaurante');
-  const [rulePriority, setRulePriority] = useState<number>(85);
 
   const auditPendingCount = useMemo(
     () => transactions.filter((tx) => tx.quarantined).length,
@@ -146,26 +127,6 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
     () => new Set(statementFiles.map((f) => f.fileName.trim().toLowerCase())),
     [statementFiles],
   );
-
-  const availableCategories = useMemo(() => {
-    const set = new Set<string>(KNOWN_CATEGORIES);
-    for (const r of categoryRules) set.add(r.category);
-    for (const t of transactions) set.add(t.category);
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [categoryRules, transactions]);
-
-  const newRulePreviewCount = useMemo(() => {
-    if (!rulePattern.trim()) return 0;
-    const tempRule: CategoryRule = {
-      id: 'preview',
-      pattern: rulePattern.trim(),
-      matchType: ruleMatchType,
-      category: ruleCategory,
-      priority: rulePriority,
-      enabled: true,
-    };
-    return transactions.filter((tx) => doesRuleMatch(tx.description, tempRule)).length;
-  }, [transactions, rulePattern, ruleMatchType, ruleCategory, rulePriority]);
 
   const findAccountById = (id: string): FinancialAccount =>
     activeAccounts.find((a) => a.id === id) ?? activeAccounts[0] ?? accounts[0];
@@ -378,19 +339,6 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
     }
   };
 
-  const handleCreateRuleSubmit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!rulePattern.trim()) return;
-    addCategoryRule({
-      pattern: rulePattern.trim(),
-      matchType: ruleMatchType,
-      category: ruleCategory,
-      priority: Number(rulePriority) || 80,
-      enabled: true,
-    });
-    setRulePattern('');
-  };
-
   const syncPct =
     syncProgress.total > 0 ? Math.min(100, Math.round((syncProgress.current / syncProgress.total) * 100)) : 0;
 
@@ -404,9 +352,9 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
           </span>
           <h1 className="page-title">Enviar Extratos &amp; Sync</h1>
           <p className="page-subtitle">
-            Sincronize suas pastas do Google Drive, envie novos extratos em <strong>PDF</strong>,{' '}
-            <strong>OFX</strong> ou <strong>CSV</strong> (qualquer banco) e gerencie suas regras de
-            categorização automática.
+            Sincronize suas pastas do Google Drive e envie novos extratos em <strong>PDF</strong>,{' '}
+            <strong>OFX</strong> ou <strong>CSV</strong> (qualquer banco). Categorias e regras agora
+            ficam centralizadas em <strong>Configurações</strong>.
           </p>
         </div>
 
@@ -427,7 +375,14 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
               id="btn-upload-manage-accounts"
               type="button"
               className="glass-button"
-              onClick={() => onNavigate('settings')}
+              onClick={() => {
+                try {
+                  window.sessionStorage.setItem('mf_settings_tab', 'accounts');
+                } catch {
+                  // ignora erro de sessionStorage
+                }
+                onNavigate('settings');
+              }}
             >
               <Landmark size={15} />
               <span>Contas &amp; Cartões</span>
@@ -744,145 +699,56 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
           )}
         </section>
 
-        {/* Sub-abas enxutas: Regras de Categorização | Arquivos no Drive */}
-        <nav className="upload-subtabs" role="tablist" aria-label="Regras e arquivos sincronizados">
-          <button
-            id="upload-tab-rules"
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'rules'}
-            className="segmented-btn"
-            aria-pressed={activeTab === 'rules'}
-            onClick={() => setActiveTab('rules')}
-          >
-            Regras de Categorização ({categoryRules.length})
-          </button>
-          <button
-            id="upload-tab-files"
-            type="button"
-            role="tab"
-            aria-selected={activeTab === 'files'}
-            className="segmented-btn"
-            aria-pressed={activeTab === 'files'}
-            onClick={() => setActiveTab('files')}
-          >
-            Arquivos no Drive ({pdfFileCount}
-            {legacyFileCount > 0 ? ` + ${legacyFileCount} hist.` : ''})
-          </button>
-        </nav>
-
-        {/* Painel 1: Regras de Categorização */}
-        {activeTab === 'rules' && (
-          <section className="glass-card upload-panel" aria-label="Regras de categorização">
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 10 }}>
-              <div>
-                <h2 className="section-heading">Regras automáticas</h2>
-                <p className="section-caption">
-                  Regras de maior prioridade vencem primeiro. Toda alteração sincroniza no seu Drive.
-                </p>
-              </div>
-              <button type="button" className="glass-button" onClick={resetCategoryRules}>
-                <RotateCcw size={14} />
-                <span>Restaurar padrão</span>
-              </button>
-            </div>
-
-            <form className="rule-form" onSubmit={handleCreateRuleSubmit}>
-              <input
-                id="rule-pattern-input"
-                type="text"
-                className="glass-input"
-                placeholder="Palavra-chave (ex.: drogas, uber, padaria)"
-                value={rulePattern}
-                onChange={(e) => setRulePattern(e.target.value)}
-              />
-              <select
-                id="rule-match-select"
-                className="glass-input"
-                value={ruleMatchType}
-                onChange={(e) =>
-                  setRuleMatchType(e.target.value as CategoryRule['matchType'])
+        {/* Atalho único para Categorias, Cores & Regras em Configurações (sem duplicação) */}
+        <section
+          className="glass-card upload-panel"
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            padding: '16px 20px',
+          }}
+          aria-label="Atalho para Categorias e Regras"
+        >
+          <div style={{ minWidth: 0 }}>
+            <h2 className="section-heading" style={{ fontSize: '0.95rem' }}>
+              Categorias, Cores &amp; Regras ({categoryRules.length})
+            </h2>
+            <p className="section-caption">
+              Agora todas as categorias, grupos, cores únicas e palavras-chave ficam centralizadas
+              em <strong>Configurações → Categorias &amp; Regras</strong>.
+            </p>
+          </div>
+          {onNavigate && (
+            <button
+              id="btn-upload-open-categories"
+              type="button"
+              className="glass-button-primary"
+              onClick={() => {
+                try {
+                  window.sessionStorage.setItem('mf_settings_tab', 'categories');
+                } catch {
+                  // ignora erro de sessionStorage
                 }
-              >
-                <option value="contains">Contém</option>
-                <option value="startsWith">Começa com</option>
-                <option value="regex">Regex</option>
-              </select>
-              <select
-                id="rule-category-select"
-                className="glass-input"
-                value={ruleCategory}
-                onChange={(e) => setRuleCategory(e.target.value)}
-              >
-                {availableCategories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
-              <input
-                id="rule-priority-input"
-                type="number"
-                className="glass-input tabular-nums"
-                min={0}
-                max={999}
-                value={rulePriority}
-                onChange={(e) => setRulePriority(Number(e.target.value))}
-                aria-label="Prioridade"
-              />
-              <button id="btn-add-rule" type="submit" className="glass-button-primary">
-                <Plus size={15} />
-                <span>Adicionar</span>
-              </button>
-            </form>
+                onNavigate('settings');
+              }}
+            >
+              <span>Abrir Categorias &amp; Regras</span>
+            </button>
+          )}
+        </section>
 
-            {rulePattern.trim() && (
-              <span className="section-caption">
-                Prévia: esta regra combina com <strong>{newRulePreviewCount}</strong> transação(ões)
-                atualmente carregada(s).
-              </span>
-            )}
-
-            <div className="rule-list">
-              {categoryRules.map((rule) => (
-                <div
-                  key={rule.id}
-                  className={`rule-row ${rule.enabled ? '' : 'rule-row-disabled'}`}
-                >
-                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-                    <span className="rule-pattern">&ldquo;{rule.pattern}&rdquo;</span>
-                    <span className="glass-pill">{rule.matchType}</span>
-                    <span className="glass-pill glass-pill-balance">{rule.category}</span>
-                    <span className="section-caption tabular-nums">P{rule.priority}</span>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <button
-                      type="button"
-                      className="glass-button"
-                      style={{ padding: '6px 10px', fontSize: '0.75rem' }}
-                      onClick={() => toggleCategoryRule(rule.id)}
-                    >
-                      {rule.enabled ? 'Ativa' : 'Pausada'}
-                    </button>
-                    <button
-                      type="button"
-                      className="glass-icon-btn"
-                      aria-label={`Excluir regra ${rule.pattern}`}
-                      onClick={() => deleteCategoryRule(rule.id)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Painel 2: Arquivos no Drive & Histórico Legado */}
-        {activeTab === 'files' && (
-          <section className="glass-card upload-panel" aria-label="Arquivos sincronizados">
-            {statementFiles.length === 0 && legacyFiles.length === 0 ? (
+        {/* Painel: Arquivos no Drive & Histórico Legado */}
+        <section className="glass-card upload-panel" aria-label="Arquivos sincronizados">
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <h2 className="section-heading">
+              Arquivos no Drive ({pdfFileCount}
+              {legacyFileCount > 0 ? ` + ${legacyFileCount} hist.` : ''})
+            </h2>
+          </div>
+          {statementFiles.length === 0 && legacyFiles.length === 0 ? (
               <div className="empty-state">
                 Nenhum arquivo listado ainda. Clique em <strong>Sincronizar Drive</strong> para ler
                 as pastas das suas contas e a planilha de histórico legado.
@@ -980,7 +846,6 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
               </>
             )}
           </section>
-        )}
       </div>
     </div>
   );

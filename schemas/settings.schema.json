@@ -31,7 +31,7 @@
       "default": "invoice_month",
       "description": "Define se compras do cartão entram no mês da fatura (bate 100% com o PDF) ou pela data da compra usando fiscalStartDay."
     },
-    "paretoScope": { "type": "string", "enum": ["card", "all"], "default": "card" },
+    "paretoScope": { "type": "string", "enum": ["card", "all"], "default": "all" },
     "allowedEmail": { "type": "string", "format": "email" },
     "syncFolderName": {
       "type": "string",
@@ -101,6 +101,37 @@
       "maximum": 12,
       "default": 6,
       "description": "Piso de segurança da Reserva de Emergência em meses antes de liberar excedente para metas (v0.8.0)."
+    },
+    "categoryGroups": {
+      "type": "array",
+      "description": "Grupos de categorias (nível 1) com bloco/família de cor associado (v0.11.0).",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "colorFamily", "order"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "colorFamily": {
+            "type": "string",
+            "enum": ["mint", "amber", "coral", "sky", "teal", "slate", "emerald", "lavender", "mist"]
+          },
+          "order": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "categoryDefinitions": {
+      "type": "array",
+      "description": "Definições individuais de categorias com grupo opcional e cores únicas Claro/Escuro (v0.11.0).",
+      "items": {
+        "type": "object",
+        "required": ["name", "color"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "groupId": { "type": "string" },
+          "color": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+          "darkColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+        }
+      }
     }
   }
 }

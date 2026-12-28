@@ -1,6 +1,8 @@
 import type {
   AllocationRuleConfig,
   AssetClassId,
+  CategoryDefinition,
+  CategoryGroup,
   DriveFolderConfig,
   FinancialAccount,
   HomePlanState,
@@ -10,7 +12,7 @@ import type {
   UserSettings,
 } from '@/types/schemas';
 
-export const APP_VERSION = '0.10.0';
+export const APP_VERSION = '0.11.0';
 
 export const SCHEMA_COUNT = 10;
 
@@ -178,6 +180,54 @@ export const DEFAULT_IGNORE_PATTERNS: string[] = [
   'pix santander',
 ];
 
+export const DEFAULT_CATEGORY_GROUPS: CategoryGroup[] = [
+  { id: 'grp_food', name: 'Alimentação', colorFamily: 'mint', order: 0 },
+  { id: 'grp_dining_leisure', name: 'Gastronomia & Lazer', colorFamily: 'amber', order: 1 },
+  { id: 'grp_shopping_travel', name: 'Compras & Viagens', colorFamily: 'coral', order: 2 },
+  { id: 'grp_mobility', name: 'Mobilidade', colorFamily: 'sky', order: 3 },
+  { id: 'grp_health', name: 'Saúde & Bem-estar', colorFamily: 'teal', order: 4 },
+  { id: 'grp_home_bills', name: 'Casa & Contas', colorFamily: 'slate', order: 5 },
+  { id: 'grp_income_wealth', name: 'Receitas & Patrimônio', colorFamily: 'emerald', order: 6 },
+];
+
+export const DEFAULT_CATEGORY_DEFINITIONS: CategoryDefinition[] = [
+  // Alimentação (mint)
+  { name: 'Mercado', groupId: 'grp_food', color: '#4EA282', darkColor: '#30D158' },
+  { name: 'Alimentação', groupId: 'grp_food', color: '#6FBC9B', darkColor: '#58D68D' },
+  // Gastronomia & Lazer (amber)
+  { name: 'Restaurante', groupId: 'grp_dining_leisure', color: '#EEB456', darkColor: '#FFB340' },
+  { name: 'Bar', groupId: 'grp_dining_leisure', color: '#DF9442', darkColor: '#F59E0B' },
+  { name: 'Lazer', groupId: 'grp_dining_leisure', color: '#EA9468', darkColor: '#FB923C' },
+  { name: 'Festa', groupId: 'grp_dining_leisure', color: '#F2C56D', darkColor: '#FACC15' },
+  // Compras & Viagens (coral)
+  { name: 'Lojas', groupId: 'grp_shopping_travel', color: '#E88778', darkColor: '#FB7185' },
+  { name: 'Ingresso', groupId: 'grp_shopping_travel', color: '#E57382', darkColor: '#FF5C6C' },
+  { name: 'Airbnb', groupId: 'grp_shopping_travel', color: '#D15B6F', darkColor: '#F43F5E' },
+  // Mobilidade (sky)
+  { name: 'Transporte', groupId: 'grp_mobility', color: '#6398C8', darkColor: '#38BDF8' },
+  { name: 'Sem Parar', groupId: 'grp_mobility', color: '#4A7FB0', darkColor: '#0A84FF' },
+  // Saúde & Bem-estar (teal)
+  { name: 'Farmácia', groupId: 'grp_health', color: '#4E9B97', darkColor: '#2DD4BF' },
+  { name: 'Saúde', groupId: 'grp_health', color: '#3E8788', darkColor: '#14B8A6' },
+  { name: 'Academia', groupId: 'grp_health', color: '#66B3B0', darkColor: '#22D3EE' },
+  // Casa & Contas (slate)
+  { name: 'Moradia', groupId: 'grp_home_bills', color: '#5A7491', darkColor: '#7CA2C8' },
+  { name: 'Aluguel', groupId: 'grp_home_bills', color: '#465F7C', darkColor: '#648CB4' },
+  { name: 'Luz', groupId: 'grp_home_bills', color: '#748CA8', darkColor: '#9BB8D6' },
+  { name: 'Internet', groupId: 'grp_home_bills', color: '#67829E', darkColor: '#88A9CA' },
+  { name: 'Streaming', groupId: 'grp_home_bills', color: '#8399B2', darkColor: '#AEBED2' },
+  { name: 'Serviços', groupId: 'grp_home_bills', color: '#93A6BC', darkColor: '#C0CDD9' },
+  { name: 'Educação', groupId: 'grp_home_bills', color: '#526E8C', darkColor: '#7094B8' },
+  // Receitas & Patrimônio (emerald)
+  { name: 'Salário', groupId: 'grp_income_wealth', color: '#3D9676', darkColor: '#22C55E' },
+  { name: 'Freelance', groupId: 'grp_income_wealth', color: '#59AB82', darkColor: '#4ADE80' },
+  { name: 'Receita', groupId: 'grp_income_wealth', color: '#77BE95', darkColor: '#86EFAC' },
+  { name: 'Investimento', groupId: 'grp_income_wealth', color: '#3E8C6E', darkColor: '#10B981' },
+  // Sem grupo (mist)
+  { name: 'Outros', color: '#96A3B2', darkColor: '#7C8594' },
+  { name: 'Sem Categoria', color: '#B4BFC9', darkColor: '#626A77' },
+];
+
 export const DEFAULT_SETTINGS: UserSettings = {
   theme: 'system',
   glassPreset: 'balanced',
@@ -185,7 +235,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   privacyMode: false,
   fiscalStartDay: 16,
   cardFiscalBasis: 'invoice_month',
-  paretoScope: 'card',
+  paretoScope: 'all',
   allowedEmail: ALLOWED_EMAIL,
   syncFolderName: DEFAULT_SYNC_FOLDER_NAME,
   legacySheetName: DEFAULT_LEGACY_SHEET_NAME,
@@ -199,6 +249,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   investmentRedemptionPatterns: [...DEFAULT_INVESTMENT_REDEMPTION_PATTERNS],
   categoryBudgets: {},
   runwayTargetMonths: 6,
+  categoryGroups: DEFAULT_CATEGORY_GROUPS.map((g) => ({ ...g })),
+  categoryDefinitions: DEFAULT_CATEGORY_DEFINITIONS.map((d) => ({ ...d })),
 };
 
 export const MONTHS_SHORT_PT = [

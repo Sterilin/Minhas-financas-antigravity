@@ -3,6 +3,28 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.11.0] - 2026-12-28
+
+### Adicionado
+- **Separação definitiva entre Categoria e Método de Pagamento (`paymentMethod`):**
+  - Toda transação agora identifica separadamente **como** foi paga (`Cartão`, `Pix`, `TED/DOC`, `Débito/Conta` ou `Outro`), nunca mais misturando `Cartão` ou `Pix` dentro das categorias de gasto.
+  - Gastos sem regra caem em **`Sem Categoria`** (cinza névoa) com atalho sutil **`"X sem categoria → Categorizar"`** nas *Raízes do Consumo* que abre *Dados → Tabelas* já filtrado.
+  - **Micro-tags sutis de método** exibidas em *Últimas Transações*, detalhe do *Clima Diário* e *Dados → Tabelas* (além de faixa clicável de percentuais `Todos · Cartão X% · Pix Y% · TED/DOC Z% · Débito W%` e detalhamento no tooltip das *Raízes do Consumo*).
+- **Aprendizado Híbrido 100% Privado (zero dados pessoais no repositório):**
+  - O categorizador (`categorizer.ts`) aprende automaticamente em memória a relação *estabelecimento normalizado → categoria* usando o histórico legado (2019–2025) e suas edições manuais (peso 3x), categorizando lançamentos de 2026+ com `categorySource: 'learned'`.
+  - Dicionário genérico brasileiro (`defaultRules.ts`) ampliado (supermercados, restaurantes, delivery, mobilidade, farmácias, saúde, assinaturas, contas, educação e varejo — sem nenhum nome pessoal).
+  - Novo painel **"Consolidar aprendidas"** em *Configurações → Categorias & Regras* para transformar padrões descobertos em regras editáveis salvas no `minhas-financas-sync.json` privado no Drive.
+- **Grupos de Categorias (2 níveis), 9 Blocos de Cor & Cor 100% Única por Categoria:**
+  - 7 grupos padrão (`Alimentação`, `Gastronomia & Lazer`, `Compras & Viagens`, `Mobilidade`, `Saúde & Bem-estar`, `Casa & Contas`, `Receitas & Patrimônio`) + criação/edição/exclusão livre de novos grupos escolhendo qualquer um dos **9 blocos de cor** (incluindo *Lavanda & Violeta Suave* exclusivamente para dados de categorias/grupos).
+  - Todas as 27 categorias padrão têm cores **100% únicas** tanto no Claro (paleta editorial pastel) quanto no Escuro (`#090a0d`).
+  - Ao criar uma categoria dentro de um grupo (ou clicar em *Próximo tom livre*), o app gera automaticamente o próximo tom harmônico inédito do bloco (HSL). Se você escolher manualmente uma cor já usada, exibe aviso suave com botão de 1 clique para trocar por um tom livre.
+- **Visão `Por Categoria | Por Grupo`:**
+  - *Raízes do Consumo* (padrão `Cartão + Conta`, **todas** as categorias ativas sem corte em 8, legenda interativa), *Poda de Despesas (Pareto 80/20)* e *Principais Diferenças* no *Comparativo* agora alternam completamente entre categorias individuais e blocos consolidados por Grupo (com breakdown das categorias filhas e suas cores únicas).
+- **`Configurações` Refatorada em 4 Abas (`SettingsPage.tsx` + `CategoriesManager.tsx`):**
+  - 4 abas: `Geral & Aparência`, **`Categorias & Regras`** (nova fonte única da verdade — com atalho vindo de *Enviar Extratos*), `Contas & Cartões` e `Drive & Segurança`.
+  - CRUD completo de grupos, categorias (renomear com cascata e excluir escolhendo substituta), toggles `Fixo`/`Essencial`, CRUD inline de palavras-chave e seção recolhível para *Aportes/Resgates & Padrões Ignorados*.
+  - Nova suíte de testes `src/test/categoriesAndMethods.test.ts` e atualização dos schemas `transaction.schema.json`, `settings.schema.json`, `manifest.schema.json` e Backup JSON seguro.
+
 ## [0.10.0] - 2026-12-27
 
 ### Adicionado

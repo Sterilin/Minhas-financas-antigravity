@@ -212,7 +212,7 @@ export function computeReportSummary(
         privacyMode: false,
         fiscalStartDay: 16,
         cardFiscalBasis: 'invoice_month',
-        paretoScope: 'card',
+        paretoScope: 'all',
         allowedEmail: '',
         syncFolderName: '',
         legacySheetName: '',

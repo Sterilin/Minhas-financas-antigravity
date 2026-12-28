@@ -40,7 +40,12 @@
       "description": "ID da conta ou cartão cadastrado em settings.accounts (v0.7.0)."
     },
     "category": { "type": "string", "minLength": 1 },
-    "categorySource": { "type": "string", "enum": ["rule", "manual", "legacy", "fallback"] },
+    "categorySource": { "type": "string", "enum": ["rule", "manual", "legacy", "learned", "fallback"] },
+    "paymentMethod": {
+      "type": "string",
+      "enum": ["card", "pix", "ted_doc", "debit_account", "other"],
+      "description": "Método de pagamento padronizado separado da categoria (v0.11.0)."
+    },
     "legacyCategory": { "type": "string", "description": "Categoria original vinda da planilha legado 2019–2025." },
     "origin": { "type": "string", "enum": ["pdf", "legacy_sheet", "ofx", "csv"] },
     "isIgnored": { "type": "boolean" },

@@ -14,16 +14,86 @@ import type {
   CategoryRule,
   InvestmentFlowKind,
   ManualTransactionOverride,
+  PaymentMethod,
   RawParsedTransaction,
   Transaction,
   UserSettings,
 } from '@/types/schemas';
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  card: 'Cartão',
+  pix: 'Pix',
+  ted_doc: 'TED/DOC',
+  debit_account: 'Débito/Conta',
+  other: 'Outro',
+};
+
+export const PAYMENT_METHOD_ORDER: PaymentMethod[] = [
+  'card',
+  'pix',
+  'ted_doc',
+  'debit_account',
+  'other',
+];
+
+const IGNORED_LEARNING_CATEGORIES = new Set<string>([
+  'sem categoria',
+  'outros',
+  'cartao',
+  'pix',
+  'transacao',
+  '',
+]);
+
+const GENERIC_MERCHANT_SIGNATURES = new Set<string>([
+  'compra',
+  'pagamento',
+  'transf',
+  'transferencia',
+  'pix',
+  'ted',
+  'doc',
+  'debito',
+  'credito',
+  'estorno',
+  'saldo',
+  'tarifa',
+]);
 
 export function normalizeText(input: string): string {
   return stripDiacritics(input)
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+/**
+ * Detecta o método de pagamento separado da categoria de consumo.
+ */
+export function detectPaymentMethod(
+  raw: Pick<RawParsedTransaction, 'description' | 'source'>,
+  isCard: boolean,
+): PaymentMethod {
+  if (isCard) return 'card';
+  const normDesc = normalizeText(raw.description);
+
+  if (/\bpix\b/.test(normDesc) || normDesc.startsWith('pix')) {
+    return 'pix';
+  }
+  if (/\b(ted|doc)\b/.test(normDesc) || normDesc.includes('transf')) {
+    return 'ted_doc';
+  }
+  if (normDesc.includes('dinheiro') || normDesc.includes('especie')) {
+    return 'other';
+  }
+  if (
+    raw.source === 'bradesco' ||
+    raw.source === 'santander_account' ||
+    raw.source === 'generic_account'
+  ) {
+    return 'debit_account';
+  }
+  return 'other';
 }
 
 /**
@@ -81,11 +151,13 @@ export function shouldIgnoreTransaction(
   userName?: string,
 ): boolean {
   const normDesc = normalizeText(description);
-  if (ignorePatterns.some((pattern) => {
-    const normPat = normalizeText(pattern);
-    if (DEPRECATED_IGNORE_PATTERNS.has(normPat)) return false;
-    return normPat.length > 0 && normDesc.includes(normPat);
-  })) {
+  if (
+    ignorePatterns.some((pattern) => {
+      const normPat = normalizeText(pattern);
+      if (DEPRECATED_IGNORE_PATTERNS.has(normPat)) return false;
+      return normPat.length > 0 && normDesc.includes(normPat);
+    })
+  ) {
     return true;
   }
   return matchesOwnAccountReference(description) || matchesOwnNameTransfer(description, userName);
@@ -123,23 +195,155 @@ export function findMatchingRule(description: string, rules: CategoryRule[]): Ca
   return null;
 }
 
-export function fallbackCategoryFor(raw: RawParsedTransaction, isCard?: boolean): string {
-  const normDesc = normalizeText(raw.description);
-  const card = isCard !== undefined ? isCard : isCreditCardTx(raw);
-  if (card) return raw.type === 'income' ? 'Receita' : 'Cartão';
-  if (raw.type === 'income') return 'Receita';
-  if (normDesc.includes('pix')) return 'Pix';
-  return 'Outros';
+/**
+ * Fallback neutro: nunca mistura método de pagamento (`Cartão`/`Pix`) com categoria.
+ */
+export function fallbackCategoryFor(raw: RawParsedTransaction): string {
+  return raw.type === 'income' ? 'Receita' : 'Sem Categoria';
 }
 
-export function suggestMerchantPattern(description: string): string {
-  const cleaned = normalizeText(description)
-    .replace(/^(pix enviado|pix recebido|pag\*|mp \*|dp\*)\s+/i, '')
-    .replace(/\b\d{2}\/\d{2}\b/g, '')
+/**
+ * Extrai assinatura normalizada do estabelecimento removendo prefixos de banco/adquirente,
+ * parcelas, datas e números longos. Usada tanto no aprendizado privado quanto em sugestões de regra.
+ */
+export function extractMerchantSignature(description: string): string {
+  let cleaned = normalizeText(description);
+
+  // Remove prefixos repetitivos de bancos/adquirentes (até 2 passes)
+  const prefixRe =
+    /^(pix enviado|pix recebido|pix qrc|pix qr|pix des:?|compra cartao deb|compra no debito|compra cartao|ted enviada|ted recebida|doc enviado|pag\*|mp \*|ec \*|dp\*|mercpago\*|ifd\*|dl\*|pg \*|sumup \*|stone\*|cielo\*|rede\*|getnet\*|ebn\*|paypal \*|parcela \d+\/\d+)\s*/i;
+  for (let i = 0; i < 2; i += 1) {
+    cleaned = cleaned.replace(prefixRe, '');
+  }
+
+  cleaned = cleaned
+    .replace(/\b\d{2}\/\d{2}\b/g, ' ')
+    .replace(/\b\d{4,}\b/g, ' ')
+    .replace(/[^a-z0-9\s*.-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  return cleaned.slice(0, 28).trim();
+  if (cleaned.length < 4 || GENERIC_MERCHANT_SIGNATURES.has(cleaned)) {
+    return '';
+  }
+
+  return cleaned.slice(0, 32).trim();
+}
+
+export function suggestMerchantPattern(description: string): string {
+  const sig = extractMerchantSignature(description);
+  if (sig) return sig.slice(0, 28).trim();
+  const fallback = normalizeText(description)
+    .replace(/\b\d{2}\/\d{2}\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return fallback.slice(0, 28).trim();
+}
+
+/**
+ * Constrói em tempo de execução (100% privado no navegador) uma memória de
+ * `assinatura_do_estabelecimento -> categoria` usando histórico legado (2019–2025)
+ * e edições manuais do usuário (peso 3x maior).
+ */
+export function buildLearnedMerchantMap(
+  rawTransactions: RawParsedTransaction[],
+  manualOverrides: Record<string, ManualTransactionOverride>,
+): Map<string, string> {
+  const votes = new Map<string, Map<string, number>>();
+
+  const addVote = (sig: string, category: string, weight: number) => {
+    const normCat = normalizeText(category);
+    if (IGNORED_LEARNING_CATEGORIES.has(normCat)) return;
+    let bucket = votes.get(sig);
+    if (!bucket) {
+      bucket = new Map<string, number>();
+      votes.set(sig, bucket);
+    }
+    bucket.set(category, (bucket.get(category) ?? 0) + weight);
+  };
+
+  for (const raw of rawTransactions) {
+    const sig = extractMerchantSignature(raw.description);
+    if (!sig) continue;
+
+    const manualCat = manualOverrides[raw.id]?.category?.trim();
+    if (manualCat) {
+      addVote(sig, manualCat, 3);
+      continue;
+    }
+
+    const legacyInfo = normalizeLegacyCategory(raw.legacyCategory);
+    if (legacyInfo.category && !legacyInfo.forceIgnore) {
+      addVote(sig, legacyInfo.category, 1);
+    }
+  }
+
+  const resolved = new Map<string, string>();
+  for (const [sig, bucket] of votes.entries()) {
+    let bestCat = '';
+    let bestScore = 0;
+    for (const [cat, score] of bucket.entries()) {
+      if (score > bestScore) {
+        bestScore = score;
+        bestCat = cat;
+      }
+    }
+    if (bestCat) {
+      resolved.set(sig, bestCat);
+    }
+  }
+
+  return resolved;
+}
+
+export interface LearnableRuleCandidate {
+  pattern: string;
+  category: string;
+  matchCount: number;
+  sampleDescription: string;
+}
+
+/**
+ * Descobre padrões aprendidos no histórico/edições que ainda não possuem
+ * uma regra explícita ativa, para o usuário consolidar em `minhas-financas-sync.json`.
+ */
+export function extractLearnableRules(
+  rawTransactions: RawParsedTransaction[],
+  existingRules: CategoryRule[],
+  manualOverrides: Record<string, ManualTransactionOverride>,
+): LearnableRuleCandidate[] {
+  const learnedMap = buildLearnedMerchantMap(rawTransactions, manualOverrides);
+  const stats = new Map<string, { category: string; count: number; sample: string }>();
+
+  for (const raw of rawTransactions) {
+    const sig = extractMerchantSignature(raw.description);
+    if (!sig) continue;
+    const learnedCat = learnedMap.get(sig);
+    if (!learnedCat) continue;
+
+    // Pula padrões já cobertos por alguma regra explícita ativa
+    if (findMatchingRule(raw.description, existingRules)) continue;
+
+    const existing = stats.get(sig);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      stats.set(sig, {
+        category: learnedCat,
+        count: 1,
+        sample: raw.description,
+      });
+    }
+  }
+
+  return Array.from(stats.entries())
+    .map(([pattern, info]) => ({
+      pattern,
+      category: info.category,
+      matchCount: info.count,
+      sampleDescription: info.sample,
+    }))
+    .sort((a, b) => b.matchCount - a.matchCount || a.pattern.localeCompare(b.pattern, 'pt-BR'));
 }
 
 /**
@@ -201,11 +405,13 @@ export function applyCategorization(
   userName?: string,
 ): Transaction[] {
   const accounts = ensureAccountsFromSettings(settings);
+  const learnedMap = buildLearnedMerchantMap(rawTransactions, manualOverrides);
 
   return rawTransactions
     .map<Transaction>((raw) => {
       const accountId = resolveTransactionAccountId(raw, accounts);
       const isCard = isCreditCardTx({ ...raw, accountId }, accounts);
+      const paymentMethod = detectPaymentMethod(raw, isCard);
       const override = manualOverrides[raw.id];
       const legacyInfo = normalizeLegacyCategory(raw.legacyCategory);
       const { fiscalYear, fiscalMonth } = computeFiscalPeriod(
@@ -240,8 +446,15 @@ export function applyCategorization(
           category = matched.category;
           categorySource = 'rule';
         } else {
-          category = fallbackCategoryFor(raw, isCard);
-          categorySource = 'fallback';
+          const sig = extractMerchantSignature(raw.description);
+          const learned = sig ? learnedMap.get(sig) : undefined;
+          if (learned) {
+            category = learned;
+            categorySource = 'learned';
+          } else {
+            category = fallbackCategoryFor(raw);
+            categorySource = 'fallback';
+          }
         }
       }
 
@@ -280,6 +493,7 @@ export function applyCategorization(
         fiscalMonth,
         category,
         categorySource,
+        paymentMethod,
         isIgnored,
       };
     })

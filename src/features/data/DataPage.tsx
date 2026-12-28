@@ -28,7 +28,18 @@ interface DataPageProps {
 
 export function DataPage({ onNavigate }: DataPageProps) {
   const { transactions, loadDevSampleData } = useFinanceData();
-  const [activeTab, setActiveTab] = useState<DataTab>('xray');
+  const [activeTab, setActiveTab] = useState<DataTab>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('mf_data_tab');
+      if (saved === 'xray' || saved === 'tables' || saved === 'audit' || saved === 'backup') {
+        window.sessionStorage.removeItem('mf_data_tab');
+        return saved;
+      }
+    } catch {
+      // ignora erro de sessionStorage
+    }
+    return 'xray';
+  });
 
   const auditPendingCount = useMemo(
     () => transactions.filter((tx) => tx.quarantined).length,
@@ -72,7 +83,14 @@ export function DataPage({ onNavigate }: DataPageProps) {
               id="btn-data-manage-accounts"
               type="button"
               className="glass-button"
-              onClick={() => onNavigate('settings')}
+              onClick={() => {
+                try {
+                  window.sessionStorage.setItem('mf_settings_tab', 'accounts');
+                } catch {
+                  // ignora erro de sessionStorage
+                }
+                onNavigate('settings');
+              }}
             >
               <Landmark size={15} />
               <span>Gerenciar Contas &amp; Cartões</span>
