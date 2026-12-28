@@ -38,9 +38,19 @@ const LEGACY_CATEGORY_MAP: Record<string, string> = {
   'sem parar': 'Sem Parar',
   salario: 'Salário',
   freelance: 'Freelance',
+  educacao: 'Educação',
+  luz: 'Luz',
+  energia: 'Luz',
 };
 
-const PASS_THROUGH_TO_RULES = new Set<string>(['outros', 'transacao', '']);
+const PASS_THROUGH_TO_RULES = new Set<string>([
+  'outros',
+  'transacao',
+  'pix',
+  'cartao',
+  'sem categoria',
+  '',
+]);
 
 export interface NormalizedLegacyCategory {
   category?: string;

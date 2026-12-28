@@ -20,10 +20,10 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.10.0`) e lista de checkpoints (10 schemas) | `0.10.0` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.11.0`) e lista de checkpoints (10 schemas) | `0.11.0` |
 | `schemas/account.schema.json` | Conta corrente, investimento ou cartão de crédito extensível (`cardLast4` estrito, sem dados sensíveis) | `0.7.0` |
-| `schemas/transaction.schema.json` | Transação normalizada (`accountId`, `investmentFlow`, fontes `generic_*`, origens `pdf`/`legacy_sheet`/`ofx`/`csv`) | `0.8.0` |
-| `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `accounts`, `allocationRule`, `essentialCategories`, `categoryBudgets`, `runwayTargetMonths`) | `0.8.0` |
+| `schemas/transaction.schema.json` | Transação normalizada (`accountId`, `investmentFlow`, `paymentMethod`, `categorySource: learned`, origens `pdf`/`legacy_sheet`/`ofx`/`csv`) | `0.11.0` |
+| `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `paretoScope: all`, `accounts`, `categoryGroups`, `categoryDefinitions`, `allocationRule`, `runwayTargetMonths`) | `0.11.0` |
 | `schemas/category-rule.schema.json` | Regra de categorização automática por palavra-chave | `0.1.0` |
 | `schemas/goal.schema.json` | Objetivo financeiro, fotos privadas no Drive, `allocationMode` (`manual`/`account`/`runway_surplus`/`portfolio_bucket`) e `linkedBucket` | `0.9.0` |
 | `schemas/portfolio.schema.json` | Carteira diversificada privada (ativos, 7 classes, 3 baldes, liquidez, alvos, snapshots mensais e benchmarks BCB) | `0.9.0` |
@@ -117,7 +117,8 @@
 | `src/features/data/DataPage.tsx` / `.css` | `DataPage` | Página Dados & Auditoria com 4 abas (`Raio-X`, `Tabelas`, `Auditoria`, `Backup JSON`) |
 | `src/features/upload/UploadAndSyncPage.tsx` / `.css` | `UploadAndSyncPage` | Sync Drive multi-contas, dropzone PDF/OFX/CSV, Regras e Arquivos no Drive |
 | `src/features/settings/AccountsManager.tsx` / `.css` | `AccountsManager` | CRUD de Contas & Cartões em Configurações com criação automática de pastas no Drive |
-| `src/features/settings/SettingsPage.tsx` / `.css` | `SettingsPage` | Tema, Liquid Glass, mês fiscal, Categorias Essenciais, Aporte/Resgate e `AccountsManager` |
+| `src/features/settings/CategoriesManager.tsx` / `.css` | `CategoriesManager` | CRUD em 2 níveis (Grupos → Categorias), 9 blocos de cor, sugestão de tom livre, regras inline e consolidação de aprendidas |
+| `src/features/settings/SettingsPage.tsx` / `.css` | `SettingsPage` | 4 abas (`Geral & Aparência`, `Categorias & Regras`, `Contas & Cartões`, `Drive & Segurança`) |
 
 ## Testes & Automação
 
@@ -126,7 +127,7 @@
 | `src/test/setup.ts` | Setup `jest-dom` + mock de `matchMedia` |
 | `src/test/schemas.test.ts` | Valida 10 schemas Draft 2020-12 e sincronismo de versão (`package.json`, `manifest`, `APP_VERSION`) |
 | `src/test/glassTokens.test.ts` | Testa conversão presets ↔ slider e CSS vars (claro/escuro) |
-| `src/test/settings.test.tsx` | Testa troca de tema, modo Fosco, privacidade, dia fiscal e persistência |
+| `src/test/settings.test.tsx` | Testa troca de tema, modo Fosco, privacidade, dia fiscal, persistência e navegação das 4 abas |
 | `src/test/auth.test.tsx` | Testa allowlist de e-mail e tela `LoginGate` |
 | `src/test/pdfParsers.test.ts` | Testa os 3 parsers com fixtures sintéticas, parcelas, virada de ano e estornos |
 | `src/test/legacySheetParser.test.ts` | Testa normalização legado, parser `.xlsx` sintético (datas UTC) e merge sem sobreposição |
@@ -140,6 +141,7 @@
 | `src/test/allocationAndWealth.test.ts` | Testa `Invest Fácil` vs Aporte/Resgate, Regra 50/20/30, tetos −10%, capacidade dinâmica, zero dupla contagem, `contributionDelta` e backup |
 | `src/test/portfolio.test.ts` | Testa carteira, rebalanceamento `all`/`long_term`, Runway D+0 + `portfolio_bucket`, `mergePortfolioStates`, BCB (cache/fallback), CSV e Backup JSON |
 | `src/test/homePlan.test.ts` | Testa 4 fases em cascata, INCC/IPCA, SAC/PRICE + TR/seguros + amortização, Regra 30%, 3 estratégias, `mergeHomePlanStates` e Backup JSON |
+| `src/test/categoriesAndMethods.test.ts` | Testa unicidade das 27 cores Claro/Escuro, sugestão HSL (incl. `lavender`), `paymentMethod`, fallback `Sem Categoria`, aprendizado privado, modo `Por Grupo` e Backup JSON |
 | `src/test/categorizer.test.ts` | Testa regras, prioridade, overrides manuais e detecção dinâmica do titular |
 | `src/test/driveAndSync.test.ts` | Testa listagem `mimeType='application/pdf'` e merge por `updatedAt` |
 | `.github/workflows/ci.yml` | Roda `typecheck`, `test:run` e `build` em todo Pull Request (Node 24) |

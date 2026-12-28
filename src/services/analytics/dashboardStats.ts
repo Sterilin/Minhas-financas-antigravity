@@ -5,11 +5,19 @@ import {
   isCreditCardTx,
   resolveTransactionAccountId,
 } from '@/services/accounts/accountRegistry';
+import {
+  ensureCategoryDefinitions,
+  ensureCategoryGroups,
+  getCategoryGroup,
+} from '@/services/analytics/categoryColors';
+import { detectPaymentMethod } from '@/services/categorizer/categorizer';
 import { round2 } from '@/services/pdf/pdfUtils';
 import type {
   AccountColorToken,
+  ColorFamilyId,
   FinancialAccount,
   ParetoScope,
+  PaymentMethod,
   Transaction,
   UserSettings,
 } from '@/types/schemas';
@@ -27,6 +35,22 @@ export interface ParetoItem {
   isOverLimit: boolean;
 }
 
+export interface ParetoGroupChild {
+  category: string;
+  amount: number;
+}
+
+export interface ParetoGroupItem {
+  groupId: string;
+  groupName: string;
+  colorFamily: ColorFamilyId;
+  current: number;
+  avgLimit3m: number;
+  sharePct: number;
+  isOverLimit: boolean;
+  children: ParetoGroupChild[];
+}
+
 export interface HeatmapDay {
   day: number;
   total: number;
@@ -35,11 +59,32 @@ export interface HeatmapDay {
   transactions: Transaction[];
 }
 
+export interface ConsumptionRootsGroupInfo {
+  id: string;
+  name: string;
+  colorFamily: ColorFamilyId;
+  childCategories: string[];
+}
+
 export interface ConsumptionRootsData {
   labels: string[];
+  /** Ordenadas pelo maior gasto total no período de 12 meses. */
   categories: string[];
   series: Record<string, number[]>;
   totals: number[];
+  /** Totais 12m por método no escopo selecionado (antes do filtro de método). */
+  methodTotals: Record<PaymentMethod, number>;
+  /** Totais por método em cada um dos 12 meses (para tooltip enriquecido). */
+  methodByMonth: Array<Record<PaymentMethod, number>>;
+  /** Quantidade e valor de lançamentos ativos sem categoria nos 12 meses. */
+  uncategorizedCount: number;
+  uncategorizedTotal: number;
+  /** Blocos consolidados por Grupo (v0.11.0). */
+  byGroup: {
+    groups: ConsumptionRootsGroupInfo[];
+    series: Record<string, number[]>;
+    childSeriesByMonth: Array<Record<string, ParetoGroupChild[]>>;
+  };
 }
 
 export interface AccountBalanceBreakdown {
@@ -78,8 +123,29 @@ export interface DashboardStats {
     grandTotal: number;
     coveragePct: number;
   };
+  paretoByGroup: {
+    items: ParetoGroupItem[];
+    coveredTotal: number;
+    grandTotal: number;
+    coveragePct: number;
+  };
   dailyHeatmap: HeatmapDay[];
   recentTransactions: Transaction[];
+}
+
+function emptyMethodTotals(): Record<PaymentMethod, number> {
+  return {
+    card: 0,
+    pix: 0,
+    ted_doc: 0,
+    debit_account: 0,
+    other: 0,
+  };
+}
+
+function resolveTxMethod(tx: Transaction, accounts: FinancialAccount[]): PaymentMethod {
+  if (tx.paymentMethod) return tx.paymentMethod;
+  return detectPaymentMethod(tx, isCreditCardTx(tx, accounts));
 }
 
 function periodKey(year: number, month0: number): string {
@@ -171,11 +237,21 @@ export function computeDashboardStats(params: {
   year: number;
   month: number;
   scope: ParetoScope;
+  paymentMethodFilter?: PaymentMethod | 'all';
 }): DashboardStats {
-  const { transactions, settings, year, month, scope } = params;
+  const {
+    transactions,
+    settings,
+    year,
+    month,
+    scope,
+    paymentMethodFilter = 'all',
+  } = params;
   const targetKey = periodKey(year, month);
   const accounts = ensureAccountsFromSettings(settings);
   const balanceAccounts = getBalanceAccounts(accounts);
+  const categoryGroups = ensureCategoryGroups(settings);
+  const categoryDefinitions = ensureCategoryDefinitions(settings);
 
   // Calcula data limite para buscar o saldo bancário conhecido até o período selecionado
   const lastDayOfMonth = new Date(year, month + 1, 0).getDate();
@@ -285,47 +361,152 @@ export function computeDashboardStats(params: {
   // Raízes do Consumo (12 meses terminando no período selecionado)
   const labels: string[] = [];
   const monthBuckets: Array<Map<string, number>> = [];
-  const allCatsSet = new Set<string>();
+  const allCatsTotals = new Map<string, number>();
   const totals: number[] = [];
+  const methodTotals = emptyMethodTotals();
+  const methodByMonth: Array<Record<PaymentMethod, number>> = [];
+  let uncategorizedCount = 0;
+  let uncategorizedTotal = 0;
+
+  const groupMetaMap = new Map<
+    string,
+    { id: string; name: string; colorFamily: ColorFamilyId; order: number; total: number; children: Set<string> }
+  >();
+  const groupMonthBuckets: Array<Map<string, number>> = [];
+  const childSeriesByMonth: Array<Record<string, ParetoGroupChild[]>> = [];
 
   for (let i = 11; i >= 0; i -= 1) {
     const p = shiftPeriod(year, month, -i);
     labels.push(`${MONTHS_SHORT_PT[p.month]}/${String(p.year).slice(-2)}`);
     const bucket = new Map<string, number>();
+    const gBucket = new Map<string, number>();
+    const monthChildMap = new Map<string, Map<string, number>>();
+    const monthMethods = emptyMethodTotals();
     let monthTotal = 0;
 
-    const list = (periodTxs.get(periodKey(p.year, p.month)) ?? []).filter(
+    const scopedList = (periodTxs.get(periodKey(p.year, p.month)) ?? []).filter(
       (t) => !t.isIgnored && t.type === 'expense' && matchesScope(t, scope, accounts),
     );
-    for (const tx of list) {
+
+    for (const tx of scopedList) {
+      const method = resolveTxMethod(tx, accounts);
+      // Totais por método sempre refletem o escopo completo para exibir percentuais nos filtros
+      methodTotals[method] = round2(methodTotals[method] + tx.amount);
+      monthMethods[method] = round2(monthMethods[method] + tx.amount);
+
+      if (tx.category === 'Sem Categoria') {
+        uncategorizedCount += 1;
+        uncategorizedTotal = round2(uncategorizedTotal + tx.amount);
+      }
+
+      if (paymentMethodFilter !== 'all' && method !== paymentMethodFilter) {
+        continue;
+      }
+
       bucket.set(tx.category, round2((bucket.get(tx.category) ?? 0) + tx.amount));
-      allCatsSet.add(tx.category);
+      allCatsTotals.set(tx.category, round2((allCatsTotals.get(tx.category) ?? 0) + tx.amount));
       monthTotal += tx.amount;
+
+      const resolvedGroup = getCategoryGroup(tx.category, categoryGroups, categoryDefinitions);
+      gBucket.set(resolvedGroup.id, round2((gBucket.get(resolvedGroup.id) ?? 0) + tx.amount));
+      let gm = groupMetaMap.get(resolvedGroup.id);
+      if (!gm) {
+        gm = {
+          id: resolvedGroup.id,
+          name: resolvedGroup.name,
+          colorFamily: resolvedGroup.colorFamily,
+          order: resolvedGroup.order,
+          total: 0,
+          children: new Set<string>(),
+        };
+        groupMetaMap.set(resolvedGroup.id, gm);
+      }
+      gm.total = round2(gm.total + tx.amount);
+      gm.children.add(tx.category);
+
+      let childMap = monthChildMap.get(resolvedGroup.id);
+      if (!childMap) {
+        childMap = new Map<string, number>();
+        monthChildMap.set(resolvedGroup.id, childMap);
+      }
+      childMap.set(tx.category, round2((childMap.get(tx.category) ?? 0) + tx.amount));
     }
+
+    const monthChildRecord: Record<string, ParetoGroupChild[]> = {};
+    for (const [gid, cMap] of monthChildMap.entries()) {
+      monthChildRecord[gid] = Array.from(cMap.entries())
+        .map(([category, amount]) => ({ category, amount: round2(amount) }))
+        .sort((a, b) => b.amount - a.amount);
+    }
+
     monthBuckets.push(bucket);
+    groupMonthBuckets.push(gBucket);
+    childSeriesByMonth.push(monthChildRecord);
+    methodByMonth.push(monthMethods);
     totals.push(round2(monthTotal));
   }
 
-  const categories = Array.from(allCatsSet).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  // Ordena todas as categorias ativas pelos maiores contribuidores nos 12 meses
+  const categories = Array.from(allCatsTotals.entries())
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'pt-BR'))
+    .map(([cat]) => cat);
+
   const series: Record<string, number[]> = {};
   for (const cat of categories) {
     series[cat] = monthBuckets.map((bucket) => round2(bucket.get(cat) ?? 0));
   }
+
+  const orderedGroups = Array.from(groupMetaMap.values()).sort(
+    (a, b) => b.total - a.total || a.order - b.order,
+  );
+  const groupSeries: Record<string, number[]> = {};
+  const groupInfos: ConsumptionRootsGroupInfo[] = orderedGroups.map((gm) => {
+    groupSeries[gm.id] = groupMonthBuckets.map((gb) => round2(gb.get(gm.id) ?? 0));
+    const sortedChildren = Array.from(gm.children).sort(
+      (a, b) => (allCatsTotals.get(b) ?? 0) - (allCatsTotals.get(a) ?? 0),
+    );
+    return {
+      id: gm.id,
+      name: gm.name,
+      colorFamily: gm.colorFamily,
+      childCategories: sortedChildren,
+    };
+  });
 
   // Pareto 80/20 do período selecionado vs média dos 3 meses anteriores
   const currentScopedExpenses = activeCurrentTxs.filter(
     (t) => t.type === 'expense' && matchesScope(t, scope, accounts),
   );
   const currentByCat = new Map<string, number>();
+  const currentByGroup = new Map<
+    string,
+    { id: string; name: string; colorFamily: ColorFamilyId; total: number; children: Map<string, number> }
+  >();
   let grandTotal = 0;
 
   for (const tx of currentScopedExpenses) {
     currentByCat.set(tx.category, round2((currentByCat.get(tx.category) ?? 0) + tx.amount));
     grandTotal += tx.amount;
+
+    const grp = getCategoryGroup(tx.category, categoryGroups, categoryDefinitions);
+    let gEntry = currentByGroup.get(grp.id);
+    if (!gEntry) {
+      gEntry = {
+        id: grp.id,
+        name: grp.name,
+        colorFamily: grp.colorFamily,
+        total: 0,
+        children: new Map<string, number>(),
+      };
+      currentByGroup.set(grp.id, gEntry);
+    }
+    gEntry.total = round2(gEntry.total + tx.amount);
+    gEntry.children.set(tx.category, round2((gEntry.children.get(tx.category) ?? 0) + tx.amount));
   }
   grandTotal = round2(grandTotal);
 
   const histByCat = new Map<string, number>();
+  const histByGroup = new Map<string, number>();
   let histMonthCount = 0;
   for (let i = 1; i <= 3; i += 1) {
     const prev = shiftPeriod(year, month, -i);
@@ -335,6 +516,8 @@ export function computeDashboardStats(params: {
     if (list.length > 0) histMonthCount += 1;
     for (const tx of list) {
       histByCat.set(tx.category, (histByCat.get(tx.category) ?? 0) + tx.amount);
+      const grp = getCategoryGroup(tx.category, categoryGroups, categoryDefinitions);
+      histByGroup.set(grp.id, (histByGroup.get(grp.id) ?? 0) + tx.amount);
     }
   }
   const divisor = Math.max(histMonthCount, 1);
@@ -355,6 +538,31 @@ export function computeDashboardStats(params: {
     });
     coveredTotal = round2(coveredTotal + current);
     if (grandTotal > 0 && coveredTotal / grandTotal >= 0.8) break;
+  }
+
+  // Pareto por Grupo (v0.11.0)
+  const sortedGroups = Array.from(currentByGroup.values()).sort((a, b) => b.total - a.total);
+  const paretoGroupItems: ParetoGroupItem[] = [];
+  let groupCoveredTotal = 0;
+
+  for (const grp of sortedGroups) {
+    const avgLimit3m = round2((histByGroup.get(grp.id) ?? 0) / divisor);
+    const sharePct = grandTotal > 0 ? round2((grp.total / grandTotal) * 100) : 0;
+    const children = Array.from(grp.children.entries())
+      .map(([category, amount]) => ({ category, amount: round2(amount) }))
+      .sort((a, b) => b.amount - a.amount);
+    paretoGroupItems.push({
+      groupId: grp.id,
+      groupName: grp.name,
+      colorFamily: grp.colorFamily,
+      current: grp.total,
+      avgLimit3m,
+      sharePct,
+      isOverLimit: avgLimit3m > 0 && grp.total > avgLimit3m,
+      children,
+    });
+    groupCoveredTotal = round2(groupCoveredTotal + grp.total);
+    if (grandTotal > 0 && groupCoveredTotal / grandTotal >= 0.8) break;
   }
 
   // Clima Diário (Heatmap 1..31)
@@ -414,12 +622,32 @@ export function computeDashboardStats(params: {
     avgFixedCost,
     disposableRate,
     disposableAmount,
-    consumptionRoots12m: { labels, categories, series, totals },
+    consumptionRoots12m: {
+      labels,
+      categories,
+      series,
+      totals,
+      methodTotals,
+      methodByMonth,
+      uncategorizedCount,
+      uncategorizedTotal,
+      byGroup: {
+        groups: groupInfos,
+        series: groupSeries,
+        childSeriesByMonth,
+      },
+    },
     pareto: {
       items: paretoItems,
       coveredTotal,
       grandTotal,
       coveragePct: grandTotal > 0 ? round2((coveredTotal / grandTotal) * 100) : 0,
+    },
+    paretoByGroup: {
+      items: paretoGroupItems,
+      coveredTotal: groupCoveredTotal,
+      grandTotal,
+      coveragePct: grandTotal > 0 ? round2((groupCoveredTotal / grandTotal) * 100) : 0,
     },
     dailyHeatmap,
     recentTransactions,

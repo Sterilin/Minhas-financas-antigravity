@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.10.0" },
+    "appVersion": { "type": "string", "const": "0.11.0" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -119,6 +119,12 @@
           "tag": "v0.10.0",
           "date": "2026-12-27",
           "summary": "Planejamento da Casa Própria: 10º schema home-plan.schema.json privado no Drive, múltiplos cenários (Pronto/IPCA ou Planta/INCC), meta composta em 4 fases em cascata (FGTS + balde Casa Própria sem tocar no Runway), simulador completo SAC × PRICE + FGTS + amortização extraordinária + regra dos 30% somada às parcelas ativas do cartão, comparativo estratégico em 3 caminhos (Comprar × Alugar + Investir × Esperar) e card discreto no Resumo."
+        },
+        {
+          "version": "0.11.0",
+          "tag": "v0.11.0",
+          "date": "2026-12-28",
+          "summary": "Categorias, Grupos com Cores Únicas, Métodos de Pagamento & Configurações em 4 Abas: separação definitiva entre categoria e paymentMethod (Cartão/Pix/TED-DOC/Débito/Outro) com fallback Sem Categoria, aprendizado híbrido privado no navegador + botão Consolidar regras aprendidas, hierarquia de 2 níveis (Grupo → Categoria) com 9 blocos de cor e sugestão automática de tom livre único, alternância Por Categoria | Por Grupo em Raízes do Consumo, Pareto 80/20 e Comparativo, micro-tags sutis de método e aba exclusiva Categorias & Regras em Configurações."
         }
       ]
     }

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { SETTINGS_STORAGE_KEY } from '@/config/appConfig';
 import { SettingsPage } from '@/features/settings/SettingsPage';
 import { AuthProvider } from '@/state/AuthContext';
+import { FinanceDataProvider } from '@/state/FinanceDataContext';
 import { SettingsProvider } from '@/state/SettingsContext';
 
 function renderSettings() {
@@ -55,5 +56,27 @@ describe('SettingsPage', () => {
     expect(persisted.glassIntensity).toBe(0);
     expect(persisted.privacyMode).toBe(true);
     expect(persisted.fiscalStartDay).toBe(20);
+  });
+
+  it('exibe as 4 abas e abre Categorias & Regras com grupos e botão Nova Categoria', () => {
+    render(
+      <SettingsProvider>
+        <AuthProvider>
+          <FinanceDataProvider>
+            <SettingsPage />
+          </FinanceDataProvider>
+        </AuthProvider>
+      </SettingsProvider>,
+    );
+
+    expect(screen.getByRole('tab', { name: /Geral & Aparência/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Categorias & Regras/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Contas & Cartões/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Drive & Segurança/i })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: /Categorias & Regras/i }));
+    expect(screen.getByRole('button', { name: /Nova Categoria/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Novo Grupo/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gastronomia & Lazer' })).toBeInTheDocument();
   });
 });

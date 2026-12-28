@@ -125,12 +125,12 @@ export const MODULE_REGISTRY: ModuleDefinition[] = [
     status: 'active',
     schema: 'schemas/settings.schema.json',
     description:
-      'Tema claro/escuro, controle Apple Liquid Glass, privacidade, mês fiscal, regras, alocação e gerenciador completo de Contas & Cartões.',
+      'Configurações em 4 abas: Geral & Aparência (Liquid Glass), Categorias & Regras (grupos com cores únicas e aprendizado privado), Contas & Cartões e Drive & Segurança.',
     features: [
-      'Alternância Claro (branco), Escuro (preto Antigravity) ou Sistema',
-      'Presets e slider contínuo Liquid Glass / Fosco com prévia ao vivo',
+      'Alternância Claro (branco), Escuro (preto Antigravity) ou Sistema + Liquid Glass / Fosco',
+      'Grupos de categorias (9 blocos de cor) com cor única sugerida automaticamente e CRUD inline de palavras-chave',
+      'Consolidação de regras aprendidas do histórico/edições + Aportes/Resgates e Padrões Ignorados',
       'Cadastro extensível de Contas & Cartões (PDF, OFX/CSV e pastas do Drive)',
-      'Categorias Essenciais, Padrões de Aporte/Resgate, Custos Fixos e Padrões Ignorados',
     ],
   },
 ];
@@ -212,6 +212,13 @@ export const ROADMAP_MILESTONES: RoadmapMilestone[] = [
     title: 'Planejamento Casa Própria',
     summary: 'Meta composta em 4 fases (Entrada, ITBI/Registro, Reserva Pós-Compra, Reforma), INCC/IPCA, SAC × PRICE + FGTS e Alugar × Comprar × Esperar.',
     targetModule: 'goals',
+    state: 'done',
+  },
+  {
+    version: 'v0.11.0',
+    title: 'Categorias, Grupos & Métodos',
+    summary: 'Separação categoria × método de pagamento (Cartão/Pix/TED-DOC/Débito), aprendizado privado, 9 blocos de cor com cores únicas, modo Por Grupo em Raízes/Pareto/Comparativo e Configurações em 4 abas.',
+    targetModule: 'settings',
     state: 'done',
   },
   {

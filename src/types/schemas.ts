@@ -17,7 +17,34 @@ export type TransactionSource =
 
 export type TransactionType = 'income' | 'expense';
 
-export type CategorySource = 'rule' | 'manual' | 'legacy' | 'fallback';
+export type CategorySource = 'rule' | 'manual' | 'legacy' | 'learned' | 'fallback';
+
+export type PaymentMethod = 'card' | 'pix' | 'ted_doc' | 'debit_account' | 'other';
+
+export type ColorFamilyId =
+  | 'mint'
+  | 'amber'
+  | 'coral'
+  | 'sky'
+  | 'teal'
+  | 'slate'
+  | 'emerald'
+  | 'lavender'
+  | 'mist';
+
+export interface CategoryGroup {
+  id: string;
+  name: string;
+  colorFamily: ColorFamilyId;
+  order: number;
+}
+
+export interface CategoryDefinition {
+  name: string;
+  groupId?: string;
+  color: string;
+  darkColor?: string;
+}
 
 export type DataOrigin = 'pdf' | 'legacy_sheet' | 'ofx' | 'csv';
 
@@ -207,6 +234,8 @@ export interface UserSettings {
   investmentRedemptionPatterns?: string[];
   categoryBudgets?: Record<string, number>;
   runwayTargetMonths?: number;
+  categoryGroups?: CategoryGroup[];
+  categoryDefinitions?: CategoryDefinition[];
 }
 
 export interface TransactionInstallment {
@@ -265,6 +294,7 @@ export interface Transaction {
   accountId?: string;
   category: string;
   categorySource: CategorySource;
+  paymentMethod?: PaymentMethod;
   legacyCategory?: string;
   origin?: DataOrigin;
   isIgnored: boolean;

@@ -13,7 +13,10 @@ import {
 import { APP_VERSION } from '@/config/appConfig';
 import { InstallmentsTimelineChart } from '@/features/installments/InstallmentsTimelineChart';
 import { ensureAccountsFromSettings } from '@/services/accounts/accountRegistry';
-import { getCategoryColor } from '@/services/analytics/categoryColors';
+import {
+  ensureCategoryDefinitions,
+  getCategoryColor,
+} from '@/services/analytics/categoryColors';
 import {
   computeInstallmentsSummary,
   formatBillingMonthShort,
@@ -46,6 +49,7 @@ export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
   const { settings, resolvedTheme } = useSettings();
   const { transactions, pdfFileCount, legacyFileCount, loadDevSampleData } = useFinanceData();
   const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
+  const categoryDefinitions = useMemo(() => ensureCategoryDefinitions(settings), [settings]);
 
   const [statusTab, setStatusTab] = useState<StatusTab>('active');
   const [cardFilter, setCardFilter] = useState<string>('all');
@@ -403,7 +407,11 @@ export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
                                   width: 7,
                                   height: 7,
                                   borderRadius: '50%',
-                                  backgroundColor: getCategoryColor(plan.category, resolvedTheme),
+                                  backgroundColor: getCategoryColor(
+                                    plan.category,
+                                    resolvedTheme,
+                                    categoryDefinitions,
+                                  ),
                                   display: 'inline-block',
                                 }}
                               />

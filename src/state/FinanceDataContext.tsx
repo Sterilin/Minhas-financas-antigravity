@@ -139,9 +139,13 @@ interface FinanceDataContextValue {
   exportSafeBackup: () => SafeBackupPayload;
   importSafeBackup: (payload: SafeBackupPayload, mode: 'merge' | 'replace') => void;
   addCategoryRule: (rule: Omit<CategoryRule, 'id'>) => void;
+  updateCategoryRule: (rule: CategoryRule) => void;
+  bulkAddCategoryRules: (rules: Array<Omit<CategoryRule, 'id'>>) => number;
   toggleCategoryRule: (ruleId: string) => void;
   deleteCategoryRule: (ruleId: string) => void;
   resetCategoryRules: () => void;
+  renameCategoryEverywhere: (oldName: string, newName: string) => void;
+  deleteCategoryEverywhere: (name: string, replacementCategory?: string) => void;
   setTransactionCategory: (txId: string, category: string) => void;
   setTransactionIgnored: (txId: string, isIgnored: boolean) => void;
   setTransactionInvestmentFlow: (txId: string, flow: InvestmentFlowOverride | null) => void;
@@ -270,6 +274,45 @@ function createDevFixtureFiles(): CachedParsedFile[] {
       origin,
       legacyCategory: isLegacy ? 'Aluguel' : undefined,
     });
+    // Gastos por Pix e TED para demonstrar separação entre categoria e método de pagamento (v0.11.0)
+    santAccTxs.push({
+      id: `dev_sant_pix_cond_${bm}`,
+      date: `${y}-${mm}-10`,
+      billingMonth: bm,
+      description: 'PIX ENVIADO CONDOMINIO EXEMPLO',
+      amount: 420,
+      balanceAfter: santBal,
+      type: 'expense',
+      source: 'santander_account',
+      origin,
+      legacyCategory: isLegacy ? 'Moradia' : undefined,
+    });
+    santAccTxs.push({
+      id: `dev_sant_pix_farm_${bm}`,
+      date: `${y}-${mm}-13`,
+      billingMonth: bm,
+      description: 'PIX ENVIADO FARMACIA EXEMPLO',
+      amount: 92,
+      balanceAfter: santBal,
+      type: 'expense',
+      source: 'santander_account',
+      origin,
+      legacyCategory: isLegacy ? 'Farmácia' : undefined,
+    });
+    if (m % 2 === 0) {
+      bradTxs.push({
+        id: `dev_brad_ted_acad_${bm}`,
+        date: `${y}-${mm}-07`,
+        billingMonth: bm,
+        description: 'TED ACADEMIA EXEMPLO',
+        amount: 139,
+        balanceAfter: bradBal,
+        type: 'expense',
+        source: 'bradesco',
+        origin,
+        legacyCategory: isLegacy ? 'Academia' : undefined,
+      });
+    }
 
     const cardItems: Array<{ day: string; desc: string; amt: number; cat: string }> = [
       { day: '02', desc: 'SUPERMERCADO CENTRAL', amt: Math.round(420 * factor), cat: 'Mercado' },
@@ -293,6 +336,34 @@ function createDevFixtureFiles(): CachedParsedFile[] {
         source: 'santander_card',
         origin,
         legacyCategory: isLegacy ? item.cat : undefined,
+      });
+    }
+
+    // Estabelecimento classificado no legado (2025) que reaparece em 2026 sem regra explícita -> aprendizado privado!
+    if (isLegacy || m === 9) {
+      santCardTxs.push({
+        id: `dev_card_cantina_${bm}`,
+        date: `${y}-${mm}-17`,
+        billingMonth: bm,
+        description: 'CANTINA BAIRRO EXEMPLO',
+        amount: 78.5,
+        type: 'expense',
+        source: 'santander_card',
+        origin,
+        legacyCategory: isLegacy ? 'Restaurante' : undefined,
+      });
+    }
+    // Compra nova sem regra em 2026 -> cai em "Sem Categoria" (testa atalho rápido na UI)
+    if (y === 2026 && m === 9) {
+      santCardTxs.push({
+        id: `dev_card_uncat_${bm}`,
+        date: `${y}-${mm}-21`,
+        billingMonth: bm,
+        description: 'LOJA LOCAL NOVA EXEMPLO',
+        amount: 145.0,
+        type: 'expense',
+        source: 'santander_card',
+        origin,
       });
     }
   }
@@ -626,7 +697,12 @@ function createDevSampleHomePlan(): HomePlanState {
 
 export function FinanceDataProvider({ children }: { children: ReactNode }) {
   const { status: authStatus, accessToken, user, isDevPreview } = useAuth();
-  const { settings, replaceSettings } = useSettings();
+  const {
+    settings,
+    replaceSettings,
+    renameCategoryInSettings,
+    deleteCategoryInSettings,
+  } = useSettings();
 
   const [parsedFiles, setParsedFiles] = useState<CachedParsedFile[]>([]);
   const [categoryRules, setCategoryRules] = useState<CategoryRule[]>(DEFAULT_CATEGORY_RULES);
@@ -1048,6 +1124,48 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     setCategoryRules((prev) => [{ ...rule, id, pattern: cleanPattern }, ...prev]);
   }, []);
 
+  const updateCategoryRule = useCallback((updated: CategoryRule) => {
+    const cleanPattern = updated.pattern.trim();
+    if (!cleanPattern || !updated.category.trim()) return;
+    isDirtyRef.current = true;
+    setCategoryRules((prev) =>
+      prev.map((rule) =>
+        rule.id === updated.id
+          ? { ...updated, pattern: cleanPattern, category: updated.category.trim() }
+          : rule,
+      ),
+    );
+  }, []);
+
+  const bulkAddCategoryRules = useCallback((rules: Array<Omit<CategoryRule, 'id'>>): number => {
+    let addedCount = 0;
+    const valid = rules.filter((r) => r.pattern.trim() && r.category.trim());
+    if (valid.length === 0) return 0;
+
+    isDirtyRef.current = true;
+    setCategoryRules((prev) => {
+      const existingKeys = new Set(
+        prev.map((r) => `${r.pattern.trim().toLowerCase()}|${r.matchType}`),
+      );
+      const additions: CategoryRule[] = [];
+      for (let i = 0; i < valid.length; i += 1) {
+        const r = valid[i];
+        const key = `${r.pattern.trim().toLowerCase()}|${r.matchType}`;
+        if (existingKeys.has(key)) continue;
+        existingKeys.add(key);
+        additions.push({
+          ...r,
+          id: `rule_learned_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 5)}`,
+          pattern: r.pattern.trim(),
+          category: r.category.trim(),
+        });
+      }
+      addedCount = additions.length;
+      return additions.length > 0 ? [...additions, ...prev] : prev;
+    });
+    return addedCount;
+  }, []);
+
   const toggleCategoryRule = useCallback((ruleId: string) => {
     isDirtyRef.current = true;
     setCategoryRules((prev) =>
@@ -1064,6 +1182,61 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     isDirtyRef.current = true;
     setCategoryRules(DEFAULT_CATEGORY_RULES);
   }, []);
+
+  const renameCategoryEverywhere = useCallback(
+    (oldName: string, newName: string) => {
+      const oldTrim = oldName.trim();
+      const newTrim = newName.trim();
+      if (!oldTrim || !newTrim || oldTrim.toLowerCase() === newTrim.toLowerCase()) return;
+      const oldKey = oldTrim.toLowerCase();
+      isDirtyRef.current = true;
+      renameCategoryInSettings(oldTrim, newTrim);
+      setCategoryRules((prev) =>
+        prev.map((r) => (r.category.trim().toLowerCase() === oldKey ? { ...r, category: newTrim } : r)),
+      );
+      const now = new Date().toISOString();
+      setManualOverrides((prev) => {
+        const next: Record<string, ManualTransactionOverride> = {};
+        for (const [txId, ov] of Object.entries(prev)) {
+          if (ov.category && ov.category.trim().toLowerCase() === oldKey) {
+            next[txId] = { ...ov, category: newTrim, updatedAt: now };
+          } else {
+            next[txId] = ov;
+          }
+        }
+        return next;
+      });
+    },
+    [renameCategoryInSettings],
+  );
+
+  const deleteCategoryEverywhere = useCallback(
+    (name: string, replacementCategory = 'Sem Categoria') => {
+      const targetKey = name.trim().toLowerCase();
+      if (!targetKey) return;
+      const replacement = replacementCategory.trim() || 'Sem Categoria';
+      isDirtyRef.current = true;
+      deleteCategoryInSettings(name);
+      setCategoryRules((prev) =>
+        prev.map((r) =>
+          r.category.trim().toLowerCase() === targetKey ? { ...r, category: replacement } : r,
+        ),
+      );
+      const now = new Date().toISOString();
+      setManualOverrides((prev) => {
+        const next: Record<string, ManualTransactionOverride> = {};
+        for (const [txId, ov] of Object.entries(prev)) {
+          if (ov.category && ov.category.trim().toLowerCase() === targetKey) {
+            next[txId] = { ...ov, category: replacement, updatedAt: now };
+          } else {
+            next[txId] = ov;
+          }
+        }
+        return next;
+      });
+    },
+    [deleteCategoryInSettings],
+  );
 
   const setTransactionCategory = useCallback((txId: string, category: string) => {
     isDirtyRef.current = true;
@@ -1590,9 +1763,13 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       exportSafeBackup,
       importSafeBackup,
       addCategoryRule,
+      updateCategoryRule,
+      bulkAddCategoryRules,
       toggleCategoryRule,
       deleteCategoryRule,
       resetCategoryRules,
+      renameCategoryEverywhere,
+      deleteCategoryEverywhere,
       setTransactionCategory,
       setTransactionIgnored,
       setTransactionInvestmentFlow,
@@ -1637,9 +1814,13 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       exportSafeBackup,
       importSafeBackup,
       addCategoryRule,
+      updateCategoryRule,
+      bulkAddCategoryRules,
       toggleCategoryRule,
       deleteCategoryRule,
       resetCategoryRules,
+      renameCategoryEverywhere,
+      deleteCategoryEverywhere,
       setTransactionCategory,
       setTransactionIgnored,
       setTransactionInvestmentFlow,

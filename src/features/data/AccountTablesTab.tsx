@@ -16,6 +16,12 @@ import {
   resolveTransactionAccountId,
 } from '@/services/accounts/accountRegistry';
 import {
+  ensureCategoryDefinitions,
+  getCategoryColor,
+} from '@/services/analytics/categoryColors';
+import {
+  PAYMENT_METHOD_LABELS,
+  detectPaymentMethod,
   normalizeText,
   suggestMerchantPattern,
 } from '@/services/categorizer/categorizer';
@@ -43,7 +49,7 @@ function formatBillingMonthLabel(bm: string): string {
 }
 
 export function AccountTablesTab() {
-  const { settings } = useSettings();
+  const { settings, resolvedTheme } = useSettings();
   const {
     transactions,
     categoryRules,
@@ -54,10 +60,22 @@ export function AccountTablesTab() {
   } = useFinanceData();
 
   const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
+  const categoryDefinitions = useMemo(() => ensureCategoryDefinitions(settings), [settings]);
 
   const [selectedAccountId, setSelectedAccountId] = useState<string>('all');
   const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('all');
+  const [categoryFilter, setCategoryFilter] = useState(() => {
+    try {
+      const preset = window.sessionStorage.getItem('mf_data_category_filter');
+      if (preset) {
+        window.sessionStorage.removeItem('mf_data_category_filter');
+        return preset;
+      }
+    } catch {
+      // ignora erro de sessionStorage
+    }
+    return 'all';
+  });
   const [periodFilter, setPeriodFilter] = useState('all');
   const [showIgnored, setShowIgnored] = useState(false);
   const [onlyInvestments, setOnlyInvestments] = useState(false);
@@ -71,10 +89,11 @@ export function AccountTablesTab() {
 
   const availableCategories = useMemo(() => {
     const set = new Set<string>(KNOWN_CATEGORIES);
+    for (const d of categoryDefinitions) set.add(d.name);
     for (const r of categoryRules) set.add(r.category);
     for (const t of transactions) set.add(t.category);
     return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [categoryRules, transactions]);
+  }, [categoryDefinitions, categoryRules, transactions]);
 
   const availablePeriods = useMemo(() => {
     const set = new Set<string>();
@@ -100,8 +119,9 @@ export function AccountTablesTab() {
         if (key !== periodFilter) return false;
       }
       if (query) {
+        const method = tx.paymentMethod ?? detectPaymentMethod(tx, isCreditCardTx(tx, accounts));
         const hay = normalizeText(
-          `${tx.description} ${tx.category} ${tx.sourceFileName ?? ''} ${getAccountLabel(accId, accounts)}`,
+          `${tx.description} ${tx.category} ${PAYMENT_METHOD_LABELS[method]} ${tx.sourceFileName ?? ''} ${getAccountLabel(accId, accounts)}`,
         );
         if (!hay.includes(query)) return false;
       }
@@ -283,6 +303,7 @@ export function AccountTablesTab() {
                 {filtered.slice(0, visibleLimit).map((tx) => {
                   const accId = resolveTransactionAccountId(tx, accounts);
                   const isCard = isCreditCardTx(tx, accounts);
+                  const method = tx.paymentMethod ?? detectPaymentMethod(tx, isCard);
                   const targetFlow = tx.type === 'expense' ? 'contribution' : 'redemption';
                   const isMarkedFlow = Boolean(tx.investmentFlow);
                   return (
@@ -296,6 +317,18 @@ export function AccountTablesTab() {
                         </div>
                         <div className="tx-submeta">
                           <span>{getAccountLabel(accId, accounts)}</span>
+                          <span className="method-micro-tag" style={{ marginLeft: 0 }}>
+                            {PAYMENT_METHOD_LABELS[method]}
+                          </span>
+                          {tx.categorySource === 'learned' && (
+                            <span
+                              className="glass-pill glass-pill-balance"
+                              style={{ padding: '1px 6px', fontSize: '0.65rem' }}
+                              title="Categorizada automaticamente pelo aprendizado privado do histórico/edições"
+                            >
+                              Aprendida
+                            </span>
+                          )}
                           {tx.billingMonth && (
                             <span>· Ref {formatBillingMonthLabel(tx.billingMonth)}</span>
                           )}
@@ -329,6 +362,19 @@ export function AccountTablesTab() {
                       </td>
                       <td>
                         <div className="tx-cat-cell">
+                          <span
+                            className="inline-cat-dot"
+                            style={{
+                              backgroundColor: getCategoryColor(
+                                tx.category,
+                                resolvedTheme,
+                                categoryDefinitions,
+                              ),
+                              marginRight: 2,
+                              flexShrink: 0,
+                            }}
+                            aria-hidden="true"
+                          />
                           <select
                             className="glass-input tx-cat-select"
                             aria-label={`Categoria de ${tx.description}`}

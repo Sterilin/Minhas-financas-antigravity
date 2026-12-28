@@ -448,6 +448,47 @@ html[data-theme='dark'] .balance-col-fill-b {
   white-space: nowrap;
 }
 
+.compare-group-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.compare-group-block {
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border-left: 3px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.compare-group-children {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.compare-group-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  border: 1px solid rgba(var(--glass-border-rgb), calc(var(--glass-border-alpha) * 0.65));
+  font-size: 0.72rem;
+  color: var(--text-secondary);
+}
+
+.compare-group-child-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
 .compare-empty-card {
   padding: 36px 28px;
   display: flex;

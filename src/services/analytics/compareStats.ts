@@ -1,5 +1,6 @@
 import { MONTHS_SHORT_PT } from '@/config/appConfig';
 import { isCreditCardTx } from '@/services/accounts/accountRegistry';
+import { getCategoryGroup } from '@/services/analytics/categoryColors';
 import { getLatestPeriod } from '@/services/analytics/dashboardStats';
 import {
   QUARTERS_SHORT_PT,
@@ -7,7 +8,13 @@ import {
   type ReportSourceFilter,
 } from '@/services/analytics/reportStats';
 import { round2 } from '@/services/pdf/pdfUtils';
-import type { FinancialAccount, Transaction } from '@/types/schemas';
+import type {
+  CategoryDefinition,
+  CategoryGroup,
+  ColorFamilyId,
+  FinancialAccount,
+  Transaction,
+} from '@/types/schemas';
 
 export type CompareGranularity = 'monthly' | 'quarterly' | 'yearly';
 
@@ -47,6 +54,17 @@ export interface CategoryCompareItem {
   deltaPct: number;
 }
 
+export interface GroupCompareItem {
+  groupId: string;
+  groupName: string;
+  colorFamily: ColorFamilyId;
+  amountA: number;
+  amountB: number;
+  delta: number;
+  deltaPct: number;
+  children: CategoryCompareItem[];
+}
+
 export interface CompareResult {
   granularity: CompareGranularity;
   sourceFilter: ReportSourceFilter;
@@ -55,6 +73,7 @@ export interface CompareResult {
   metrics: CompareMetricDelta[];
   contributionDelta: CompareMetricDelta;
   topCategoryDiffs: CategoryCompareItem[];
+  topGroupDiffs: GroupCompareItem[];
   periodStepDiff: number | null;
 }
 
@@ -259,8 +278,19 @@ export function computeComparison(params: {
   periodA: ComparePeriodRef;
   periodB: ComparePeriodRef;
   accounts?: FinancialAccount[];
+  categoryGroups?: CategoryGroup[];
+  categoryDefinitions?: CategoryDefinition[];
 }): CompareResult {
-  const { transactions, granularity, sourceFilter, periodA, periodB, accounts } = params;
+  const {
+    transactions,
+    granularity,
+    sourceFilter,
+    periodA,
+    periodB,
+    accounts,
+    categoryGroups,
+    categoryDefinitions,
+  } = params;
 
   const totalsA = computePeriodTotals(transactions, periodA, granularity, sourceFilter, accounts);
   const totalsB = computePeriodTotals(transactions, periodB, granularity, sourceFilter, accounts);
@@ -315,21 +345,64 @@ export function computeComparison(params: {
     ...Object.keys(totalsB.byCategory),
   ]);
 
-  const topCategoryDiffs: CategoryCompareItem[] = [];
+  const allCategoryItems: CategoryCompareItem[] = [];
+  const groupAcc = new Map<
+    string,
+    {
+      groupId: string;
+      groupName: string;
+      colorFamily: ColorFamilyId;
+      amountA: number;
+      amountB: number;
+      children: CategoryCompareItem[];
+    }
+  >();
+
   for (const cat of allCats) {
     const amountA = round2(totalsA.byCategory[cat] ?? 0);
     const amountB = round2(totalsB.byCategory[cat] ?? 0);
     if (amountA === 0 && amountB === 0) continue;
-    topCategoryDiffs.push({
+    const item: CategoryCompareItem = {
       category: cat,
       amountA,
       amountB,
       delta: round2(amountA - amountB),
       deltaPct: safeDeltaPct(amountA, amountB),
-    });
+    };
+    allCategoryItems.push(item);
+
+    const grp = getCategoryGroup(cat, categoryGroups, categoryDefinitions);
+    let gEntry = groupAcc.get(grp.id);
+    if (!gEntry) {
+      gEntry = {
+        groupId: grp.id,
+        groupName: grp.name,
+        colorFamily: grp.colorFamily,
+        amountA: 0,
+        amountB: 0,
+        children: [],
+      };
+      groupAcc.set(grp.id, gEntry);
+    }
+    gEntry.amountA = round2(gEntry.amountA + amountA);
+    gEntry.amountB = round2(gEntry.amountB + amountB);
+    gEntry.children.push(item);
   }
 
-  topCategoryDiffs.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+  allCategoryItems.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
+
+  const topGroupDiffs: GroupCompareItem[] = Array.from(groupAcc.values())
+    .map((g) => ({
+      groupId: g.groupId,
+      groupName: g.groupName,
+      colorFamily: g.colorFamily,
+      amountA: g.amountA,
+      amountB: g.amountB,
+      delta: round2(g.amountA - g.amountB),
+      deltaPct: safeDeltaPct(g.amountA, g.amountB),
+      children: g.children.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta)),
+    }))
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
 
   const periodStepDiff =
     granularity === 'yearly'
@@ -343,7 +416,8 @@ export function computeComparison(params: {
     periodB: totalsB,
     metrics,
     contributionDelta,
-    topCategoryDiffs: topCategoryDiffs.slice(0, 6),
+    topCategoryDiffs: allCategoryItems.slice(0, 6),
+    topGroupDiffs,
     periodStepDiff,
   };
 }
