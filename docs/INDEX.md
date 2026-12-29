@@ -15,12 +15,13 @@
 | `CHANGELOG.md` | Histórico oficial de mudanças por versão | `manifest.schema.json` |
 | `.agents/skills/minhas-financas-workflow/SKILL.md` | Skill reutilizável do fluxo iterativo (+ lições UI/QA) | `manifest.schema.json` |
 | `.agents/skills/wealth-and-home-planning/SKILL.md` | Skill sob demanda: alocação, poupança privada, carteira e casa própria | `goal.schema.json` |
+| `.agents/skills/auto-categorize-rules/SKILL.md` | Skill sob demanda: atualização assistida e privada de regras e "Sem Categoria" no Drive | `category-rule.schema.json` |
 
 ## Schemas JSON (`schemas/`)
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.11.0`) e lista de checkpoints (10 schemas) | `0.11.0` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.11.1`) e lista de checkpoints (10 schemas) | `0.11.1` |
 | `schemas/account.schema.json` | Conta corrente, investimento ou cartão de crédito extensível (`cardLast4` estrito, sem dados sensíveis) | `0.7.0` |
 | `schemas/transaction.schema.json` | Transação normalizada (`accountId`, `investmentFlow`, `paymentMethod`, `categorySource: learned`, origens `pdf`/`legacy_sheet`/`ofx`/`csv`) | `0.11.0` |
 | `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `paretoScope: all`, `accounts`, `categoryGroups`, `categoryDefinitions`, `allocationRule`, `runwayTargetMonths`) | `0.11.0` |
@@ -89,6 +90,7 @@
 | `src/components/auth/LoginGate.tsx` / `.css` | `LoginGate` | Tela de acesso seguro com botão Google (contraste escuro `#090a0d` reforçado) |
 | `src/components/layout/FloatingDock.tsx` / `.css` | `FloatingDock` | Barra flutuante de vidro (topo desktop, base mobile com menu `Mais`) |
 | `src/components/layout/AppShell.tsx` | `AppShell` | Estrutura principal que envolve navegação + página ativa |
+| `src/components/ui/CategorySelect.tsx` / `.css` | `CategorySelect`, `buildCategorySelectSections` | Seletor reutilizável Apple Liquid Glass agrupado por Grupo, busca rápida e bolinhas de cor exatas (Portal `document.body`) |
 | `src/features/summary/ConsumptionRootsChart.tsx` | `ConsumptionRootsChart` | Gráfico Chart.js de barras empilhadas (Raízes do Consumo 12 meses) |
 | `src/features/summary/SummaryPage.tsx` / `.css` | `SummaryPage` | Dashboard Resumo (`Patrimônio Total`, atalho para Carteira e card discreto Casa Própria) |
 | `src/features/reports/chartPlugins.ts` | `generateYearAxisLabels`, `createYearSeparatorPlugin` | Eixo secundário de anos e divisórias tracejadas Chart.js |
@@ -142,6 +144,7 @@
 | `src/test/portfolio.test.ts` | Testa carteira, rebalanceamento `all`/`long_term`, Runway D+0 + `portfolio_bucket`, `mergePortfolioStates`, BCB (cache/fallback), CSV e Backup JSON |
 | `src/test/homePlan.test.ts` | Testa 4 fases em cascata, INCC/IPCA, SAC/PRICE + TR/seguros + amortização, Regra 30%, 3 estratégias, `mergeHomePlanStates` e Backup JSON |
 | `src/test/categoriesAndMethods.test.ts` | Testa unicidade das 27 cores Claro/Escuro, sugestão HSL (incl. `lavender`), `paymentMethod`, fallback `Sem Categoria`, aprendizado privado, modo `Por Grupo` e Backup JSON |
+| `src/test/categorySelect.test.tsx` | Testa `buildCategorySelectSections` (ordem, cores Claro/Escuro, sem fantasmas, busca sem acentos) e UI/Portal do `CategorySelect` |
 | `src/test/categorizer.test.ts` | Testa regras, prioridade, overrides manuais e detecção dinâmica do titular |
 | `src/test/driveAndSync.test.ts` | Testa listagem `mimeType='application/pdf'` e merge por `updatedAt` |
 | `.github/workflows/ci.yml` | Roda `typecheck`, `test:run` e `build` em todo Pull Request (Node 24) |

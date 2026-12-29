@@ -12,6 +12,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { CategorySelect } from '@/components/ui/CategorySelect';
 import {
   COLOR_FAMILIES,
   COLOR_FAMILY_ORDER,
@@ -1154,20 +1155,16 @@ export function CategoriesManager() {
                             movidas para:
                           </span>
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                            <select
-                              className="glass-input"
-                              style={{ width: 'auto' }}
+                            <CategorySelect
                               value={deleteReplacement}
-                              onChange={(e) => setDeleteReplacement(e.target.value)}
-                            >
-                              {definitions
-                                .filter((d) => d.name !== cat.name)
-                                .map((d) => (
-                                  <option key={d.name} value={d.name}>
-                                    {d.name}
-                                  </option>
-                                ))}
-                            </select>
+                              onChange={setDeleteReplacement}
+                              groups={groups}
+                              definitions={definitions}
+                              excludeCategory={cat.name}
+                              theme={resolvedTheme}
+                              ariaLabel={`Categoria substituta para ${cat.name}`}
+                              compact
+                            />
                             <button
                               type="button"
                               className="glass-button-primary"

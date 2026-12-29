@@ -15,9 +15,10 @@ import {
   isCreditCardTx,
   resolveTransactionAccountId,
 } from '@/services/accounts/accountRegistry';
+import { CategorySelect } from '@/components/ui/CategorySelect';
 import {
   ensureCategoryDefinitions,
-  getCategoryColor,
+  ensureCategoryGroups,
 } from '@/services/analytics/categoryColors';
 import {
   PAYMENT_METHOD_LABELS,
@@ -25,7 +26,6 @@ import {
   normalizeText,
   suggestMerchantPattern,
 } from '@/services/categorizer/categorizer';
-import { KNOWN_CATEGORIES } from '@/services/categorizer/defaultRules';
 import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
 import type { Transaction } from '@/types/schemas';
@@ -52,7 +52,6 @@ export function AccountTablesTab() {
   const { settings, resolvedTheme } = useSettings();
   const {
     transactions,
-    categoryRules,
     addCategoryRule,
     setTransactionCategory,
     setTransactionIgnored,
@@ -60,6 +59,7 @@ export function AccountTablesTab() {
   } = useFinanceData();
 
   const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
+  const categoryGroups = useMemo(() => ensureCategoryGroups(settings), [settings]);
   const categoryDefinitions = useMemo(() => ensureCategoryDefinitions(settings), [settings]);
 
   const [selectedAccountId, setSelectedAccountId] = useState<string>('all');
@@ -87,13 +87,21 @@ export function AccountTablesTab() {
     [transactions],
   );
 
-  const availableCategories = useMemo(() => {
-    const set = new Set<string>(KNOWN_CATEGORIES);
-    for (const d of categoryDefinitions) set.add(d.name);
-    for (const r of categoryRules) set.add(r.category);
-    for (const t of transactions) set.add(t.category);
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'pt-BR'));
-  }, [categoryDefinitions, categoryRules, transactions]);
+  // Inclui categorias antigas apenas se ainda existirem em alguma transação (ou filtro ativo)
+  const filterExtraCategories = useMemo(() => {
+    const defKeys = new Set(categoryDefinitions.map((d) => d.name.trim().toLowerCase()));
+    const extras = new Set<string>();
+    for (const tx of transactions) {
+      const cat = tx.category.trim();
+      if (cat && !defKeys.has(cat.toLowerCase())) {
+        extras.add(cat);
+      }
+    }
+    if (categoryFilter !== 'all' && !defKeys.has(categoryFilter.trim().toLowerCase())) {
+      extras.add(categoryFilter);
+    }
+    return Array.from(extras).sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }, [categoryDefinitions, transactions, categoryFilter]);
 
   const availablePeriods = useMemo(() => {
     const set = new Set<string>();
@@ -231,23 +239,20 @@ export function AccountTablesTab() {
           ))}
         </select>
 
-        <select
+        <CategorySelect
           id="data-tx-category-filter"
-          className="glass-input"
-          aria-label="Filtrar por categoria"
           value={categoryFilter}
-          onChange={(e) => {
-            setCategoryFilter(e.target.value);
+          onChange={(val) => {
+            setCategoryFilter(val);
             setVisibleLimit(PAGE_SIZE);
           }}
-        >
-          <option value="all">Todas as categorias</option>
-          {availableCategories.map((cat) => (
-            <option key={cat} value={cat}>
-              {cat}
-            </option>
-          ))}
-        </select>
+          groups={categoryGroups}
+          definitions={categoryDefinitions}
+          extraCategories={filterExtraCategories}
+          allOption={{ value: 'all', label: 'Todas as categorias' }}
+          theme={resolvedTheme}
+          ariaLabel="Filtrar por categoria"
+        />
 
         <button
           id="data-tx-toggle-ignored"
@@ -362,31 +367,15 @@ export function AccountTablesTab() {
                       </td>
                       <td>
                         <div className="tx-cat-cell">
-                          <span
-                            className="inline-cat-dot"
-                            style={{
-                              backgroundColor: getCategoryColor(
-                                tx.category,
-                                resolvedTheme,
-                                categoryDefinitions,
-                              ),
-                              marginRight: 2,
-                              flexShrink: 0,
-                            }}
-                            aria-hidden="true"
-                          />
-                          <select
-                            className="glass-input tx-cat-select"
-                            aria-label={`Categoria de ${tx.description}`}
+                          <CategorySelect
                             value={tx.category}
-                            onChange={(e) => setTransactionCategory(tx.id, e.target.value)}
-                          >
-                            {availableCategories.map((cat) => (
-                              <option key={cat} value={cat}>
-                                {cat}
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(nextCat) => setTransactionCategory(tx.id, nextCat)}
+                            groups={categoryGroups}
+                            definitions={categoryDefinitions}
+                            theme={resolvedTheme}
+                            ariaLabel={`Categoria de ${tx.description}`}
+                            compact
+                          />
                           {tx.categorySource === 'manual' && (
                             <button
                               type="button"
