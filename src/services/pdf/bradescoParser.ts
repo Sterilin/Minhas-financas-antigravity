@@ -86,6 +86,8 @@ export function parseBradescoPages(pages: PdfPageData[]): ParsedPdfResult {
 
   let currentDateIso = formatIsoDate(period.year, period.month, 1);
   let lastDescBuffer: string[] = [];
+  let lastRowY: number | null = null;
+  let lastRowPage = -1;
   let runningBalance: number | undefined;
   let reachedTotal = false;
   let globalCols: BradescoColumns | null = null;
@@ -151,6 +153,20 @@ export function parseBradescoPages(pages: PdfPageData[]): ParsedPdfResult {
 
       if (amountItems.length === 0) {
         if (descPart) {
+          // Sublinha imediatamente abaixo do lançamento anterior (ex.: DES: ... / BCO:237 ...)
+          if (
+            !dateItem &&
+            rawRows.length > 0 &&
+            lastRowPage === page.pageNumber &&
+            lastRowY !== null &&
+            lastRowY - line.y > 0 &&
+            lastRowY - line.y <= 10 &&
+            lastDescBuffer.length === 0
+          ) {
+            const prev = rawRows[rawRows.length - 1];
+            prev.description = normalizeSpaces(`${prev.description} ${descPart}`);
+            continue;
+          }
           lastDescBuffer.push(descPart);
         }
         continue;
@@ -177,6 +193,7 @@ export function parseBradescoPages(pages: PdfPageData[]): ParsedPdfResult {
           openingBalance = rowBalance;
           runningBalance = rowBalance;
         }
+        lastRowY = null;
         continue;
       }
 
@@ -214,6 +231,8 @@ export function parseBradescoPages(pages: PdfPageData[]): ParsedPdfResult {
           type,
           balanceAfter: rowBalance,
         });
+        lastRowY = line.y;
+        lastRowPage = page.pageNumber;
       }
     }
   }

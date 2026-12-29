@@ -81,6 +81,56 @@ describe('Parsers sintéticos dos 3 formatos reais', () => {
     expect(parsed.closingBalance).toBe(810.5);
   });
 
+  it('mantém sublinhas DES:/BCO: presas ao lançamento correto no Bradesco sem vazar para a próxima linha', () => {
+    const page: PdfPageData = {
+      pageNumber: 1,
+      width: 595,
+      height: 842,
+      items: [
+        { str: 'Bradesco Celular', x: 180, y: 790, width: 100, height: 12 },
+        { str: 'Movimentação entre: 01/04/2026 e 30/04/2026', x: 40, y: 740, width: 220, height: 10 },
+        { str: 'Data', x: 40, y: 700, width: 24, height: 10 },
+        { str: 'Histórico', x: 110, y: 700, width: 45, height: 10 },
+        { str: 'Docto.', x: 290, y: 700, width: 32, height: 10 },
+        { str: 'Crédito (R$)', x: 365, y: 700, width: 55, height: 10 },
+        { str: 'Débito (R$)', x: 440, y: 700, width: 50, height: 10 },
+        { str: 'Saldo (R$)', x: 510, y: 700, width: 50, height: 10 },
+        // Abertura
+        { str: '31/03/2026', x: 40, y: 645, width: 48, height: 9 },
+        { str: 'COD. LANC. 0', x: 110, y: 645, width: 70, height: 9 },
+        { str: '0,00', x: 400, y: 645, width: 20, height: 9 },
+        { str: '5.000,00', x: 520, y: 645, width: 40, height: 9 },
+        // Débito com topo 4px acima e DES: 5px abaixo da linha do valor
+        { str: '06/04/2026', x: 40, y: 614, width: 48, height: 9 },
+        { str: 'RENTAB.INVEST FACILCRED*', x: 110, y: 614, width: 120, height: 9 },
+        { str: '6,00', x: 400, y: 614, width: 20, height: 9 },
+        { str: '5.006,00', x: 520, y: 614, width: 40, height: 9 },
+        { str: 'PIX ENVIADO', x: 110, y: 588, width: 65, height: 9 },
+        { str: '1.500,00', x: 460, y: 584, width: 32, height: 9 },
+        { str: '3.506,00', x: 520, y: 584, width: 40, height: 9 },
+        { str: 'DES: TITULAR EXEMPLO 06/04', x: 110, y: 579, width: 130, height: 9 },
+        // Linha seguinte não pode herdar o DES: anterior
+        { str: 'TRANSF SALDO C/SAL P/CC', x: 110, y: 553, width: 120, height: 9 },
+        { str: '2.000,00', x: 390, y: 549, width: 32, height: 9 },
+        { str: '5.506,00', x: 520, y: 549, width: 40, height: 9 },
+        { str: 'BCO:237 AGE:00001 CTA:0000001-0', x: 110, y: 544, width: 135, height: 9 },
+        // Total
+        { str: 'Total', x: 40, y: 500, width: 24, height: 9 },
+        { str: '2.006,00', x: 390, y: 500, width: 32, height: 9 },
+        { str: '1.500,00', x: 460, y: 500, width: 32, height: 9 },
+        { str: '5.506,00', x: 520, y: 500, width: 40, height: 9 },
+      ],
+    };
+
+    const parsed = parsePdfPages([page]);
+    expect(parsed.transactions).toHaveLength(3);
+    expect(parsed.transactions[1].description).toBe('PIX ENVIADO DES: TITULAR EXEMPLO 06/04');
+    expect(parsed.transactions[2].description).toBe(
+      'TRANSF SALDO C/SAL P/CC BCO:237 AGE:00001 CTA:0000001-0',
+    );
+    expect(parsed.checksum.matched).toBe(true);
+  });
+
   it('detecta e lê Santander Conta parando antes de Comprovantes de Pagamento', () => {
     const page: PdfPageData = {
       pageNumber: 2,

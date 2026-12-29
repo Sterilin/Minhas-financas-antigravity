@@ -3,6 +3,18 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.11.2] - 2026-12-29
+
+### Corrigido
+- **Parser Bradesco Celular (`bradescoParser.ts`):** sublinhas de identificação (`DES:` / `BCO:`) posicionadas logo abaixo da linha de valor agora permanecem anexadas ao lançamento correto em vez de vazar para a próxima transação — transferências entre contas próprias voltam a ser detectadas e ignoradas corretamente (é necessário clicar em *Reprocessar PDFs* uma vez no app).
+- **Falsos positivos em regras curtas (`defaultRules.ts`):** regras como `bar`, `pub`, `posto`, `metro`, `vivo`, `claro`, `tim` e `tarifa` foram convertidas para `regex` de palavra inteira (`\b...\b`), eliminando classificações erradas em substrings (ex.: sobrenomes ou `EVENTIM`/`SUKIYA BARRA FUNDA`).
+- **Prioridade `mercadolivre`:** elevada de `82` para `92` para superar `mercado` (`84`), garantindo classificação correta em `Lojas`.
+
+### Adicionado
+- **Padrão genérico `mesmatit` em `DEFAULT_IGNORE_PATTERNS`:** ignora transferências bancárias identificadas como mesma titularidade.
+- **Dicionário genérico brasileiro ampliado (`defaultRules.ts`):** novas grandes marcas nacionais e termos genéricos (sem dados pessoais) como `hotmart`, `adaptaorg`, `qlub`, `sukiya`, `madero`, `dia brasil`, `casas bahia`, `aliexpress`, `b2w companhia`, `shpp brasil`, `fallen store`, `chopperia`, `guiche web`, `boa compra`, `applecombill`, `microsoft*store`, `detran`, `tembici`, `99 tecnologia`, `top sp tarfa`, `zamp sa`, `vivenda do camarao`, `lindt`, `milky moo`, `pastelaria`, `sorvete`, entre outros.
+- **Testes de regressão:** novos testes sintéticos anonimizados em `pdfParsers.test.ts` e `categorizer.test.ts`.
+
 ## [0.11.1] - 2026-12-29
 
 ### Adicionado

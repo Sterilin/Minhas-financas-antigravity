@@ -12,7 +12,7 @@ import type {
   UserSettings,
 } from '@/types/schemas';
 
-export const APP_VERSION = '0.11.1';
+export const APP_VERSION = '0.11.2';
 
 export const SCHEMA_COUNT = 10;
 
@@ -178,6 +178,7 @@ export const DEFAULT_IGNORE_PATTERNS: string[] = [
   'resgate inv fac',
   'pix bradesco',
   'pix santander',
+  'mesmatit',
 ];
 
 export const DEFAULT_CATEGORY_GROUPS: CategoryGroup[] = [
