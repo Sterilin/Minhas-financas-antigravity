@@ -6,6 +6,7 @@ import {
   ChevronUp,
   Eye,
 } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { MONTHS_FULL_PT } from '@/config/appConfig';
 import {
   ensureAccountsFromSettings,
@@ -86,10 +87,15 @@ export function FiscalXrayTab() {
           }}
         >
           <div>
-            <h2 className="section-heading">Raio-X do Mês Fiscal</h2>
+            <h2 className="section-heading title-with-help">
+              <span>Raio-X do Mês Fiscal</span>
+              <HelpTip label="Raio-X do Mês Fiscal">
+                Mostra exatamente quais lançamentos entraram na conta do mês, o que foi separado
+                como aporte ou resgate e o que ficou ignorado ou em quarentena.
+              </HelpTip>
+            </h2>
             <p className="section-caption">
-              Janela configurada: <strong>{xray.fiscalWindowLabel}</strong> · Mostrando exatamente o
-              que entrou na conta e o que foi ignorado/quarentena.
+              Janela: <strong>{xray.fiscalWindowLabel}</strong>
             </p>
           </div>
 

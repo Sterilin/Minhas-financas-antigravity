@@ -13,6 +13,7 @@ import {
   Trash2,
   UploadCloud,
 } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { GoalCoverImage } from '@/features/goals/GoalCoverImage';
 import { GoalFormModal } from '@/features/goals/GoalFormModal';
 import { HomePlanTab } from '@/features/goals/HomePlanTab';
@@ -220,17 +221,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <span className="glass-pill">
-            <Target size={13} />
-            <span>Patrimônio &amp; Metas · v0.10.0</span>
-          </span>
-          <h1 className="page-title" style={{ marginTop: 10 }}>
-            Patrimônio &amp; Metas
-          </h1>
-          <p className="page-subtitle">
-            Proteja sua reserva de emergência sem dupla contagem, gerencie sua Carteira
-            Diversificada, planeje sua Casa Própria e acompanhe objetivos no Drive.
-          </p>
+          <h1 className="page-title">Patrimônio &amp; Metas</h1>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -281,8 +272,12 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
         <div className="runway-top">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
             <div className="runway-title-row">
-              <h2 id="runway-title" className="section-heading">
-                Cobertura de Emergência (Runway)
+              <h2 id="runway-title" className="section-heading title-with-help">
+                <span>Cobertura de Emergência (Runway)</span>
+                <HelpTip label="Runway">
+                  Quantos meses você consegue manter suas despesas usando apenas o saldo em caixa
+                  somado aos ativos de liquidez imediata (<strong>D+0</strong>) da Carteira.
+                </HelpTip>
               </h2>
               <span className={`glass-pill ${RUNWAY_PILL_CLASS[runway.status]}`}>
                 {runway.statusLabel}
@@ -391,16 +386,23 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
       >
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
           <div>
-            <h2 id="wealth-alloc-heading" className="section-heading">
-              Alocação do Patrimônio (Zero Dupla Contagem)
+            <h2 id="wealth-alloc-heading" className="section-heading title-with-help">
+              <span>Alocação do Patrimônio</span>
+              <HelpTip label="Alocação do Patrimônio">
+                <p>
+                  Cada real aparece uma única vez entre Reserva Protegida (
+                  {wealthSummary.runwayTargetMonths}m), Metas alocadas no caixa e Saldo livre para
+                  novos objetivos.
+                </p>
+                {wealthSummary.totalAllocatedFromPortfolio > 0 && (
+                  <p>
+                    Metas ligadas a baldes da Carteira (
+                    {currencyFmt.format(wealthSummary.totalAllocatedFromPortfolio)}) não descontam
+                    do caixa.
+                  </p>
+                )}
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Cada real aparece uma única vez entre Reserva Protegida ({wealthSummary.runwayTargetMonths}m),
-              Metas alocadas no caixa e Saldo livre para novos objetivos.
-              {wealthSummary.totalAllocatedFromPortfolio > 0
-                ? ` Metas ligadas a baldes da Carteira (${currencyFmt.format(wealthSummary.totalAllocatedFromPortfolio)}) não descontam do caixa.`
-                : ''}
-            </p>
           </div>
           <span
             className={`glass-pill ${
@@ -543,13 +545,6 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
             <span>Simuladores</span>
           </button>
         </div>
-
-        <span className="section-caption" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-          <ShieldCheck size={14} style={{ flexShrink: 0 }} />
-          <span>
-            Salvas em <code>minhas-financas-sync.json</code> + fotos privadas no Drive
-          </span>
-        </span>
       </div>
 
       {activeTab === 'list' ? (
@@ -596,7 +591,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
               </h3>
               <p className="section-caption">
                 {goals.length === 0
-                  ? 'Suas metas começam limpas no novo formato seguro (sem importar a aba antiga da planilha). Crie seu primeiro objetivo ou use os Simuladores de Viagem e FIRE.'
+                  ? 'Crie seu primeiro objetivo ou use os Simuladores de Viagem e FIRE.'
                   : 'Altere o filtro acima ou cadastre um novo objetivo.'}
               </p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -789,7 +784,7 @@ export function GoalsPage({ onNavigate }: GoalsPageProps) {
                       <div className="goal-quick-row">
                         {goal.trackRealBalance ? (
                           <span className="section-caption">
-                            Valor atualizado automaticamente pelas contas incluídas no Saldo Real.
+                            Sincronizado com o Saldo Real.
                           </span>
                         ) : isQuickOpen ? (
                           <>

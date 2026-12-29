@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Check, CheckCircle2, Undo2, X } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import {
   ensureAccountsFromSettings,
   getAccountLabel,
@@ -146,11 +147,13 @@ export function AuditPanel() {
 
   return (
     <section className="glass-card upload-panel" aria-label="Auditoria dos dados">
-      <h2 className="section-heading">Valores suspeitos ({pending.length} pendentes)</h2>
-      <p className="audit-help">
-        Lançamentos do histórico legado que parecem errados ficam <strong>fora dos totais</strong>{' '}
-        até você decidir: aprovar o valor lido, digitar o valor correto ou descartar.
-      </p>
+      <h2 className="section-heading title-with-help">
+        <span>Valores suspeitos ({pending.length} pendentes)</span>
+        <HelpTip label="Valores suspeitos">
+          Lançamentos que parecem fora do padrão ficam <strong>fora dos totais</strong> até você
+          revisar: aprovar o valor lido, corrigir ou descartar.
+        </HelpTip>
+      </h2>
       {flagged.length === 0 ? (
         <div className="empty-state">
           <CheckCircle2 size={16} /> Nenhum valor suspeito encontrado no histórico.
@@ -175,19 +178,19 @@ export function AuditPanel() {
         </div>
       )}
 
-      <h2 className="section-heading" style={{ marginTop: 24 }}>
-        Saldos calculados × saldo oficial dos extratos
+      <h2 className="section-heading title-with-help" style={{ marginTop: 24 }}>
+        <span>Saldos calculados × saldo oficial dos extratos</span>
+        <HelpTip label="Conferência de saldos">
+          Compara saldo anterior + créditos − débitos ao saldo final informado no extrato oficial
+          (PDF, OFX ou CSV). Apenas confere — nada é alterado automaticamente (tolerância de R$
+          0,02).
+        </HelpTip>
         {divergent.length > 0 && (
           <span className="glass-pill glass-pill-expense audit-badge">
             <AlertTriangle size={13} /> {divergent.length} divergência(s)
           </span>
         )}
       </h2>
-      <p className="audit-help">
-        Saldo anterior + créditos − débitos do extrato, comparado ao saldo final impresso no
-        arquivo oficial (PDF/OFX/CSV). Apenas confere — nada é alterado automaticamente. Tolerância
-        de R$ 0,02.
-      </p>
       {balanceRows.length === 0 ? (
         <div className="empty-state">
           Sincronize os extratos das suas contas para conferir os saldos oficiais.

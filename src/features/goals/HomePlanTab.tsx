@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { MAX_HOME_SCENARIOS } from '@/config/appConfig';
 import {
   HomeFinancingChart,
@@ -192,8 +193,8 @@ export function HomePlanTab({ portfolioSummary, runway }: HomePlanTabProps) {
       }
       showFeedback(
         existingGoal
-          ? 'Meta vinculada atualizada na aba Objetivos (zero dupla contagem)!'
-          : 'Meta criada na aba Objetivos vinculada ao balde Casa Própria!',
+          ? 'Meta vinculada atualizada na aba Objetivos.'
+          : 'Meta criada na aba Objetivos vinculada ao balde Casa Própria.',
       );
     } finally {
       setSyncingGoal(false);
@@ -352,10 +353,9 @@ export function HomePlanTab({ portfolioSummary, runway }: HomePlanTabProps) {
       {!activeScenario || !phases || !financing || !rentVsBuy ? (
         <section className="glass-card home-section-card" style={{ alignItems: 'flex-start' }}>
           <h2 className="section-heading">Comece seu Planejamento da Casa Própria</h2>
-          <p className="section-caption" style={{ margin: 0, maxWidth: 620 }}>
-            Crie seu primeiro cenário (até {MAX_HOME_SCENARIOS} lado a lado). O app já pré-preenche
-            sua renda média, aluguel atual, parcelas ativas do cartão, sobra mensal e IPCA/CDI da
-            Carteira — sem contar sua Reserva de Emergência duas vezes.
+          <p className="section-caption" style={{ margin: 0, maxWidth: 520 }}>
+            Crie até {MAX_HOME_SCENARIOS} cenários lado a lado. Os dados atuais de renda, aluguel,
+            parcelas e índices da Carteira são pré-preenchidos automaticamente.
           </p>
           <button
             id="btn-create-first-home-scenario"
@@ -376,17 +376,17 @@ export function HomePlanTab({ portfolioSummary, runway }: HomePlanTabProps) {
           <section className="glass-card home-section-card" aria-labelledby="home-phases-heading">
             <div className="home-section-head">
               <div>
-                <h2 id="home-phases-heading" className="section-heading">
-                  1. Meta Composta em 4 Fases — {activeScenario.name}
+                <h2 id="home-phases-heading" className="section-heading title-with-help">
+                  <span>1. Meta Composta em 4 Fases — {activeScenario.name}</span>
+                  <HelpTip label="4 Fases da Casa Própria">
+                    O <strong>FGTS</strong> abate a Entrada primeiro; em seguida, o balde{' '}
+                    <strong>Médio Prazo · Casa Própria</strong> da Carteira (
+                    <span className="privacy-value tabular-nums">
+                      {currencyFmt.format(housingBucketBalance)}
+                    </span>
+                    ) preenche as 4 fases em cascata sem tocar na sua reserva de emergência.
+                  </HelpTip>
                 </h2>
-                <p className="section-caption">
-                  O <strong>FGTS</strong> abate a Entrada primeiro; depois o balde{' '}
-                  <strong>Médio Prazo · Casa Própria</strong> da Carteira (
-                  <span className="privacy-value tabular-nums">
-                    {currencyFmt.format(housingBucketBalance)}
-                  </span>
-                  ) preenche em cascata — mantendo o Runway 100% protegido.
-                </p>
               </div>
 
               <div className="goals-segmented" role="group" aria-label="Tipo de compra">
@@ -594,8 +594,14 @@ export function HomePlanTab({ portfolioSummary, runway }: HomePlanTabProps) {
           <section className="glass-card home-section-card" aria-labelledby="home-fin-heading">
             <div className="home-section-head">
               <div>
-                <h2 id="home-fin-heading" className="section-heading">
-                  2. Simulador de Financiamento (SAC × PRICE + FGTS)
+                <h2 id="home-fin-heading" className="section-heading title-with-help">
+                  <span>2. Simulador de Financiamento (SAC × PRICE + FGTS)</span>
+                  <HelpTip label="SAC, PRICE e TR">
+                    No <strong>SAC</strong> as parcelas começam mais altas e caem ao longo do tempo,
+                    gerando menos juros no total. Na <strong>PRICE</strong> as parcelas são fixas
+                    (corrigidas apenas pela TR). Amortizações extras e o uso do FGTS a cada 24 meses
+                    podem reduzir o prazo ou a parcela.
+                  </HelpTip>
                 </h2>
                 <p className="section-caption">
                   Valor financiado estimado:{' '}
@@ -797,13 +803,14 @@ export function HomePlanTab({ portfolioSummary, runway }: HomePlanTabProps) {
           <section className="glass-card home-section-card" aria-labelledby="home-strategy-heading">
             <div className="home-section-head">
               <div>
-                <h2 id="home-strategy-heading" className="section-heading">
-                  3. Alugar + Investir × Comprar × Esperar
+                <h2 id="home-strategy-heading" className="section-heading title-with-help">
+                  <span>3. Alugar + Investir × Comprar × Esperar</span>
+                  <HelpTip label="Alugar × Comprar × Esperar">
+                    Compara os 3 caminhos partindo do mesmo capital inicial (
+                    {currencyFmt.format(rentVsBuy.initialCashCapital)}) e do mesmo orçamento mensal
+                    ao longo de {horizonYears} anos.
+                  </HelpTip>
                 </h2>
-                <p className="section-caption">
-                  Mesmo capital inicial ({currencyFmt.format(rentVsBuy.initialCashCapital)}) e mesmo
-                  orçamento mensal comparados ao longo de {horizonYears} anos.
-                </p>
               </div>
 
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -946,9 +953,6 @@ export function HomePlanTab({ portfolioSummary, runway }: HomePlanTabProps) {
                 <h2 id="home-compare-heading" className="section-heading">
                   4. Comparação Lado a Lado ({comparisonRows.length} cenários)
                 </h2>
-                <p className="section-caption">
-                  Toque em qualquer cenário para torná-lo ativo e detalhar acima.
-                </p>
               </div>
 
               <div className="home-table-wrap">

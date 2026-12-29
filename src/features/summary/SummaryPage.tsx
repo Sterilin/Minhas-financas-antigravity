@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
-  Calendar,
   ChevronLeft,
   ChevronRight,
   CreditCard,
@@ -13,7 +12,8 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { APP_VERSION, MONTHS_FULL_PT, MONTHS_SHORT_PT } from '@/config/appConfig';
+import { HelpTip } from '@/components/ui/HelpTip';
+import { MONTHS_FULL_PT, MONTHS_SHORT_PT } from '@/config/appConfig';
 import { ConsumptionRootsChart, type RootsViewMode } from '@/features/summary/ConsumptionRootsChart';
 import {
   ensureAccountsFromSettings,
@@ -195,11 +195,11 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
 
   const dataBadgeLabel =
     pdfFileCount > 0 && legacyFileCount > 0
-      ? `${pdfFileCount} PDFs + Histórico 2019–2025`
+      ? `${pdfFileCount} extratos + histórico`
       : pdfFileCount > 0
-        ? `${pdfFileCount} PDFs sincronizados`
+        ? `${pdfFileCount} extratos sincronizados`
         : legacyFileCount > 0
-          ? 'Histórico 2019–2025'
+          ? 'Histórico sincronizado'
           : 'Aguardando dados';
 
   if (transactions.length === 0) {
@@ -207,23 +207,14 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
       <div className="page-stack">
         <header className="page-header">
           <div>
-            <span className="glass-pill glass-pill-balance" style={{ marginBottom: 12 }}>
-              <Calendar size={12} />
-              Checkpoint v{APP_VERSION}
-            </span>
             <h1 className="page-title">Resumo Financeiro</h1>
-            <p className="page-subtitle">
-              Seu dashboard minimalista está pronto para exibir seus saldos reais, histórico
-              desde 2019, Pareto 80/20 e mapa de calor diário.
-            </p>
           </div>
         </header>
 
         <section className="glass-card summary-empty-card">
           <h2 className="section-heading">Nenhum dado sincronizado ainda</h2>
           <p className="page-subtitle" style={{ marginTop: 0 }}>
-            No site publicado com Login Google, a sincronização lê automaticamente seus PDFs de
-            2026 e a planilha privada <code>{settings.legacySheetName}</code> (2019–2025).
+            Sincronize seus extratos no Google Drive para acompanhar saldos, gráficos e metas.
           </p>
           <div className="summary-empty-actions">
             <button
@@ -233,7 +224,7 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
               onClick={() => onNavigate('upload')}
             >
               <FileUp size={15} />
-              <span>Abrir Enviar PDF & Sync</span>
+              <span>Abrir Importar Extratos</span>
             </button>
             {import.meta.env.DEV && (
               <button
@@ -256,15 +247,10 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
             <span className="glass-pill glass-pill-income">{dataBadgeLabel}</span>
-            <span className="glass-pill">v{APP_VERSION}</span>
           </div>
           <h1 className="page-title">Resumo Financeiro</h1>
-          <p className="page-subtitle">
-            Visão consolidada do mês selecionado unindo seu histórico legado (2019–2025) e seus
-            extratos em PDF de 2026, sem contagem dupla.
-          </p>
         </div>
 
         <div className="summary-controls">
@@ -332,10 +318,26 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
       <section className="bento-top-grid" aria-label="Saldos e indicadores principais">
         <article className="glass-card hero-balance-card">
           <div>
-            <span className="hero-balance-label">
-              {portfolioSummary.totalValue > 0
-                ? 'Patrimônio Total (Caixa + Carteira)'
-                : 'Saldo Real Consolidado'}
+            <span className="hero-balance-label title-with-help">
+              <span>
+                {portfolioSummary.totalValue > 0
+                  ? 'Patrimônio Total (Caixa + Carteira)'
+                  : 'Saldo Real Consolidado'}
+              </span>
+              <HelpTip
+                label={portfolioSummary.totalValue > 0 ? 'Patrimônio Total' : 'Saldo Real Consolidado'}
+              >
+                <p>
+                  Soma o saldo das contas marcadas para entrar no Saldo Real até o mês selecionado,
+                  sem duplicar transferências entre suas próprias contas.
+                </p>
+                {portfolioSummary.totalValue > 0 && (
+                  <p>
+                    Quando há posições cadastradas na Carteira, o valor investido é somado ao caixa
+                    para exibir seu patrimônio consolidado.
+                  </p>
+                )}
+              </HelpTip>
             </span>
             <div className="hero-balance-value tabular-nums privacy-value" id="dash-real-balance">
               {currencyFmt.format(stats.realBalance + portfolioSummary.totalValue)}
@@ -495,16 +497,21 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
           <div>
             <h2
               id="summary-alloc-heading"
-              className="section-heading"
-              style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+              className="section-heading title-with-help"
             >
               <PiggyBank size={17} style={{ color: 'var(--color-income)', flexShrink: 0 }} />
               <span>Alocação do Mês &amp; Poupança Privada</span>
+              <HelpTip label="Alocação do Mês">
+                <p>
+                  Compara seus gastos reais com a regra alvo ({allocConfig.rule.essentialsPct}% /{' '}
+                  {allocConfig.rule.lifestylePct}% / {allocConfig.rule.savingsPct}%).
+                </p>
+                <p>
+                  Em Aportes, o valor efetivamente investido (<strong>Aporte Real</strong>) fica
+                  separado do dinheiro que apenas sobrou parado em conta.
+                </p>
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Regra alvo {allocConfig.rule.essentialsPct}% / {allocConfig.rule.lifestylePct}% /{' '}
-              {allocConfig.rule.savingsPct}% · Separa <strong>Aporte Real</strong> do dinheiro parado em conta.
-            </p>
           </div>
           <button
             id="btn-summary-open-allocation"
@@ -679,12 +686,15 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
         <article className="glass-card panel-card" aria-labelledby="roots-heading">
           <div className="panel-head">
             <div>
-              <h2 id="roots-heading" className="section-heading">
-                Raízes do Consumo
+              <h2 id="roots-heading" className="section-heading title-with-help">
+                <span>Raízes do Consumo</span>
+                <HelpTip label="Raízes do Consumo">
+                  Evolução mensal dos seus gastos nos últimos 12 meses até o período selecionado,
+                  separada por categoria ou grupo e filtrável por método de pagamento.
+                </HelpTip>
               </h2>
               <p className="section-caption">
-                Últimos 12 meses até {MONTHS_SHORT_PT[selectedPeriod.month]}/{selectedPeriod.year} (
-                {scope === 'card' ? 'Somente Cartão' : 'Cartão + Conta'})
+                12 meses até {MONTHS_SHORT_PT[selectedPeriod.month]}/{selectedPeriod.year}
               </p>
             </div>
             <div className="panel-head-actions">
@@ -708,7 +718,6 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
                   Por Grupo
                 </button>
               </div>
-              <span className="glass-pill">Histórico 2019–2026</span>
             </div>
           </div>
 
@@ -727,14 +736,13 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
         <article className="glass-card panel-card" aria-labelledby="pareto-heading">
           <div className="panel-head" style={{ gap: 8 }}>
             <div>
-              <h2 id="pareto-heading" className="section-heading">
-                Poda de Despesas
+              <h2 id="pareto-heading" className="section-heading title-with-help">
+                <span>Poda de Despesas</span>
+                <HelpTip label="Poda de Despesas (Pareto 80/20)">
+                  Destaca as categorias ou grupos que concentram cerca de 80% dos seus gastos no
+                  mês, comparando cada barra com o marcador da média dos 3 meses anteriores.
+                </HelpTip>
               </h2>
-              <p className="section-caption">
-                {paretoViewMode === 'group'
-                  ? 'Blocos de grupos que concentram ~80% dos gastos vs média de 3 meses'
-                  : 'Categorias que concentram ~80% dos gastos vs média de 3 meses'}
-              </p>
             </div>
             <div className="mode-toggle" role="group" aria-label="Visualização do Pareto">
               <button
@@ -938,12 +946,13 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
       <section className="glass-card panel-card" aria-labelledby="heatmap-heading">
         <div className="panel-head">
           <div>
-            <h2 id="heatmap-heading" className="section-heading">
-              Clima Diário
+            <h2 id="heatmap-heading" className="section-heading title-with-help">
+              <span>Clima Diário</span>
+              <HelpTip label="Clima Diário">
+                Cada dia é colorido pela categoria com maior gasto e pela intensidade do valor.
+                Toque ou clique em um dia para abrir a lista detalhada de compras.
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Toque ou clique em qualquer dia para ver o total gasto e a lista de compras.
-            </p>
           </div>
           <span className="glass-pill">
             {scope === 'card' ? 'Somente Cartão' : 'Cartão + Conta'}
@@ -1055,10 +1064,6 @@ export function SummaryPage({ onNavigate }: SummaryPageProps) {
             <h2 id="recent-heading" className="section-heading">
               Últimas Transações do Mês
             </h2>
-            <p className="section-caption">
-              Lançamentos ativos mais recentes de {MONTHS_FULL_PT[selectedPeriod.month]}{' '}
-              {selectedPeriod.year}
-            </p>
           </div>
           <button
             type="button"

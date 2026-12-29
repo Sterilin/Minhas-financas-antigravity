@@ -1,14 +1,5 @@
-import {
-  AlertTriangle,
-  HardDrive,
-  Info,
-  Lock,
-  Moon,
-  ShieldCheck,
-  Sun,
-  Wallet,
-} from 'lucide-react';
-import { APP_VERSION, IS_DEV_PREVIEW_ALLOWED } from '@/config/appConfig';
+import { AlertTriangle, Info, Moon, Sun, Wallet } from 'lucide-react';
+import { IS_DEV_PREVIEW_ALLOWED } from '@/config/appConfig';
 import { useAuth } from '@/state/AuthContext';
 import { useSettings } from '@/state/SettingsContext';
 import './LoginGate.css';
@@ -47,40 +38,19 @@ export function LoginGate() {
             <Wallet size={24} strokeWidth={2.1} />
           </div>
           <div>
-            <span className="glass-pill glass-pill-balance">Acesso Privado · v{APP_VERSION}</span>
-            <h1 id="login-heading" className="login-title" style={{ marginTop: 12 }}>
+            <h1 id="login-heading" className="login-title">
               Minhas Finanças Pro
             </h1>
-            <p className="login-description" style={{ marginTop: 8 }}>
-              Organização financeira pessoal em vidro minimalista. Seus extratos permanecem
-              exclusivamente no seu Google Drive e no seu dispositivo.
+            <p className="login-description">
+              Gestão financeira pessoal sincronizada com o seu Google Drive.
             </p>
           </div>
         </header>
 
-        <section className="login-guarantees" aria-label="Garantias de segurança">
-          <div className="login-guarantee-item">
-            <Lock size={15} />
-            <span>Trava exclusiva para uma única conta Google autorizada</span>
-          </div>
-          <div className="login-guarantee-item">
-            <HardDrive size={15} />
-            <span>Leitura e envio direto para suas pastas privadas no Drive</span>
-          </div>
-          <div className="login-guarantee-item">
-            <ShieldCheck size={15} />
-            <span>Zero dados financeiros ou senhas salvos neste repositório</span>
-          </div>
-        </section>
-
         {!isConfigured && (
           <div className="login-alert login-alert-info" role="status">
             <Info size={16} />
-            <span>
-              <strong>Configuração pendente:</strong> defina <code>VITE_GOOGLE_CLIENT_ID</code>{' '}
-              seguindo o passo a passo em <code>docs/GOOGLE_OAUTH_SETUP.md</code> para ativar o
-              Login Google real.
-            </span>
+            <span>Acesso com Google ainda não configurado neste ambiente.</span>
           </div>
         )}
 

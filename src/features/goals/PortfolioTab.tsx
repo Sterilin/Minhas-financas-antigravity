@@ -10,6 +10,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { PortfolioAssetModal } from '@/features/goals/PortfolioAssetModal';
 import {
   PortfolioHistoryChart,
@@ -251,12 +252,15 @@ export function PortfolioTab({ summary, suggestedContribution = 0 }: PortfolioTa
       {/* Barra de benchmarks públicos (BCB CDI/IPCA + edição manual) */}
       <div className="glass-surface portfolio-bench-bar">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <strong style={{ fontSize: '0.84rem' }}>Benchmarks (CDI &amp; IPCA 12m)</strong>
+          <strong className="title-with-help" style={{ fontSize: '0.84rem' }}>
+            <span>Benchmarks (CDI &amp; IPCA 12m)</span>
+            <HelpTip label="Benchmarks (CDI e IPCA)">
+              Referências anuais usadas para comparar a evolução da sua carteira. Os valores podem
+              ser atualizados automaticamente pelo Banco Central ou ajustados manualmente.
+            </HelpTip>
+          </strong>
           <span className="section-caption">
-            Fonte:{' '}
-            {portfolio.benchmarks.source === 'bcb'
-              ? 'Banco Central (dados públicos · cache 24h)'
-              : 'Manual (offline)'}
+            Fonte: {portfolio.benchmarks.source === 'bcb' ? 'Banco Central' : 'Manual'}
           </span>
         </div>
 
@@ -412,13 +416,13 @@ export function PortfolioTab({ summary, suggestedContribution = 0 }: PortfolioTa
       <section className="glass-card portfolio-section-card" aria-labelledby="port-rebalance-title">
         <div className="portfolio-section-head">
           <div>
-            <h2 id="port-rebalance-title" className="section-heading">
-              Alvo vs Real &amp; Rebalanceamento (Apenas Aportes)
+            <h2 id="port-rebalance-title" className="section-heading title-with-help">
+              <span>Alvo vs Real &amp; Rebalanceamento (Apenas Aportes)</span>
+              <HelpTip label="Rebalanceamento por Aportes">
+                Defina sua alocação ideal por classe. O cálculo nunca sugere vendas — direciona o
+                próximo aporte para as classes abaixo do alvo.
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Defina sua alocação ideal por classe. O rebalanceamento nunca sugere vendas —
-              direciona o próximo aporte para as classes abaixo do alvo.
-            </p>
           </div>
           <span
             id="port-target-sum-badge"
@@ -587,12 +591,13 @@ export function PortfolioTab({ summary, suggestedContribution = 0 }: PortfolioTa
       <section className="glass-card portfolio-section-card" aria-labelledby="port-assets-title">
         <div className="portfolio-toolbar">
           <div>
-            <h2 id="port-assets-title" className="section-heading">
-              Posições da Carteira ({effectiveSummary.activeAssets.length})
+            <h2 id="port-assets-title" className="section-heading title-with-help">
+              <span>Posições da Carteira ({effectiveSummary.activeAssets.length})</span>
+              <HelpTip label="Posições e Snapshot">
+                Atualize seus saldos uma vez por mês e salve um <strong>Snapshot</strong> para
+                registrar o fechamento mensal e acompanhar a evolução patrimonial.
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Atualize seus saldos uma vez por mês para registrar o snapshot da evolução patrimonial.
-            </p>
           </div>
 
           <div className="portfolio-actions-group">
@@ -890,13 +895,13 @@ export function PortfolioTab({ summary, suggestedContribution = 0 }: PortfolioTa
       <section className="glass-card portfolio-section-card" aria-labelledby="port-history-title">
         <div className="portfolio-section-head">
           <div>
-            <h2 id="port-history-title" className="section-heading">
-              Evolução Patrimonial ({portfolio.snapshots.length} snapshot(s))
+            <h2 id="port-history-title" className="section-heading title-with-help">
+              <span>Evolução Patrimonial ({portfolio.snapshots.length} snapshot(s))</span>
+              <HelpTip label="Evolução Patrimonial">
+                Histórico mensal salvo a partir dos seus Snapshots. Alterne entre valor em reais e
+                retorno percentual comparado ao CDI e IPCA.
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Histórico mensal salvo na sua carteira privada. Alterne entre valor em reais e retorno
-              percentual contra CDI e IPCA.
-            </p>
           </div>
 
           <div className="goals-segmented" role="group" aria-label="Modo do gráfico da carteira">

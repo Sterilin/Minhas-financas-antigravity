@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { CategorySelect } from '@/components/ui/CategorySelect';
+import { HelpTip } from '@/components/ui/HelpTip';
 import {
   COLOR_FAMILIES,
   COLOR_FAMILY_ORDER,
@@ -430,11 +431,13 @@ export function CategoriesManager() {
       <div className="glass-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
           <div>
-            <h2 className="section-heading">Categorias, Grupos &amp; Regras</h2>
-            <p className="section-caption">
-              Cada categoria tem sua própria cor única dentro do bloco de cor do seu grupo. Ao
-              adicionar uma categoria nova, sugerimos automaticamente o próximo tom livre.
-            </p>
+            <h2 className="section-heading title-with-help">
+              <span>Categorias, Grupos &amp; Regras</span>
+              <HelpTip label="Categorias e Regras">
+                Cada categoria tem uma cor única dentro do bloco de cor do seu grupo. Ao criar uma
+                nova categoria, o próximo tom livre é sugerido automaticamente.
+              </HelpTip>
+            </h2>
           </div>
           {notice && (
             <span className="glass-pill glass-pill-income" role="status">
@@ -499,12 +502,13 @@ export function CategoriesManager() {
           <div id="learned-rules-panel" className="cat-mgr-form-card">
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
               <div>
-                <h3 className="section-heading" style={{ fontSize: '0.92rem' }}>
-                  Regras aprendidas do seu histórico/edições
+                <h3 className="section-heading title-with-help" style={{ fontSize: '0.92rem' }}>
+                  <span>Regras aprendidas do seu histórico/edições</span>
+                  <HelpTip label="Regras aprendidas">
+                    Estabelecimentos classificados anteriormente que ainda não têm regra fixa salva
+                    no seu Drive.
+                  </HelpTip>
                 </h3>
-                <p className="section-caption">
-                  Estabelecimentos classificados antes que ainda não têm regra salva no seu Drive.
-                </p>
               </div>
               <button
                 type="button"
@@ -612,7 +616,7 @@ export function CategoriesManager() {
             </label>
 
             <div className="settings-field">
-              <span className="settings-label">Bloco de cor do grupo (9 famílias disponíveis)</span>
+              <span className="settings-label">Bloco de cor</span>
               <div className="color-family-grid" role="group" aria-label="Escolha o bloco de cor">
                 {COLOR_FAMILY_ORDER.map((fid) => {
                   const fam = COLOR_FAMILIES[fid];
@@ -662,7 +666,7 @@ export function CategoriesManager() {
             <form id="new-category-form" className="cat-mgr-form-card" onSubmit={handleSubmitNewCategory}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <h3 className="section-heading" style={{ fontSize: '0.92rem' }}>
-                  Nova Categoria (cor única sugerida automaticamente)
+                  Nova Categoria
                 </h3>
                 <button
                   type="button"
@@ -689,7 +693,7 @@ export function CategoriesManager() {
                 </label>
 
                 <label className="settings-field">
-                  <span className="settings-label">Grupo (define o bloco de cor)</span>
+                  <span className="settings-label">Grupo</span>
                   <select
                     id="select-new-category-group"
                     className="glass-input"
@@ -1314,7 +1318,11 @@ export function CategoriesManager() {
                                         &ldquo;{rule.pattern}&rdquo;
                                       </strong>
                                       <span className="glass-pill" style={{ fontSize: '0.68rem' }}>
-                                        {rule.matchType}
+                                        {rule.matchType === 'startsWith'
+                                          ? 'Começa com'
+                                          : rule.matchType === 'regex'
+                                            ? 'Regex'
+                                            : 'Contém'}
                                       </span>
                                       <span className="section-caption tabular-nums">
                                         P{rule.priority}
@@ -1439,8 +1447,8 @@ export function CategoriesManager() {
               </button>
             </form>
             <span className="settings-help">
-              Aplicações automáticas da conta (<code>invest fac</code>, <code>invest.fac</code>,{' '}
-              <code>resgate inv fac</code>) continuam sempre ignoradas para não gerar ruído.
+              Aplicações automáticas da própria conta corrente continuam sempre ignoradas para não
+              gerar ruído.
             </span>
             <div className="chip-list">
               {(settings.investmentContributionPatterns ?? []).map((pat) => (

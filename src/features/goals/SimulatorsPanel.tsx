@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Copy, Flame, Plane, PlusCircle } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import {
   computeFireSimulation,
   computeTravelSimulation,
@@ -145,10 +146,13 @@ export function SimulatorsPanel({
             <Plane size={18} />
           </div>
           <div>
-            <h3 className="section-heading">Simulador de Viagem</h3>
-            <p className="section-caption">
-              Estima hospedagem, alimentação (3 refeições/dia), transporte e margem de segurança.
-            </p>
+            <h3 className="section-heading title-with-help">
+              <span>Simulador de Viagem</span>
+              <HelpTip label="Simulador de Viagem">
+                Estima hospedagem, alimentação (3 refeições por dia), transporte e margem de
+                segurança para calcular o total da viagem.
+              </HelpTip>
+            </h3>
           </div>
         </div>
 
@@ -352,10 +356,13 @@ export function SimulatorsPanel({
             <Flame size={18} />
           </div>
           <div>
-            <h3 className="section-heading">Calculadora FIRE</h3>
-            <p className="section-caption">
-              Patrimônio necessário para viver de renda passiva usando a regra de retirada segura.
-            </p>
+            <h3 className="section-heading title-with-help">
+              <span>Calculadora FIRE</span>
+              <HelpTip label="FIRE (Independência Financeira)">
+                Calcula o patrimônio necessário para viver de renda passiva usando a taxa de
+                retirada segura acima da inflação (ex.: regra dos 4% ao ano).
+              </HelpTip>
+            </h3>
           </div>
         </div>
 

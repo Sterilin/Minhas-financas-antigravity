@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { APP_VERSION } from '@/config/appConfig';
+import { RELEASE_NOTES } from '@/config/releaseNotes';
 
 const ROOT = process.cwd();
 const SCHEMAS_DIR = path.join(ROOT, 'schemas');
@@ -56,5 +57,34 @@ describe('Schemas & Version Sync', () => {
         (cp) => cp.version === pkg.version && cp.tag === `v${pkg.version}`,
       ),
     ).toBe(true);
+  });
+
+  it('mantém RELEASE_NOTES sincronizado com o manifesto e sem jargão técnico de código', () => {
+    const manifest = JSON.parse(
+      fs.readFileSync(path.join(SCHEMAS_DIR, 'manifest.schema.json'), 'utf8'),
+    ) as ManifestSchema;
+
+    expect(RELEASE_NOTES[0]?.version).toBe(APP_VERSION);
+
+    const releaseVersions = new Set(RELEASE_NOTES.map((entry) => entry.version));
+    for (const cp of manifest.properties.checkpoints.default) {
+      expect(releaseVersions.has(cp.version)).toBe(true);
+    }
+
+    const forbiddenJargon = [
+      '.ts',
+      '.tsx',
+      '.css',
+      'schema',
+      'IndexedDB',
+      'minhas-financas-sync.json',
+      'VITE_',
+    ];
+    for (const entry of RELEASE_NOTES) {
+      const combined = [entry.title, entry.summary, ...entry.changes.map((c) => c.text)].join(' ');
+      for (const term of forbiddenJargon) {
+        expect(combined.toLowerCase()).not.toContain(term.toLowerCase());
+      }
+    }
   });
 });

@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   FileUp,
+  History,
   Layers,
   LayoutGrid,
   LogOut,
@@ -36,13 +37,13 @@ const DESKTOP_PRIMARY_ITEMS: NavItem[] = [
   { id: 'installments', label: 'Parcelas', shortLabel: 'Parc.', icon: Layers },
   { id: 'goals', label: 'Metas', shortLabel: 'Metas', icon: Target },
   { id: 'data', label: 'Dados', shortLabel: 'Dados', icon: Database },
-  { id: 'upload', label: 'Enviar PDF', shortLabel: 'PDFs', icon: FileUp },
+  { id: 'upload', label: 'Extratos', shortLabel: 'Extratos', icon: FileUp },
 ];
 
 const MOBILE_PRIMARY_ITEMS: NavItem[] = [
   { id: 'summary', label: 'Resumo', shortLabel: 'Resumo', icon: LayoutGrid },
   { id: 'reports', label: 'Relatórios', shortLabel: 'Relat.', icon: BarChart3 },
-  { id: 'upload', label: 'Enviar PDF', shortLabel: 'PDFs', icon: FileUp },
+  { id: 'upload', label: 'Extratos', shortLabel: 'Extratos', icon: FileUp },
   { id: 'goals', label: 'Metas', shortLabel: 'Metas', icon: Target },
 ];
 
@@ -55,9 +56,14 @@ const MOBILE_MORE_ITEMS: NavItem[] = [
 interface FloatingDockProps {
   activeModule: ModuleId;
   onSelectModule: (id: ModuleId) => void;
+  onOpenVersionHistory?: () => void;
 }
 
-export function FloatingDock({ activeModule, onSelectModule }: FloatingDockProps) {
+export function FloatingDock({
+  activeModule,
+  onSelectModule,
+  onOpenVersionHistory,
+}: FloatingDockProps) {
   const { settings, resolvedTheme, togglePrivacyMode, toggleQuickTheme } = useSettings();
   const { isDevPreview, signOut } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
@@ -105,6 +111,18 @@ export function FloatingDock({ activeModule, onSelectModule }: FloatingDockProps
 
           <div className="dock-utilities">
             {isDevPreview && <span className="dock-dev-badge">DEV</span>}
+            {onOpenVersionHistory && (
+              <button
+                id="btn-version-history"
+                type="button"
+                className="glass-icon-btn"
+                aria-label="Histórico de versões"
+                title="Histórico de versões"
+                onClick={onOpenVersionHistory}
+              >
+                <History size={16} />
+              </button>
+            )}
             <button
               id="btn-toggle-privacy"
               type="button"
@@ -169,6 +187,18 @@ export function FloatingDock({ activeModule, onSelectModule }: FloatingDockProps
 
         <div className="mobile-header-actions glass-dock">
           {isDevPreview && <span className="dock-dev-badge">DEV</span>}
+          {onOpenVersionHistory && (
+            <button
+              id="mobile-btn-version-history"
+              type="button"
+              className="glass-icon-btn"
+              aria-label="Histórico de versões"
+              title="Histórico de versões"
+              onClick={onOpenVersionHistory}
+            >
+              <History size={15} />
+            </button>
+          )}
           <button
             id="mobile-btn-privacy"
             type="button"

@@ -9,10 +9,10 @@ import {
   Landmark,
   PiggyBank,
   Plus,
-  ShieldCheck,
   Trash2,
   X,
 } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { ACCOUNTS_SUBFOLDER_NAME } from '@/config/appConfig';
 import {
   ACCOUNT_COLOR_OPTIONS,
@@ -210,14 +210,20 @@ export function AccountsManager() {
     >
       <div className="settings-card-head">
         <div>
-          <h2 id="settings-accounts-title" className="section-heading">
-            Contas &amp; Cartões ({accounts.filter((a) => !a.archived).length} ativos)
+          <h2 id="settings-accounts-title" className="section-heading title-with-help">
+            <span>Contas &amp; Cartões ({accounts.filter((a) => !a.archived).length} ativos)</span>
+            <HelpTip label="Contas e Cartões">
+              <p>
+                Gerencie contas correntes, investimentos e cartões de crédito. Adicione outros
+                bancos via OFX/CSV ou vários cartões do mesmo banco usando pastas separadas ou os 4
+                últimos dígitos.
+              </p>
+              <p>
+                Armazenamos apenas apelido, pasta do Drive e os 4 últimos dígitos opcionais — nunca
+                número completo, CVV, agência ou senha bancária.
+              </p>
+            </HelpTip>
           </h2>
-          <p className="section-caption">
-            Gerencie suas contas correntes, investimentos e cartões de crédito. Adicione novos
-            bancos (via OFX/CSV) ou mais cartões do mesmo banco (pasta própria ou mesmo PDF por
-            final <code>cardLast4</code>).
-          </p>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -336,14 +342,6 @@ export function AccountsManager() {
         })}
       </div>
 
-      <span className="section-caption" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-        <ShieldCheck size={14} style={{ flexShrink: 0 }} />
-        <span>
-          Privacidade garantida: armazenamos apenas apelido, pasta do Drive e os 4 últimos dígitos
-          opcionais do cartão — nunca número completo, CVV, agência ou senha bancária.
-        </span>
-      </span>
-
       {isModalOpen &&
         typeof document !== 'undefined' &&
         createPortal(
@@ -440,7 +438,7 @@ export function AccountsManager() {
 
               <div className="account-form-grid">
                 <label className="settings-field">
-                  <span className="settings-label">Motor de leitura</span>
+                  <span className="settings-label">Formato do extrato</span>
                   <select
                     id="account-parser-select"
                     className="glass-input"
@@ -495,7 +493,13 @@ export function AccountsManager() {
               </div>
 
               <div className="settings-field">
-                <span className="settings-label">Pasta no Google Drive (link completo ou ID)</span>
+                <div className="title-with-help">
+                  <span className="settings-label">Pasta no Google Drive (link ou ID)</span>
+                  <HelpTip label="Pasta no Google Drive">
+                    Para dois cartões do mesmo banco no mesmo arquivo PDF, use a mesma pasta e
+                    diferencie cada cartão pelos 4 últimos dígitos acima.
+                  </HelpTip>
+                </div>
                 <div className="account-drive-row">
                   <input
                     id="account-drive-folder-input"
@@ -516,10 +520,6 @@ export function AccountsManager() {
                     <span>{creatingFolder ? 'Criando...' : 'Criar pasta'}</span>
                   </button>
                 </div>
-                <span className="settings-help">
-                  Para 2 cartões do mesmo banco no mesmo PDF, você pode usar o mesmo ID de pasta e
-                  diferenciar cada cartão pelos 4 últimos dígitos acima.
-                </span>
               </div>
 
               <div className="settings-field">

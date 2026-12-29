@@ -10,7 +10,8 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react';
-import { APP_VERSION, MONTHS_SHORT_PT } from '@/config/appConfig';
+import { HelpTip } from '@/components/ui/HelpTip';
+import { MONTHS_SHORT_PT } from '@/config/appConfig';
 import {
   defaultSourceForAccount,
   ensureAccountsFromSettings,
@@ -346,16 +347,7 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <span className="glass-pill glass-pill-balance" style={{ marginBottom: 12 }}>
-            <FileUp size={12} />
-            v{APP_VERSION} · PDF, OFX &amp; CSV
-          </span>
-          <h1 className="page-title">Enviar Extratos &amp; Sync</h1>
-          <p className="page-subtitle">
-            Sincronize suas pastas do Google Drive e envie novos extratos em <strong>PDF</strong>,{' '}
-            <strong>OFX</strong> ou <strong>CSV</strong> (qualquer banco). Categorias e regras agora
-            ficam centralizadas em <strong>Configurações</strong>.
-          </p>
+          <h1 className="page-title">Importar Extratos</h1>
         </div>
 
         {onNavigate && (
@@ -396,14 +388,18 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
         <section className="glass-card sync-card" aria-labelledby="sync-status-heading">
           <div className="sync-card-top">
             <div>
-              <h2 id="sync-status-heading" className="section-heading">
-                Sincronização com Google Drive
+              <h2 id="sync-status-heading" className="section-heading title-with-help">
+                <span>Sincronização com Google Drive</span>
+                <HelpTip label="Sincronização com Google Drive">
+                  Lê automaticamente as pastas das suas contas ativas no Google Drive, processando
+                  apenas arquivos novos ou atualizados.
+                </HelpTip>
               </h2>
-              <p className="section-caption">
-                {isDevPreview
-                  ? 'Modo DEV: conectado apenas a dados locais de teste (sem acessar seu Drive real).'
-                  : 'Lê automaticamente as pastas das suas contas ativas (reaproveitando o cache local).'}
-              </p>
+              {isDevPreview && (
+                <p className="section-caption">
+                  Modo DEV: conectado apenas a dados locais de teste.
+                </p>
+              )}
             </div>
 
             <div className="sync-actions">
@@ -453,7 +449,7 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
               );
             })}
             <div className="sync-stat">
-              <span className="sync-stat-label">Histórico 2019–2025</span>
+              <span className="sync-stat-label">Histórico</span>
               <span className="sync-stat-value tabular-nums">
                 {legacyFileCount > 0 ? `${legacyFileCount} abas` : 'Pendente'}
               </span>
@@ -496,13 +492,14 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
         <section className="glass-card dropzone-card" aria-labelledby="upload-dropzone-heading">
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, alignItems: 'flex-end' }}>
             <div>
-              <h2 id="upload-dropzone-heading" className="section-heading">
-                Enviar novos extratos (PDF, OFX ou CSV)
+              <h2 id="upload-dropzone-heading" className="section-heading title-with-help">
+                <span>Enviar novos extratos (PDF, OFX ou CSV)</span>
+                <HelpTip label="Formatos aceitos">
+                  Aceita PDFs nativos (Bradesco e Santander) e arquivos universais{' '}
+                  <strong>OFX</strong> e <strong>CSV</strong> de outros bancos como Nubank, Itaú,
+                  Inter, C6 e BTG.
+                </HelpTip>
               </h2>
-              <p className="section-caption">
-                Aceita PDFs nativos (Bradesco/Santander) e arquivos universais{' '}
-                <strong>OFX / CSV</strong> de Nubank, Itaú, Inter, C6, BTG e outros bancos.
-              </p>
             </div>
 
             <label className="settings-field" style={{ minWidth: 220 }}>
@@ -717,8 +714,8 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
               Categorias, Cores &amp; Regras ({categoryRules.length})
             </h2>
             <p className="section-caption">
-              Agora todas as categorias, grupos, cores únicas e palavras-chave ficam centralizadas
-              em <strong>Configurações → Categorias &amp; Regras</strong>.
+              Gerencie categorias, grupos, cores e palavras-chave em{' '}
+              <strong>Configurações → Categorias &amp; Regras</strong>.
             </p>
           </div>
           {onNavigate && (
@@ -740,7 +737,7 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
           )}
         </section>
 
-        {/* Painel: Arquivos no Drive & Histórico Legado */}
+        {/* Painel: Arquivos no Drive & Planilha de Histórico */}
         <section className="glass-card upload-panel" aria-label="Arquivos sincronizados">
           <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
             <h2 className="section-heading">
@@ -751,14 +748,14 @@ export function UploadAndSyncPage({ onNavigate }: UploadAndSyncPageProps) {
           {statementFiles.length === 0 && legacyFiles.length === 0 ? (
               <div className="empty-state">
                 Nenhum arquivo listado ainda. Clique em <strong>Sincronizar Drive</strong> para ler
-                as pastas das suas contas e a planilha de histórico legado.
+                as pastas das suas contas e a planilha de histórico.
               </div>
             ) : (
               <>
                 {legacyFiles.length > 0 && (
                   <div className="pdf-group">
                     <h3 className="section-heading">
-                      Histórico Legado 2019–2025 ({legacyFiles.length} abas)
+                      Planilha de Histórico ({legacyFiles.length} abas)
                     </h3>
                     {legacyFiles.map((file) => (
                       <div key={file.fileId} className="pdf-file-row">

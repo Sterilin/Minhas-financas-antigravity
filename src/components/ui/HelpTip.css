@@ -1,0 +1,144 @@
+/* HelpTip — Botão discreto de dúvida (?) e popover Apple Liquid Glass */
+
+.title-with-help {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+}
+
+.help-tip-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
+  color: var(--text-tertiary);
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.help-tip-trigger-sm {
+  width: 20px;
+  height: 20px;
+}
+
+.help-tip-trigger-md {
+  width: 24px;
+  height: 24px;
+}
+
+.help-tip-trigger:hover,
+.help-tip-trigger[aria-expanded='true'] {
+  color: var(--text-primary);
+  background: var(--bg-subtle-hover);
+  border-color: rgba(var(--glass-border-rgb), calc(var(--glass-border-alpha) + 0.04));
+}
+
+.help-tip-trigger:focus-visible {
+  outline: none;
+  color: var(--color-balance);
+  box-shadow: 0 0 0 2px var(--color-balance-soft);
+}
+
+.help-tip-popover {
+  position: fixed;
+  z-index: 320;
+  width: min(320px, calc(100vw - 24px));
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(var(--glass-border-rgb), calc(var(--glass-border-alpha) + 0.06));
+  box-shadow:
+    inset 0 1px 0 rgba(var(--glass-specular-rgb), var(--glass-specular-alpha)),
+    0 20px 44px -14px rgba(15, 23, 42, 0.24),
+    0 4px 12px -4px rgba(15, 23, 42, 0.12);
+  color: var(--text-primary);
+  animation: help-tip-pop 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme='dark'] .help-tip-popover {
+  background: rgba(17, 19, 24, 0.97);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 24px 52px -12px rgba(0, 0, 0, 0.72),
+    0 6px 16px -4px rgba(0, 0, 0, 0.48);
+}
+
+html[data-glass-preset='frosted'] .help-tip-popover {
+  background: var(--bg-elevated);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.help-tip-popover-top {
+  transform-origin: bottom center;
+}
+
+.help-tip-popover-bottom {
+  transform-origin: top center;
+}
+
+@keyframes help-tip-pop {
+  from {
+    opacity: 0;
+    transform: translateY(-3px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.help-tip-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.help-tip-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.help-tip-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  color: var(--text-tertiary);
+  flex-shrink: 0;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.help-tip-close:hover {
+  background: var(--bg-subtle-hover);
+  color: var(--text-primary);
+}
+
+.help-tip-body {
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.help-tip-body p + p {
+  margin-top: 6px;
+}
