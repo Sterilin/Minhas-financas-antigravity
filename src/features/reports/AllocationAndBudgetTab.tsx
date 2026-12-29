@@ -7,6 +7,7 @@ import {
   Trash2,
   TrendingUp,
 } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { MONTHS_SHORT_PT } from '@/config/appConfig';
 import { ensureAccountsFromSettings } from '@/services/accounts/accountRegistry';
 import {
@@ -133,7 +134,7 @@ export function AllocationAndBudgetTab() {
 
   const applyPreset = (e: number, l: number, s: number, label: string) => {
     setAllocationRule({ essentialsPct: e, lifestylePct: l, savingsPct: s });
-    setRuleTip(`Preset aplicado: ${label}`);
+    setRuleTip(`Modelo aplicado: ${label}`);
     window.setTimeout(() => setRuleTip(null), 2600);
   };
 
@@ -163,14 +164,14 @@ export function AllocationAndBudgetTab() {
       <section id="allocation-rule-section" className="glass-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
           <div>
-            <h2 className="section-heading" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <h2 className="section-heading title-with-help">
               <PiggyBank size={18} style={{ color: 'var(--color-income)', flexShrink: 0 }} />
               <span>Regra de Alocação da Renda — {currentAlloc.label}</span>
+              <HelpTip label="Regra de Alocação (50/20/30)">
+                Compara seus gastos reais e o que efetivamente foi investido (Aporte Real) contra a
+                sua meta percentual dividida entre Essenciais, Estilo de Vida e Aportes.
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Compara seus gastos reais e o que realmente foi transferido para a poupança privada
-              (<strong>Aporte Real</strong>) contra a sua meta percentual.
-            </p>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             {availablePeriods.length > 0 && (
@@ -273,9 +274,7 @@ export function AllocationAndBudgetTab() {
                 style={{ width: `${Math.min(100, cfg.rule.essentialsPct > 0 ? (currentAlloc.essentialsPct / cfg.rule.essentialsPct) * 100 : 0)}%` }}
               />
             </div>
-            <span className="section-caption">
-              Base: {cfg.essentialCategories.length} categorias essenciais configuradas.
-            </span>
+            <span className="section-caption">{cfg.essentialCategories.length} categorias</span>
           </article>
 
           <article className="alloc-bucket">
@@ -294,9 +293,7 @@ export function AllocationAndBudgetTab() {
                 style={{ width: `${Math.min(100, cfg.rule.lifestylePct > 0 ? (currentAlloc.lifestylePct / cfg.rule.lifestylePct) * 100 : 0)}%` }}
               />
             </div>
-            <span className="section-caption">
-              Demais gastos variáveis (lazer, compras, restaurantes etc.).
-            </span>
+            <span className="section-caption">Gastos variáveis</span>
           </article>
 
           <article className="alloc-bucket">
@@ -386,14 +383,14 @@ export function AllocationAndBudgetTab() {
       <section id="category-budgets-section" className="glass-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12 }}>
           <div>
-            <h2 className="section-heading" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <h2 className="section-heading title-with-help">
               <Target size={18} style={{ color: 'var(--color-balance)', flexShrink: 0 }} />
               <span>Tetos de Orçamento &amp; Impacto nas Metas</span>
+              <HelpTip label="Tetos de Orçamento">
+                Defina limites mensais por categoria e veja quantos meses você pode antecipar a
+                conquista da meta selecionada ao manter os gastos dentro do teto.
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Defina limites mensais por categoria e veja quantos meses de antecedência você ganha
-              na meta selecionada ao respeitar o teto.
-            </p>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             <button
@@ -559,14 +556,15 @@ export function AllocationAndBudgetTab() {
       {/* 3. Capacidade Real de Aporte (Horizonte Dinâmico das Parcelas) */}
       <section id="contribution-capacity-section" className="glass-card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div>
-          <h2 className="section-heading" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <h2 className="section-heading title-with-help">
             <TrendingUp size={18} style={{ color: 'var(--color-income)', flexShrink: 0 }} />
             <span>Capacidade Real de Aporte (Horizonte Dinâmico)</span>
+            <HelpTip label="Capacidade Real de Aporte">
+              Soma sua sobra mensal média ({currencyFmt.format(capacity.baseMonthlySurplus)}) ao
+              valor que é liberado automaticamente conforme cada compra parcelada termina (
+              {capacity.horizonMonths} meses projetados).
+            </HelpTip>
           </h2>
-          <p className="section-caption">
-            Soma sua sobra mensal média ({currencyFmt.format(capacity.baseMonthlySurplus)}) com o
-            valor liberado automaticamente conforme cada compra parcelada é quitada ({capacity.horizonMonths} meses projetados).
-          </p>
         </div>
 
         <div className="alloc-grid-4">

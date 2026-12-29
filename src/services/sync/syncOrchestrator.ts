@@ -424,7 +424,7 @@ export async function syncDriveIncremental(
   if (settings.legacySheetName?.trim()) {
     onProgress?.({
       phase: 'parsing',
-      message: `Verificando histórico legado (${settings.legacySheetName})...`,
+      message: `Verificando planilha de histórico (${settings.legacySheetName})...`,
       current: discovered.length,
       total: Math.max(discovered.length, 1),
     });
@@ -461,7 +461,7 @@ export async function syncDriveIncremental(
       errors.push({
         fileName: settings.legacySheetName,
         message:
-          err instanceof Error ? err.message : 'Erro ao ler planilha de histórico legado.',
+          err instanceof Error ? err.message : 'Erro ao ler planilha de histórico.',
       });
       if (existingLegacyFiles.length > 0) {
         updatedFiles.push(...existingLegacyFiles);

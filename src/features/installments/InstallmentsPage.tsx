@@ -10,7 +10,7 @@ import {
   Sparkles,
   Wallet,
 } from 'lucide-react';
-import { APP_VERSION } from '@/config/appConfig';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { InstallmentsTimelineChart } from '@/features/installments/InstallmentsTimelineChart';
 import { ensureAccountsFromSettings } from '@/services/accounts/accountRegistry';
 import {
@@ -96,11 +96,11 @@ export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
 
   const dataBadgeLabel =
     pdfFileCount > 0 && legacyFileCount > 0
-      ? `${pdfFileCount} PDFs + Histórico`
+      ? `${pdfFileCount} extratos + histórico`
       : pdfFileCount > 0
-        ? `${pdfFileCount} PDFs`
+        ? `${pdfFileCount} extratos`
         : legacyFileCount > 0
-          ? 'Histórico 2019–2025'
+          ? 'Histórico sincronizado'
           : 'Aguardando dados';
 
   if (transactions.length === 0) {
@@ -108,23 +108,15 @@ export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
       <div className="page-stack">
         <header className="page-header">
           <div>
-            <span className="glass-pill glass-pill-balance" style={{ marginBottom: 12 }}>
-              <Layers size={12} />
-              Ativo na v{APP_VERSION}
-            </span>
             <h1 className="page-title">Parcelas</h1>
-            <p className="page-subtitle">
-              Acompanhamento automático das suas compras parceladas (<code>XX/YY</code>) extraídas
-              das faturas do Cartão Santander e do histórico legado.
-            </p>
           </div>
         </header>
 
         <section className="glass-card inst-empty-card">
           <h2 className="section-heading">Nenhum dado sincronizado ainda</h2>
           <p className="page-subtitle" style={{ marginTop: 0 }}>
-            Sincronize suas faturas em <strong>Enviar PDF & Sync</strong> para enxergar quanto do
-            seu orçamento já está comprometido nos próximos meses e quando cada compra termina.
+            Importe suas faturas de cartão para acompanhar o valor comprometido nos próximos meses
+            e a previsão de quitação de cada compra.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <button
@@ -134,7 +126,7 @@ export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
               onClick={() => onNavigate('upload')}
             >
               <FileUp size={15} />
-              <span>Abrir Enviar PDF & Sync</span>
+              <span>Abrir Importar Extratos</span>
             </button>
             {import.meta.env.DEV && (
               <button
@@ -157,20 +149,15 @@ export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
             <span className="glass-pill glass-pill-income">{dataBadgeLabel}</span>
             {summary.referenceMonth && (
               <span className="glass-pill">
                 Ref. {formatBillingMonthShort(summary.referenceMonth)}
               </span>
             )}
-            <span className="glass-pill">v{APP_VERSION}</span>
           </div>
           <h1 className="page-title">Parcelas</h1>
-          <p className="page-subtitle">
-            Agrupamento inteligente de compras parceladas do Cartão Santander com saldo restante,
-            progresso e previsão de liberação do orçamento mês a mês.
-          </p>
         </div>
       </header>
 
@@ -178,9 +165,8 @@ export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
         <section className="glass-card inst-empty-card">
           <h2 className="section-heading">Nenhuma compra parcelada encontrada</h2>
           <p className="page-subtitle" style={{ marginTop: 0 }}>
-            As transações carregadas ainda não possuem marcações de parcela (ex.:{' '}
-            <code>02/06</code>). Assim que uma fatura do Cartão Santander com parcelamentos for
-            sincronizada, os planos aparecerão automaticamente aqui.
+            Assim que faturas com compras parceladas forem importadas, os planos aparecerão
+            automaticamente aqui.
           </p>
         </section>
       ) : (
@@ -270,13 +256,13 @@ export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
           {/* Gráfico Escalonado de Comprometimento Futuro */}
           <section className="glass-card inst-panel" aria-labelledby="inst-timeline-heading">
             <div>
-              <h2 id="inst-timeline-heading" className="section-heading">
-                Projeção de Parcelas Comprometidas
+              <h2 id="inst-timeline-heading" className="section-heading title-with-help">
+                <span>Projeção de Parcelas Comprometidas</span>
+                <HelpTip label="Projeção de Parcelas Comprometidas">
+                  Mostra o valor mensal comprometido nos cartões diminuindo em degraus conforme cada
+                  compra chega à última parcela.
+                </HelpTip>
               </h2>
-              <p className="section-caption">
-                Veja o valor mensal compromissado diminuindo em degraus conforme cada compra chega à
-                última parcela.
-              </p>
             </div>
             <InstallmentsTimelineChart timeline={summary.timeline} theme={resolvedTheme} />
           </section>
@@ -287,10 +273,6 @@ export function InstallmentsPage({ onNavigate }: InstallmentsPageProps) {
               <h2 id="inst-plans-heading" className="section-heading">
                 Compras Parceladas
               </h2>
-              <p className="section-caption">
-                Clique em <em>Ver lançamentos</em> para auditar todas as faturas onde cada compra
-                apareceu.
-              </p>
             </div>
 
             <div className="inst-toolbar">

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { ImagePlus, Link2, ShieldCheck, Smile, Trash2, X } from 'lucide-react';
+import { ImagePlus, Link2, Smile, Trash2, X } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { GOAL_ICON_MAP } from '@/features/goals/GoalCoverImage';
 import { PORTFOLIO_BUCKET_LABELS } from '@/services/analytics/portfolioStats';
 import type { RunwayAccountBalance } from '@/services/analytics/goalStats';
@@ -242,7 +243,26 @@ export function GoalFormModal({
           </div>
 
           <div className="goal-form-field">
-            <span className="goal-field-label">Origem do valor (zero dupla contagem)</span>
+            <span className="goal-field-label title-with-help">
+              <span>Origem do valor</span>
+              <HelpTip label="Origem do valor">
+                <p>
+                  <strong>Balde Manual:</strong> você controla manualmente o valor separado.
+                </p>
+                <p>
+                  <strong>Conta Específica:</strong> espelha o saldo da conta escolhida (dividido se
+                  mais de uma meta usar a mesma conta).
+                </p>
+                <p>
+                  <strong>Excedente Runway:</strong> usa apenas o que excede o piso da sua Reserva
+                  de Emergência.
+                </p>
+                <p>
+                  <strong>Balde da Carteira:</strong> espelha um balde da sua Carteira sem descontar
+                  do caixa bancário.
+                </p>
+              </HelpTip>
+            </span>
             <div className="goals-segmented" role="group" aria-label="Modo de alocação da meta" style={{ flexWrap: 'wrap' }}>
               <button
                 id="goal-alloc-manual"
@@ -281,16 +301,16 @@ export function GoalFormModal({
                 Balde da Carteira
               </button>
             </div>
-            <span className="section-caption">
-              {allocationMode === 'manual' &&
-                'Você controla manualmente o saldo separado para esta meta.'}
-              {allocationMode === 'account' &&
-                `Espelha o saldo da conta escolhida (${currencyFmt.format(Math.max(0, selectedAccountBal))}). Se mais de uma meta usar a mesma conta, o valor é dividido automaticamente.`}
-              {allocationMode === 'runway_surplus' &&
-                `Usa apenas o que excede o piso da sua Reserva de Emergência (${currencyFmt.format(Math.max(0, surplusAboveRunway))} livres acima do piso; Saldo Real ${currencyFmt.format(Math.max(0, realBalance))}).`}
-              {allocationMode === 'portfolio_bucket' &&
-                `Espelha o balde da sua Carteira Investida (${currencyFmt.format(Math.max(0, selectedBucketBal))}) sem descontar duas vezes do caixa bancário.`}
-            </span>
+            {allocationMode !== 'manual' && (
+              <span className="section-caption">
+                {allocationMode === 'account' &&
+                  `Saldo atual da conta: ${currencyFmt.format(Math.max(0, selectedAccountBal))}.`}
+                {allocationMode === 'runway_surplus' &&
+                  `Excedente acima do piso: ${currencyFmt.format(Math.max(0, surplusAboveRunway))} (Saldo Real: ${currencyFmt.format(Math.max(0, realBalance))}).`}
+                {allocationMode === 'portfolio_bucket' &&
+                  `Saldo do balde selecionado: ${currencyFmt.format(Math.max(0, selectedBucketBal))}.`}
+              </span>
+            )}
           </div>
 
           {allocationMode === 'account' && (
@@ -533,11 +553,8 @@ export function GoalFormModal({
                     )}
                   </div>
                 )}
-                <span className="section-caption" style={{ display: 'flex', alignItems: 'flex-start', gap: 6, minWidth: 0 }}>
-                  <ShieldCheck size={14} style={{ flexShrink: 0, marginTop: 2 }} />
-                  <span>
-                    Comprimida até 900px e salva privada em <code>Imagens das Metas/</code> no seu Drive.
-                  </span>
+                <span className="section-caption">
+                  Foto salva com privacidade no seu Google Drive.
                 </span>
               </div>
             )}

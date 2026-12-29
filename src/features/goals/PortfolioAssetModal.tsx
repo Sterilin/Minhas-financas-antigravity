@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import {
   ASSET_CLASS_META,
   ASSET_CLASS_ORDER,
@@ -197,9 +198,15 @@ export function PortfolioAssetModal({
 
           <div className="goal-form-row">
             <div className="goal-form-field">
-              <label htmlFor="asset-liquidity-select" className="goal-field-label">
-                Liquidez (para Runway)
-              </label>
+              <div className="title-with-help">
+                <label htmlFor="asset-liquidity-select" className="goal-field-label">
+                  Liquidez
+                </label>
+                <HelpTip label="Liquidez">
+                  Apenas ativos com liquidez <strong>D+0</strong> entram no cálculo de cobertura da
+                  Reserva de Emergência (Runway).
+                </HelpTip>
+              </div>
               <select
                 id="asset-liquidity-select"
                 className="glass-input"
@@ -212,9 +219,6 @@ export function PortfolioAssetModal({
                   </option>
                 ))}
               </select>
-              <span className="section-caption">
-                Apenas ativos <strong>D+0</strong> entram na cobertura do Runway.
-              </span>
             </div>
 
             <div className="goal-form-field">

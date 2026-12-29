@@ -678,18 +678,18 @@ export function validateAndParseBackupJson(rawText: string): BackupParseResult {
   try {
     parsed = JSON.parse(rawText);
   } catch {
-    return { ok: false, error: 'O arquivo não é um JSON válido.' };
+    return { ok: false, error: 'O arquivo selecionado não é um backup válido.' };
   }
 
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
-    return { ok: false, error: 'Formato inválido: a raiz do arquivo precisa ser um objeto JSON.' };
+    return { ok: false, error: 'Formato inválido: não foi possível ler os dados deste arquivo.' };
   }
 
   const root = parsed as Record<string, unknown>;
   if (root.schemaVersion !== '1.0.0') {
     return {
       ok: false,
-      error: `Versão de schema não suportada (${String(root.schemaVersion ?? 'ausente')}). Esperado: 1.0.0.`,
+      error: `Versão de backup não suportada (${String(root.schemaVersion ?? 'ausente')}).`,
     };
   }
 
@@ -698,18 +698,18 @@ export function validateAndParseBackupJson(rawText: string): BackupParseResult {
   findForbiddenKeysRecursive(root, forbiddenFound);
   if (forbiddenFound.size > 0) {
     warnings.push(
-      `Campos sensíveis detectados e descartados com segurança: ${Array.from(forbiddenFound).join(', ')}.`,
+      'Dados sensíveis detectados no arquivo foram descartados automaticamente por segurança.',
     );
   }
 
   if ('transactions' in root || 'parsedFiles' in root || 'rawTransactions' in root) {
     warnings.push(
-      'Dados de extratos/transações encontrados no arquivo foram ignorados (este backup importa apenas contas, preferências, regras, ajustes, metas, carteira e casa própria).',
+      'Extratos e transações encontrados no arquivo foram ignorados (este backup importa apenas contas, preferências, regras, ajustes, metas, carteira e casa própria).',
     );
   }
 
   if (root.settings && typeof root.settings === 'object' && 'allowedEmail' in (root.settings as object)) {
-    warnings.push('O campo allowedEmail foi ignorado: seu e-mail autorizado local é sempre preservado.');
+    warnings.push('O e-mail autorizado presente no arquivo foi ignorado: sua conta local é sempre preservada.');
   }
 
   const safeSettings = sanitizeSafeSettings(root.settings);

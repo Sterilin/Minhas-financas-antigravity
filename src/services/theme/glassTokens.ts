@@ -11,7 +11,7 @@ export const GLASS_PRESET_INTENSITY: Record<GlassPreset, number> = {
 export const GLASS_PRESET_LABELS: Record<GlassPreset, { label: string; hint: string }> = {
   frosted: { label: 'Fosco', hint: 'Sólido e nítido, sem transparência' },
   subtle: { label: 'Sutil', hint: 'Vidro leve com alta leitura' },
-  balanced: { label: 'Equilibrado', hint: 'Padrão Apple Liquid Glass' },
+  balanced: { label: 'Equilibrado', hint: 'Equilíbrio entre nitidez e transparência' },
   liquid: { label: 'Vidro Intenso', hint: 'Translúcido máximo com reflexo' },
 };
 

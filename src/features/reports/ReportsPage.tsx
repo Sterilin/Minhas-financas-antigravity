@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
-  CalendarRange,
   ChevronDown,
   ChevronUp,
   FileUp,
@@ -11,7 +10,8 @@ import {
   Sparkles,
   TrendingUp,
 } from 'lucide-react';
-import { APP_VERSION, MONTHS_SHORT_PT } from '@/config/appConfig';
+import { HelpTip } from '@/components/ui/HelpTip';
+import { MONTHS_SHORT_PT } from '@/config/appConfig';
 import { ensureAccountsFromSettings } from '@/services/accounts/accountRegistry';
 import { AllocationAndBudgetTab } from '@/features/reports/AllocationAndBudgetTab';
 import { CashFlowChart } from '@/features/reports/CashFlowChart';
@@ -256,11 +256,11 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
 
   const dataBadgeLabel =
     pdfFileCount > 0 && legacyFileCount > 0
-      ? `${pdfFileCount} PDFs + Histórico`
+      ? `${pdfFileCount} extratos + histórico`
       : pdfFileCount > 0
-        ? `${pdfFileCount} PDFs`
+        ? `${pdfFileCount} extratos`
         : legacyFileCount > 0
-          ? 'Histórico 2019–2025'
+          ? 'Histórico sincronizado'
           : 'Aguardando dados';
 
   if (transactions.length === 0) {
@@ -268,23 +268,14 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
       <div className="page-stack">
         <header className="page-header">
           <div>
-            <span className="glass-pill glass-pill-balance" style={{ marginBottom: 12 }}>
-              <CalendarRange size={12} />
-              Ativo na v{APP_VERSION}
-            </span>
-            <h1 className="page-title">Relatórios & Projeção</h1>
-            <p className="page-subtitle">
-              Analise receitas, gastos e evolução de saldo ao longo dos anos com filtros
-              personalizados e projeção estatística <strong>Holt-Winters Aditivo</strong>.
-            </p>
+            <h1 className="page-title">Relatórios &amp; Alocação</h1>
           </div>
         </header>
 
         <section className="glass-card reports-empty-card">
           <h2 className="section-heading">Nenhum dado sincronizado ainda</h2>
           <p className="page-subtitle" style={{ marginTop: 0 }}>
-            Sincronize seus PDFs e o histórico legado em <strong>Enviar PDF & Sync</strong> para
-            liberar os gráficos multi-ano e a projeção futura com intervalo de confiança de 95%.
+            Importe seus extratos para liberar os gráficos multi-ano e a projeção financeira.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <button
@@ -294,7 +285,7 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
               onClick={() => onNavigate('upload')}
             >
               <FileUp size={15} />
-              <span>Abrir Enviar PDF & Sync</span>
+              <span>Abrir Importar Extratos</span>
             </button>
             {import.meta.env.DEV && (
               <button
@@ -317,15 +308,10 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
             <span className="glass-pill glass-pill-income">{dataBadgeLabel}</span>
-            <span className="glass-pill">v{APP_VERSION}</span>
           </div>
           <h1 className="page-title">Relatórios &amp; Alocação</h1>
-          <p className="page-subtitle">
-            Fluxo de caixa multi-ano com projeção <strong>Holt-Winters Aditivo</strong>, Regra
-            50/20/30, tetos de orçamento e capacidade real de aporte.
-          </p>
         </div>
       </header>
 
@@ -518,11 +504,9 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
           >
             {currencyFmt.format(summary.totalIncome)}
           </div>
-          <span className="report-kpi-note">
-            {filter.sourceFilter === 'card'
-              ? 'Não aplicável (Somente Fatura)'
-              : 'Entradas ativas no período'}
-          </span>
+          {filter.sourceFilter === 'card' && (
+            <span className="report-kpi-note">Não aplicável (Somente Fatura)</span>
+          )}
         </article>
 
         <article className="glass-card report-kpi-card">
@@ -538,11 +522,9 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
           >
             {currencyFmt.format(summary.totalExpenses)}
           </div>
-          <span className="report-kpi-note">
-            {filter.sourceFilter === 'card'
-              ? 'Fatura líquida (estornos abatidos)'
-              : 'Sem itens ignorados ou contagem dupla'}
-          </span>
+          {filter.sourceFilter === 'card' && (
+            <span className="report-kpi-note">Fatura líquida (estornos abatidos)</span>
+          )}
         </article>
 
         <article className="glass-card report-kpi-card">
@@ -598,12 +580,13 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
       <section className="glass-card report-chart-card" aria-labelledby="cashflow-heading">
         <div className="report-chart-head">
           <div>
-            <h2 id="cashflow-heading" className="section-heading">
-              Fluxo de Caixa Detalhado
+            <h2 id="cashflow-heading" className="section-heading title-with-help">
+              <span>Fluxo de Caixa Detalhado</span>
+              <HelpTip label="Fluxo de Caixa Detalhado">
+                Exibe receitas e gastos em barras junto com a linha do saldo consolidado e
+                divisórias entre os anos selecionados.
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Receita vs gastos em barras com a linha do saldo consolidado e divisórias por ano.
-            </p>
           </div>
           <span id="report-status-text" className="glass-pill">
             {statusText}
@@ -620,23 +603,31 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
         )}
       </section>
 
-      {/* Gráfico 2: Projeção Holt-Winters Real */}
+      {/* Gráfico 2: Projeção Financeira */}
       <section className="glass-card report-chart-card" aria-labelledby="projection-heading">
         <div className="report-chart-head">
           <div>
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
-              <h2 id="projection-heading" className="section-heading">
-                Estimativa Futura (Projeção Holt-Winters)
+              <h2 id="projection-heading" className="section-heading title-with-help">
+                <span>Projeção Financeira</span>
+                <HelpTip label="Projeção Financeira">
+                  <p>
+                    Estima a evolução futura do seu saldo usando toda a série histórica contínua (
+                    {projection.model.observationsUsed} {isMonthly ? 'meses' : 'trimestres'}),
+                    levando em conta sua tendência recente e padrões que se repetem ao longo do
+                    ano.
+                  </p>
+                  <p>
+                    A faixa sombreada mostra os cenários Otimista e Conservador (intervalo de 95%),
+                    que se alarga quanto maior o horizonte escolhido.
+                  </p>
+                </HelpTip>
               </h2>
               <span className="glass-pill glass-pill-balance">
                 <TrendingUp size={12} />
-                Intervalo de Confiança: 95%
+                Faixa de 95%
               </span>
             </div>
-            <p className="section-caption" style={{ marginTop: 4 }}>
-              Treinada sobre toda a série contínua de saldo consolidado (
-              {projection.model.observationsUsed} {isMonthly ? 'meses' : 'trimestres'}).
-            </p>
           </div>
 
           <div className="projection-slider-box">
@@ -665,7 +656,7 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
 
         {summary.continuousBalanceHistory.length === 0 ? (
           <div className="empty-state">
-            Sem histórico contínuo suficiente para gerar a projeção estatística.
+            Sem histórico contínuo suficiente para gerar a projeção.
           </div>
         ) : (
           <>
@@ -700,38 +691,44 @@ export function ReportsPage({ onNavigate }: ReportsPageProps) {
               ))}
             </div>
 
-            {/* Diagnóstico & Metodologia transparente */}
-            <div className="methodology-box" id="holt-winters-diagnostics">
-              <div className="methodology-head">
-                <strong style={{ color: 'var(--text-primary)' }}>
-                  Metodologia: {MODEL_MODE_LABELS[projection.model.mode]}
-                </strong>
-                <span className="glass-pill tabular-nums">
-                  n = {projection.model.observationsUsed}
-                </span>
-              </div>
+            {/* Detalhes técnicos recolhidos por padrão */}
+            <details className="reports-tech-details" id="holt-winters-diagnostics">
+              <summary className="reports-tech-summary">
+                <span>Detalhes técnicos</span>
+                <ChevronDown size={14} className="reports-tech-chevron" aria-hidden="true" />
+              </summary>
+              <div className="methodology-box">
+                <div className="methodology-head">
+                  <strong style={{ color: 'var(--text-primary)' }}>
+                    Modelo: {MODEL_MODE_LABELS[projection.model.mode]}
+                  </strong>
+                  <span className="glass-pill tabular-nums">
+                    n = {projection.model.observationsUsed}
+                  </span>
+                </div>
 
-              <div className="methodology-metrics">
-                <span>α={projection.model.parameters.alpha.toFixed(2)}</span>
-                <span>β={projection.model.parameters.beta.toFixed(2)}</span>
-                <span>γ={projection.model.parameters.gamma.toFixed(2)}</span>
-                <span>φ={projection.model.parameters.phi.toFixed(2)}</span>
-                <span className="privacy-value">
-                  RMSE={currencyFmt.format(projection.model.rmse)}
-                </span>
-                <span className="privacy-value">
-                  σ={currencyFmt.format(projection.model.residualStdDev)}
-                </span>
-              </div>
+                <div className="methodology-metrics">
+                  <span>α={projection.model.parameters.alpha.toFixed(2)}</span>
+                  <span>β={projection.model.parameters.beta.toFixed(2)}</span>
+                  <span>γ={projection.model.parameters.gamma.toFixed(2)}</span>
+                  <span>φ={projection.model.parameters.phi.toFixed(2)}</span>
+                  <span className="privacy-value">
+                    RMSE={currencyFmt.format(projection.model.rmse)}
+                  </span>
+                  <span className="privacy-value">
+                    σ={currencyFmt.format(projection.model.residualStdDev)}
+                  </span>
+                </div>
 
-              <p>
-                {projection.model.mode === 'additive_seasonal'
-                  ? 'Modelo completo com nível, tendência amortecida e sazonalidade anual ajustados automaticamente para minimizar o erro histórico. A faixa sombreada (95%) se abre conforme o horizonte aumenta, refletindo a incerteza real acumulada.'
-                  : projection.model.mode === 'linear_trend'
-                    ? `Como há menos de 2 ciclos completos (${projection.model.seasonLength * 2} períodos) na série selecionada, o motor usa Holt Linear amortecido (nível + tendência) e ativa sazonalidade automaticamente ao acumular mais histórico.`
-                    : 'Série curta demais para estimar tendência ou sazonalidade: exibindo o último saldo conhecido como referência estável.'}
-              </p>
-            </div>
+                <p>
+                  {projection.model.mode === 'additive_seasonal'
+                    ? 'Modelo completo com nível, tendência amortecida e sazonalidade anual ajustados automaticamente para minimizar o erro histórico. A faixa sombreada (95%) se abre conforme o horizonte aumenta, refletindo a incerteza acumulada.'
+                    : projection.model.mode === 'linear_trend'
+                      ? `Com menos de 2 ciclos completos (${projection.model.seasonLength * 2} períodos) na série, o motor usa Holt Linear amortecido (nível + tendência) e ativa sazonalidade automaticamente ao acumular mais histórico.`
+                      : 'Série curta demais para estimar tendência ou sazonalidade: exibindo o último saldo conhecido como referência estável.'}
+                </p>
+              </div>
+            </details>
           </>
         )}
       </section>

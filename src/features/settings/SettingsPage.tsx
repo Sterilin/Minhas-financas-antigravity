@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Check,
+  History,
   Landmark,
   Monitor,
   Moon,
@@ -10,7 +11,9 @@ import {
   Sun,
   Tags,
 } from 'lucide-react';
-import { APP_VERSION, SCHEMA_COUNT } from '@/config/appConfig';
+import { HelpTip } from '@/components/ui/HelpTip';
+import { VersionHistoryModal } from '@/components/ui/VersionHistoryModal';
+import { APP_VERSION } from '@/config/appConfig';
 import { AccountsManager } from '@/features/settings/AccountsManager';
 import { CategoriesManager } from '@/features/settings/CategoriesManager';
 import {
@@ -32,7 +35,11 @@ const THEME_OPTIONS: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'Sistema', icon: Monitor },
 ];
 
-export function SettingsPage() {
+interface SettingsPageProps {
+  onOpenVersionHistory?: () => void;
+}
+
+export function SettingsPage({ onOpenVersionHistory }: SettingsPageProps) {
   const {
     settings,
     setTheme,
@@ -66,6 +73,15 @@ export function SettingsPage() {
     return 'general';
   });
   const [savedNotice, setSavedNotice] = useState(false);
+  const [localHistoryOpen, setLocalHistoryOpen] = useState(false);
+
+  const handleOpenHistory = () => {
+    if (onOpenVersionHistory) {
+      onOpenVersionHistory();
+    } else {
+      setLocalHistoryOpen(true);
+    }
+  };
 
   const handleReset = () => {
     resetSettings();
@@ -79,14 +95,7 @@ export function SettingsPage() {
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <span className="glass-pill glass-pill-income" style={{ marginBottom: 12 }}>
-            Ativo na v{APP_VERSION}
-          </span>
           <h1 className="page-title">Configurações</h1>
-          <p className="page-subtitle">
-            Personalize o tema <strong>Apple Liquid Glass</strong>, organize grupos e cores únicas
-            das suas categorias, gerencie contas/cartões e ajuste o Google Drive.
-          </p>
         </div>
 
         <button
@@ -164,12 +173,8 @@ export function SettingsPage() {
             <div className="settings-card-head">
               <div>
                 <h2 id="settings-appearance-title" className="section-heading">
-                  Aparência &amp; Liquid Glass
+                  Aparência
                 </h2>
-                <p className="section-caption">
-                  Modo claro branco/gelo, modo escuro preto profundo (estilo Antigravity) e controle
-                  de opacidade do vidro.
-                </p>
               </div>
               <span className="glass-pill tabular-nums" id="glass-intensity-badge">
                 {settings.glassIntensity}% · {GLASS_PRESET_LABELS[settings.glassPreset].label}
@@ -196,7 +201,7 @@ export function SettingsPage() {
             </div>
 
             <div className="settings-field">
-              <span className="settings-label">Estilo do vidro (estilo iPhone)</span>
+              <span className="settings-label">Estilo do vidro</span>
               <div className="glass-preset-grid" role="group" aria-label="Presets de vidro">
                 {GLASS_PRESETS.map((preset) => (
                   <button
@@ -217,7 +222,7 @@ export function SettingsPage() {
             <div className="settings-field">
               <div className="settings-label-row">
                 <label htmlFor="glass-intensity-slider" className="settings-label">
-                  Intensidade do Liquid Glass
+                  Intensidade do vidro
                 </label>
                 <span className="settings-help tabular-nums">{settings.glassIntensity}%</span>
               </div>
@@ -251,9 +256,7 @@ export function SettingsPage() {
             <div className="toggle-row">
               <div>
                 <div className="settings-label">Modo Privacidade</div>
-                <div className="settings-help">
-                  Borra todos os valores monetários da tela quando você estiver em público.
-                </div>
+                <div className="settings-help">Oculta valores monetários na tela.</div>
               </div>
               <button
                 id="settings-privacy-switch"
@@ -274,12 +277,13 @@ export function SettingsPage() {
             aria-labelledby="settings-rules-title"
           >
             <div>
-              <h2 id="settings-rules-title" className="section-heading">
-                Mês Fiscal &amp; Escopo Padrão
+              <h2 id="settings-rules-title" className="section-heading title-with-help">
+                <span>Mês Fiscal &amp; Escopo Padrão</span>
+                <HelpTip label="Mês Fiscal">
+                  Define o dia de fechamento do seu ciclo mensal e qual escopo abre por padrão na
+                  página Resumo.
+                </HelpTip>
               </h2>
-              <p className="section-caption">
-                Define o fechamento do seu ciclo mensal e qual escopo abre por padrão no Resumo.
-              </p>
             </div>
 
             <div className="settings-field">
@@ -303,7 +307,14 @@ export function SettingsPage() {
             </div>
 
             <div className="settings-field">
-              <span className="settings-label">Contabilização do Cartão no Mês Fiscal</span>
+              <span className="settings-label title-with-help">
+                <span>Contabilização do Cartão no Mês Fiscal</span>
+                <HelpTip label="Contabilização do Cartão">
+                  Em <strong>Mês da Fatura</strong>, o total exibido bate centavo por centavo com o
+                  extrato oficial da fatura. Em <strong>Data da Compra</strong>, cada gasto entra no
+                  mês em que foi feito.
+                </HelpTip>
+              </span>
               <div
                 className="segmented-control segmented-control-2"
                 role="group"
@@ -328,10 +339,6 @@ export function SettingsPage() {
                   Data da Compra
                 </button>
               </div>
-              <span className="settings-help">
-                Em <strong>Mês da Fatura</strong>, o total do site bate centavo por centavo com o PDF
-                da fatura do cartão.
-              </span>
             </div>
 
             <div className="settings-field">
@@ -386,10 +393,6 @@ export function SettingsPage() {
               <h2 id="settings-drive-title" className="section-heading">
                 Segurança &amp; Google Drive
               </h2>
-              <p className="section-caption">
-                Controle da conta autorizada e nomes das pastas privadas onde o app sincroniza
-                seus dados.
-              </p>
             </div>
 
             <div className="toggle-row">
@@ -401,7 +404,7 @@ export function SettingsPage() {
                 <div className="settings-help">
                   {import.meta.env.DEV && isDevPreview
                     ? 'Sessão em Pré-visualização Local (bloqueada em produção).'
-                    : 'Autenticado via Google OAuth 2.0 (token somente em memória).'}
+                    : 'Conta Google conectada com sessão protegida.'}
                 </div>
               </div>
               <span
@@ -414,9 +417,15 @@ export function SettingsPage() {
             </div>
 
             <div className="settings-field">
-              <label htmlFor="drive-sync-folder-name" className="settings-label">
-                Pasta de Backup no Drive (sincronização PC ↔ celular)
-              </label>
+              <div className="title-with-help">
+                <label htmlFor="drive-sync-folder-name" className="settings-label">
+                  Pasta de Sincronização no Drive
+                </label>
+                <HelpTip label="Pasta de Sincronização no Drive">
+                  Pasta privada no seu Google Drive onde suas contas, preferências, categorias,
+                  regras, metas e ajustes ficam sincronizados entre computador e celular.
+                </HelpTip>
+              </div>
               <input
                 id="drive-sync-folder-name"
                 type="text"
@@ -424,16 +433,18 @@ export function SettingsPage() {
                 onChange={(event) => setSyncFolderName(event.target.value)}
                 className="glass-input"
               />
-              <span className="settings-help">
-                Guarda o arquivo <code>minhas-financas-sync.json</code> com suas contas,
-                preferências, grupos/cores de categorias, regras, metas e ajustes manuais.
-              </span>
             </div>
 
             <div className="settings-field">
-              <label htmlFor="drive-legacy-sheet-name" className="settings-label">
-                Planilha Histórico Legado (Drive)
-              </label>
+              <div className="title-with-help">
+                <label htmlFor="drive-legacy-sheet-name" className="settings-label">
+                  Planilha de Histórico (Drive)
+                </label>
+                <HelpTip label="Planilha de Histórico">
+                  Nome exato da planilha privada dentro da pasta de sincronização usada para
+                  importar lançamentos anteriores sem sobrepor os extratos mais recentes.
+                </HelpTip>
+              </div>
               <input
                 id="drive-legacy-sheet-name"
                 type="text"
@@ -441,10 +452,28 @@ export function SettingsPage() {
                 onChange={(event) => setLegacySheetName(event.target.value)}
                 className="glass-input"
               />
-              <span className="settings-help">
-                Nome exato da planilha privada dentro da pasta de backup usada para trazer o
-                histórico de 2019–2025 sem sobrepor os extratos de 2026.
-              </span>
+            </div>
+          </section>
+
+          <section
+            className="glass-card settings-card settings-card-full"
+            aria-labelledby="settings-about-title"
+          >
+            <div className="settings-card-head">
+              <div>
+                <h2 id="settings-about-title" className="section-heading">
+                  Sobre
+                </h2>
+              </div>
+              <button
+                id="btn-settings-version-history"
+                type="button"
+                className="glass-button"
+                onClick={handleOpenHistory}
+              >
+                <History size={15} />
+                <span>Ver histórico de versões</span>
+              </button>
             </div>
 
             <div>
@@ -452,17 +481,16 @@ export function SettingsPage() {
                 <span className="section-caption">Versão atual</span>
                 <span className="meta-mono">v{APP_VERSION}</span>
               </div>
-              <div className="meta-row">
-                <span className="section-caption">Schemas ativos</span>
-                <span className="meta-mono">{SCHEMA_COUNT} contratos JSON</span>
-              </div>
-              <div className="meta-row">
-                <span className="section-caption">Próximo marco</span>
-                <span className="meta-mono">v1.0.0 (Lançamento Oficial)</span>
-              </div>
             </div>
           </section>
         </div>
+      )}
+
+      {!onOpenVersionHistory && (
+        <VersionHistoryModal
+          open={localHistoryOpen}
+          onClose={() => setLocalHistoryOpen(false)}
+        />
       )}
     </div>
   );

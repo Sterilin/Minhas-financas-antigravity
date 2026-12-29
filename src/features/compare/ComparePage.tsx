@@ -6,7 +6,8 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
-import { APP_VERSION, MONTHS_SHORT_PT } from '@/config/appConfig';
+import { HelpTip } from '@/components/ui/HelpTip';
+import { MONTHS_SHORT_PT } from '@/config/appConfig';
 import { DivergentFlowChart } from '@/features/compare/DivergentFlowChart';
 import {
   ensureCategoryDefinitions,
@@ -217,11 +218,11 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
 
   const dataBadgeLabel =
     pdfFileCount > 0 && legacyFileCount > 0
-      ? `${pdfFileCount} PDFs + Histórico`
+      ? `${pdfFileCount} extratos + histórico`
       : pdfFileCount > 0
-        ? `${pdfFileCount} PDFs`
+        ? `${pdfFileCount} extratos`
         : legacyFileCount > 0
-          ? 'Histórico 2019–2025'
+          ? 'Histórico sincronizado'
           : 'Aguardando dados';
 
   if (transactions.length === 0) {
@@ -229,23 +230,14 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
       <div className="page-stack">
         <header className="page-header">
           <div>
-            <span className="glass-pill glass-pill-balance" style={{ marginBottom: 12 }}>
-              <ArrowLeftRight size={12} />
-              Ativo na v{APP_VERSION}
-            </span>
             <h1 className="page-title">Comparativo</h1>
-            <p className="page-subtitle">
-              Coloque qualquer <strong>Período A vs B</strong> lado a lado (Mensal, Trimestral ou
-              Anual) com sincronização automática de diferença temporal.
-            </p>
           </div>
         </header>
 
         <section className="glass-card compare-empty-card">
           <h2 className="section-heading">Nenhum dado sincronizado ainda</h2>
           <p className="page-subtitle" style={{ marginTop: 0 }}>
-            Sincronize seus PDFs e o histórico legado em <strong>Enviar PDF & Sync</strong> para
-            comparar meses, trimestres ou anos inteiros lado a lado.
+            Importe seus extratos para comparar meses, trimestres ou anos lado a lado.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
             <button
@@ -255,7 +247,7 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
               onClick={() => onNavigate('upload')}
             >
               <FileUp size={15} />
-              <span>Abrir Enviar PDF & Sync</span>
+              <span>Abrir Importar Extratos</span>
             </button>
             {import.meta.env.DEV && (
               <button
@@ -278,15 +270,17 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
             <span className="glass-pill glass-pill-income">{dataBadgeLabel}</span>
-            <span className="glass-pill">v{APP_VERSION}</span>
           </div>
-          <h1 className="page-title">Comparativo</h1>
-          <p className="page-subtitle">
-            Compare qualquer <strong>Período A</strong> contra <strong>Período B</strong> com
-            chave <em>Auto Sinc.</em>, controle de distância no tempo e impacto por categoria.
-          </p>
+          <h1 className="page-title title-with-help">
+            <span>Comparativo</span>
+            <HelpTip label="Comparativo" size="md">
+              Compare qualquer Período A contra Período B (mensal, trimestral ou anual). Ative{' '}
+              <strong>Auto Sinc.</strong> para manter sempre a mesma distância no tempo ao trocar o
+              Período A.
+            </HelpTip>
+          </h1>
         </div>
       </header>
 
@@ -571,12 +565,13 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
       <section className="compare-bento-grid">
         <article className="glass-card compare-panel" aria-labelledby="compare-flow-heading">
           <div>
-            <h2 id="compare-flow-heading" className="section-heading">
-              Fluxo de Caixa Comparativo
+            <h2 id="compare-flow-heading" className="section-heading title-with-help">
+              <span>Fluxo de Caixa Comparativo</span>
+              <HelpTip label="Fluxo de Caixa Comparativo">
+                Receitas aparecem acima do eixo zero e gastos abaixo, facilitando a comparação visual
+                direta entre os dois períodos.
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Receitas acima do eixo zero e gastos abaixo, facilitando a comparação visual direta.
-            </p>
           </div>
           <DivergentFlowChart
             periodA={result.periodA}
@@ -587,13 +582,13 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
 
         <article className="glass-card compare-panel" aria-labelledby="compare-balance-heading">
           <div>
-            <h2 id="compare-balance-heading" className="section-heading">
-              Evolução do Saldo
+            <h2 id="compare-balance-heading" className="section-heading title-with-help">
+              <span>Evolução do Saldo</span>
+              <HelpTip label="Evolução do Saldo">
+                Resultado líquido (Receita − Gastos) comparando {result.periodA.label} e{' '}
+                {result.periodB.label}.
+              </HelpTip>
             </h2>
-            <p className="section-caption">
-              Resultado líquido (Receita − Gastos) entre {result.periodA.label} e{' '}
-              {result.periodB.label}.
-            </p>
           </div>
 
           <div className="balance-cols-stage" id="balance-evolution-container">
@@ -650,9 +645,7 @@ export function ComparePage({ onNavigate }: ComparePageProps) {
                 : 'Principais Diferenças por Categoria'}
             </h2>
             <p className="section-caption">
-              {diffsViewMode === 'group'
-                ? `Blocos consolidados de gastos comparando ${result.periodA.label} contra ${result.periodB.label}.`
-                : `Onde seus gastos mais subiram ou caíram comparando ${result.periodA.label} contra ${result.periodB.label}.`}
+              {result.periodA.label} vs {result.periodB.label}
             </p>
           </div>
           <div className="compare-segmented" role="group" aria-label="Modo de agrupamento das diferenças">

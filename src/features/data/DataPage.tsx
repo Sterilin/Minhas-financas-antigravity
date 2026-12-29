@@ -1,6 +1,5 @@
 import { useMemo, useState } from 'react';
 import {
-  Database,
   FileSearch,
   Landmark,
   ShieldAlert,
@@ -9,7 +8,6 @@ import {
   Table2,
   UploadCloud,
 } from 'lucide-react';
-import { APP_VERSION } from '@/config/appConfig';
 import { AccountTablesTab } from '@/features/data/AccountTablesTab';
 import { BackupTab } from '@/features/data/BackupTab';
 import { FiscalXrayTab } from '@/features/data/FiscalXrayTab';
@@ -52,18 +50,7 @@ export function DataPage({ onNavigate }: DataPageProps) {
     <div className="page-stack">
       <header className="page-header">
         <div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
-            <span className="glass-pill glass-pill-balance">
-              <Database size={13} />
-              <span>Dados &amp; Auditoria</span>
-            </span>
-            <span className="glass-pill">v{APP_VERSION}</span>
-          </div>
           <h1 className="page-title">Dados &amp; Auditoria</h1>
-          <p className="page-subtitle">
-            Raio-X transparente do mês fiscal, tabelas por conta/cartão com edição rápida,
-            auditoria contra saldos oficiais dos extratos e backup JSON seguro.
-          </p>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -145,7 +132,7 @@ export function DataPage({ onNavigate }: DataPageProps) {
             onClick={() => setActiveTab('backup')}
           >
             <ShieldCheck size={14} />
-            <span>Backup JSON</span>
+            <span>Backup</span>
           </button>
         </div>
       </div>
@@ -154,8 +141,8 @@ export function DataPage({ onNavigate }: DataPageProps) {
         <section className="glass-card data-empty-card">
           <h2 className="section-heading">Nenhum dado sincronizado ainda</h2>
           <p className="section-caption">
-            Sincronize seus extratos (PDF, OFX ou CSV) em <strong>Enviar PDF</strong> ou use a aba{' '}
-            <strong>Backup JSON</strong> para restaurar suas contas, regras e metas.
+            Importe seus extratos (PDF, OFX ou CSV) em <strong>Extratos</strong> ou use a aba{' '}
+            <strong>Backup</strong> para restaurar suas contas, regras e metas.
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {onNavigate && (
@@ -165,7 +152,7 @@ export function DataPage({ onNavigate }: DataPageProps) {
                 onClick={() => onNavigate('upload')}
               >
                 <UploadCloud size={15} />
-                <span>Abrir Enviar PDF</span>
+                <span>Abrir Importar Extratos</span>
               </button>
             )}
           </div>

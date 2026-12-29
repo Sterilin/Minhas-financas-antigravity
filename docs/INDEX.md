@@ -21,7 +21,7 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.11.2`) e lista de checkpoints (10 schemas) | `0.11.2` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.12.0`) e lista de checkpoints (10 schemas) | `0.12.0` |
 | `schemas/account.schema.json` | Conta corrente, investimento ou cartão de crédito extensível (`cardLast4` estrito, sem dados sensíveis) | `0.7.0` |
 | `schemas/transaction.schema.json` | Transação normalizada (`accountId`, `investmentFlow`, `paymentMethod`, `categorySource: learned`, origens `pdf`/`legacy_sheet`/`ofx`/`csv`) | `0.11.0` |
 | `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `paretoScope: all`, `accounts`, `categoryGroups`, `categoryDefinitions`, `allocationRule`, `runwayTargetMonths`) | `0.11.0` |
@@ -42,6 +42,7 @@
 | `src/types/schemas.ts` | `UserSettings`, `Transaction`, `CategoryRule`, `CachedParsedFile`, `SyncStateFile`, `FinancialGoal`, `PortfolioState`, `HomePlanState`, `HomeScenario`, `ModuleId`, `DataOrigin` | Contratos TypeScript espelhando `schemas/*.schema.json` |
 | `src/config/appConfig.ts` | `APP_VERSION`, `SCHEMA_COUNT`, `MAX_HOME_SCENARIOS`, `DEFAULT_SETTINGS`, `DEFAULT_ACCOUNTS`, `DEFAULT_PORTFOLIO_STATE`, `DEFAULT_HOME_PLAN_STATE`, `ACCOUNTS_SUBFOLDER_NAME`, `GOAL_IMAGES_SUBFOLDER_NAME` | Configuração central (zero nomes pessoais fixos) |
 | `src/config/moduleRegistry.ts` | `MODULE_REGISTRY`, `ROADMAP_MILESTONES`, `getModuleDefinition` | Fonte única das 8 telas, versões planejadas e checklists |
+| `src/config/releaseNotes.ts` | `RELEASE_NOTES`, `RELEASE_CHANGE_LABELS`, `ReleaseNoteEntry` | Histórico voltado ao usuário final (`v0.1.0` → `v0.12.0`) sem jargões técnicos |
 | `src/styles/reset.css` | — | Reset acessível, `tabular-nums`, foco visível, `reduced-motion` |
 | `src/styles/tokens.css` | CSS Custom Properties | Temas Claro (branco) / Escuro (preto Antigravity), tokens Liquid Glass e cores financeiras |
 | `src/styles/glass.css` | `.glass-surface`, `.glass-card`, `.glass-dock`, `.glass-pill`, `.glass-button`, `.glass-input` | Primitivos visuais Apple Liquid Glass |
@@ -91,6 +92,8 @@
 | `src/components/layout/FloatingDock.tsx` / `.css` | `FloatingDock` | Barra flutuante de vidro (topo desktop, base mobile com menu `Mais`) |
 | `src/components/layout/AppShell.tsx` | `AppShell` | Estrutura principal que envolve navegação + página ativa |
 | `src/components/ui/CategorySelect.tsx` / `.css` | `CategorySelect`, `buildCategorySelectSections` | Seletor reutilizável Apple Liquid Glass agrupado por Grupo, busca rápida e bolinhas de cor exatas (Portal `document.body`) |
+| `src/components/ui/HelpTip.tsx` / `.css` | `HelpTip` | Botão sutil de dúvida (`?`) com popover flutuante em vidro via Portal (`z-index: 320`), flip/clamp automático e suporte desktop/mobile |
+| `src/components/ui/VersionHistoryModal.tsx` / `.css` | `VersionHistoryModal` | Tela flutuante Apple Liquid Glass com timeline vertical das versões e acordeão expansível |
 | `src/features/summary/ConsumptionRootsChart.tsx` | `ConsumptionRootsChart` | Gráfico Chart.js de barras empilhadas (Raízes do Consumo 12 meses) |
 | `src/features/summary/SummaryPage.tsx` / `.css` | `SummaryPage` | Dashboard Resumo (`Patrimônio Total`, atalho para Carteira e card discreto Casa Própria) |
 | `src/features/reports/chartPlugins.ts` | `generateYearAxisLabels`, `createYearSeparatorPlugin` | Eixo secundário de anos e divisórias tracejadas Chart.js |
@@ -145,6 +148,7 @@
 | `src/test/homePlan.test.ts` | Testa 4 fases em cascata, INCC/IPCA, SAC/PRICE + TR/seguros + amortização, Regra 30%, 3 estratégias, `mergeHomePlanStates` e Backup JSON |
 | `src/test/categoriesAndMethods.test.ts` | Testa unicidade das 27 cores Claro/Escuro, sugestão HSL (incl. `lavender`), `paymentMethod`, fallback `Sem Categoria`, aprendizado privado, modo `Por Grupo` e Backup JSON |
 | `src/test/categorySelect.test.tsx` | Testa `buildCategorySelectSections` (ordem, cores Claro/Escuro, sem fantasmas, busca sem acentos) e UI/Portal do `CategorySelect` |
+| `src/test/versionHistoryAndHelp.test.tsx` | Testa `VersionHistoryModal`, `HelpTip`, bloco Sobre em `SettingsPage` e limpeza do `LoginGate` |
 | `src/test/categorizer.test.ts` | Testa regras, prioridade, overrides manuais e detecção dinâmica do titular |
 | `src/test/driveAndSync.test.ts` | Testa listagem `mimeType='application/pdf'` e merge por `updatedAt` |
 | `.github/workflows/ci.yml` | Roda `typecheck`, `test:run` e `build` em todo Pull Request (Node 24) |

@@ -3,9 +3,9 @@ import {
   AlertTriangle,
   CheckCircle2,
   Download,
-  ShieldCheck,
   Upload,
 } from 'lucide-react';
+import { HelpTip } from '@/components/ui/HelpTip';
 import { ensureAccountsFromSettings } from '@/services/accounts/accountRegistry';
 import {
   validateAndParseBackupJson,
@@ -50,7 +50,7 @@ export function BackupTab() {
     anchor.remove();
     URL.revokeObjectURL(url);
     setErrorMsg(null);
-    setStatusMsg('Backup seguro exportado (sem tokens, sem e-mail autorizado e sem extratos brutos).');
+    setStatusMsg('Backup exportado com segurança.');
   };
 
   const handleSelectFile = async (e: ChangeEvent<HTMLInputElement>) => {
@@ -80,33 +80,23 @@ export function BackupTab() {
     importSafeBackup(preview.payload, importMode);
     setStatusMsg(
       importMode === 'merge'
-        ? 'Backup mesclado com segurança! Seu e-mail autorizado local foi preservado.'
-        : 'Backup aplicado (substituição segura)! Seu e-mail autorizado local foi preservado.',
+        ? 'Backup mesclado com segurança. Sua conta autorizada foi preservada.'
+        : 'Backup aplicado com segurança. Sua conta autorizada foi preservada.',
     );
     setPreview(null);
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <div
-        className="glass-surface"
-        style={{
-          padding: '14px 18px',
-          borderRadius: 'var(--radius-md)',
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 10,
-        }}
-      >
-        <ShieldCheck size={18} style={{ flexShrink: 0, color: 'var(--color-income)', marginTop: 2 }} />
-        <p className="section-caption" style={{ margin: 0, lineHeight: 1.5 }}>
-          <strong>Backup JSON Seguro (espelho de <code>minhas-financas-sync.json</code>):</strong>{' '}
-          exporta e importa apenas suas <strong>contas/cartões</strong>, <strong>preferências</strong>,{' '}
-          <strong>regras de categoria</strong>, <strong>ajustes manuais</strong>,{' '}
-          <strong>metas</strong>, <strong>carteira</strong> e <strong>casa própria</strong>. Seus extratos ficam sempre protegidos no Google Drive — e este
-          arquivo <strong>nunca</strong> inclui tokens de login, senhas, CPF, número completo de
-          cartão ou <code>allowedEmail</code>.
-        </p>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <h2 className="section-heading title-with-help">
+          <span>Backup de Configurações &amp; Planejamento</span>
+          <HelpTip label="Backup">
+            Exporta e importa apenas suas contas e cartões, preferências, regras, ajustes manuais,
+            metas, carteira e cenários de casa própria. Extratos, senhas, credenciais e sua conta
+            autorizada nunca são incluídos.
+          </HelpTip>
+        </h2>
       </div>
 
       {statusMsg && (
@@ -131,11 +121,11 @@ export function BackupTab() {
         <section className="glass-card backup-card" aria-labelledby="backup-export-title">
           <div>
             <h2 id="backup-export-title" className="section-heading">
-              Exportar Backup JSON
+              Exportar Backup
             </h2>
             <p className="section-caption">
-              Salve uma cópia local leve das suas configurações, metas, carteira e cenários de casa
-              própria antes de fazer grandes mudanças.
+              Salve uma cópia local das suas configurações, metas, carteira e cenários de casa
+              própria.
             </p>
           </div>
 
@@ -174,7 +164,7 @@ export function BackupTab() {
             onClick={handleExport}
           >
             <Download size={15} />
-            <span>Exportar Backup JSON</span>
+            <span>Exportar Backup</span>
           </button>
         </section>
 
@@ -182,11 +172,10 @@ export function BackupTab() {
         <section className="glass-card backup-card" aria-labelledby="backup-import-title">
           <div>
             <h2 id="backup-import-title" className="section-heading">
-              Importar Backup JSON
+              Importar Backup
             </h2>
             <p className="section-caption">
-              Todo arquivo é validado e sanitizado antes de exibir a prévia. Nada é alterado até
-              você confirmar.
+              O arquivo é conferido antes da prévia. Nada é alterado até você confirmar.
             </p>
           </div>
 
@@ -207,14 +196,13 @@ export function BackupTab() {
             onClick={() => fileInputRef.current?.click()}
           >
             <Upload size={15} />
-            <span>Escolher arquivo .json</span>
+            <span>Escolher arquivo de backup</span>
           </button>
 
           {preview && (
             <div id="backup-import-preview" className="backup-preview-box">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                 <strong style={{ fontSize: '0.86rem' }}>Prévia do backup validado</strong>
-                <span className="glass-pill">v{preview.payload.appVersion}</span>
               </div>
 
               <div className="backup-stats-grid">
@@ -248,7 +236,7 @@ export function BackupTab() {
                 <div className="backup-warning-box">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, marginBottom: 4 }}>
                     <AlertTriangle size={14} />
-                    <span>Avisos de segurança e sanitização</span>
+                    <span>Avisos de segurança</span>
                   </div>
                   <ul style={{ margin: 0, paddingLeft: 18 }}>
                     {preview.warnings.map((w, idx) => (

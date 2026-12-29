@@ -3,6 +3,26 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.12.0] - 2026-12-29
+
+### Adicionado
+- **Botão & Tela Flutuante de Histórico de Versões (`VersionHistoryModal` + `src/config/releaseNotes.ts`):**
+  - Ícone circular discreto (`History`) na barra flutuante superior (desktop e mobile) e botão **Ver histórico de versões** dentro do novo bloco **Sobre** em *Configurações → Drive & Segurança*.
+  - Timeline vertical em vidro (*Apple Liquid Glass*, Claro e Escuro `#090a0d`) listando todas as versões (`v0.12.0` → `v0.1.0`), com a versão atual destacada e expandida e as anteriores em acordeão (+ botão *Expandir todas* / *Recolher anteriores*).
+  - Notas escritas em linguagem voltada para quem usa o aplicativo, com tags sutis (`Novidade`, `Melhoria`, `Correção`) e validadas por teste automatizado contra sincronismo com `manifest.schema.json` e ausência de jargões de código.
+- **Botões Sutis de Dúvida (`HelpTip`):**
+  - Novo componente reutilizável (`?`) com popover flutuante em vidro via *Portal* (`document.body`, `z-index: 320`), posicionamento inteligente sem cortes na tela, fechamento por clique fora ou `Esc`, aplicado nos conceitos não óbvios de todas as páginas e modais.
+- **Testes automatizados (`versionHistoryAndHelp.test.tsx` + `schemas.test.ts`):**
+  - Cobertura do modal de histórico, popover `HelpTip`, bloco **Sobre** em Configurações, limpeza do `LoginGate` e sincronismo/limpeza de `RELEASE_NOTES`.
+
+### Melhorado
+- **Limpeza Profissional e Minimalista da UI (Login → Configurações):**
+  - Removidas **todas** as marcações de versão soltas (`v0.x.x`, `Checkpoint v...`, `Ativo na v...`) das telas internas e do Login — a versão fica concentrada apenas no histórico flutuante e em *Configurações → Drive & Segurança → Sobre*.
+  - **Login** enxugado no estilo minimalista Apple (marca, subtítulo curto, botão Google e rodapé discreto com e-mail autorizado), removendo menções a repositório, variáveis de ambiente e caminhos internos de documentação.
+  - Navegação e páginas simplificadas: **`Extratos`** / **`Importar Extratos`** (antes *Enviar PDF / Enviar Extratos & Sync*), **`Backup`** (antes *Backup JSON*), mantendo **`Snapshot`** na aba Carteira.
+  - Removidos jargões técnicos e referências antigas expostas na interface (`minhas-financas-sync.json`, `allowedEmail`, `cardLast4`, `IndexedDB`, `Schemas ativos`, `Próximo marco`, `(estilo Antigravity)`, `(estilo iPhone)`, anos fixos `2019–2025 / 2026`, `Cartão Santander` fixo em Parcelas, enum cru `contains`/`startsWith`/`regex` na pill de regras → `Contém`/`Começa com`/`Regex`).
+  - **Projeção Financeira (`ReportsPage`):** explicação clara no `?` e parâmetros matemáticos (`ETS`, `α, β, γ, φ, RMSE, σ`) movidos para um painel **`Detalhes técnicos`** recolhido por padrão.
+
 ## [0.11.2] - 2026-12-29
 
 ### Corrigido

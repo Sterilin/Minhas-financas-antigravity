@@ -99,9 +99,7 @@ export async function requestGoogleAuth(
   allowedEmail: string,
 ): Promise<GoogleAuthResult> {
   if (!clientId.trim()) {
-    throw new Error(
-      'Google Client ID ainda não configurado. Siga o guia em docs/GOOGLE_OAUTH_SETUP.md.',
-    );
+    throw new Error('Acesso com Google ainda não configurado neste ambiente.');
   }
 
   const oauth2 = await waitForGoogleScript();

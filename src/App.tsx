@@ -1,6 +1,7 @@
 import { Suspense, lazy, useState } from 'react';
 import { LoginGate } from '@/components/auth/LoginGate';
 import { AppShell } from '@/components/layout/AppShell';
+import { VersionHistoryModal } from '@/components/ui/VersionHistoryModal';
 import { AuthProvider, useAuth } from '@/state/AuthContext';
 import { FinanceDataProvider } from '@/state/FinanceDataContext';
 import { SettingsProvider } from '@/state/SettingsContext';
@@ -46,7 +47,7 @@ function PageLoadingFallback() {
         fontSize: '0.9rem',
       }}
     >
-      Carregando módulo...
+      Carregando...
     </div>
   );
 }
@@ -54,24 +55,39 @@ function PageLoadingFallback() {
 function AppRouter() {
   const { status } = useAuth();
   const [activeModule, setActiveModule] = useState<ModuleId>('summary');
+  const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
 
   if (status !== 'authenticated') {
     return <LoginGate />;
   }
 
+  const openVersionHistory = () => setVersionHistoryOpen(true);
+
   return (
-    <AppShell activeModule={activeModule} onSelectModule={setActiveModule}>
-      <Suspense fallback={<PageLoadingFallback />}>
-        {activeModule === 'summary' && <SummaryPage onNavigate={setActiveModule} />}
-        {activeModule === 'reports' && <ReportsPage onNavigate={setActiveModule} />}
-        {activeModule === 'compare' && <ComparePage onNavigate={setActiveModule} />}
-        {activeModule === 'installments' && <InstallmentsPage onNavigate={setActiveModule} />}
-        {activeModule === 'goals' && <GoalsPage onNavigate={setActiveModule} />}
-        {activeModule === 'data' && <DataPage onNavigate={setActiveModule} />}
-        {activeModule === 'upload' && <UploadAndSyncPage onNavigate={setActiveModule} />}
-        {activeModule === 'settings' && <SettingsPage />}
-      </Suspense>
-    </AppShell>
+    <>
+      <AppShell
+        activeModule={activeModule}
+        onSelectModule={setActiveModule}
+        onOpenVersionHistory={openVersionHistory}
+      >
+        <Suspense fallback={<PageLoadingFallback />}>
+          {activeModule === 'summary' && <SummaryPage onNavigate={setActiveModule} />}
+          {activeModule === 'reports' && <ReportsPage onNavigate={setActiveModule} />}
+          {activeModule === 'compare' && <ComparePage onNavigate={setActiveModule} />}
+          {activeModule === 'installments' && <InstallmentsPage onNavigate={setActiveModule} />}
+          {activeModule === 'goals' && <GoalsPage onNavigate={setActiveModule} />}
+          {activeModule === 'data' && <DataPage onNavigate={setActiveModule} />}
+          {activeModule === 'upload' && <UploadAndSyncPage onNavigate={setActiveModule} />}
+          {activeModule === 'settings' && (
+            <SettingsPage onOpenVersionHistory={openVersionHistory} />
+          )}
+        </Suspense>
+      </AppShell>
+      <VersionHistoryModal
+        open={versionHistoryOpen}
+        onClose={() => setVersionHistoryOpen(false)}
+      />
+    </>
   );
 }
 

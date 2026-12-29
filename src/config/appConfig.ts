@@ -12,7 +12,7 @@ import type {
   UserSettings,
 } from '@/types/schemas';
 
-export const APP_VERSION = '0.11.2';
+export const APP_VERSION = '0.12.0';
 
 export const SCHEMA_COUNT = 10;
 
