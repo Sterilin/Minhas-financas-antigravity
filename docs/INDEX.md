@@ -21,7 +21,7 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.11.1`) e lista de checkpoints (10 schemas) | `0.11.1` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.11.2`) e lista de checkpoints (10 schemas) | `0.11.2` |
 | `schemas/account.schema.json` | Conta corrente, investimento ou cartão de crédito extensível (`cardLast4` estrito, sem dados sensíveis) | `0.7.0` |
 | `schemas/transaction.schema.json` | Transação normalizada (`accountId`, `investmentFlow`, `paymentMethod`, `categorySource: learned`, origens `pdf`/`legacy_sheet`/`ofx`/`csv`) | `0.11.0` |
 | `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `paretoScope: all`, `accounts`, `categoryGroups`, `categoryDefinitions`, `allocationRule`, `runwayTargetMonths`) | `0.11.0` |
