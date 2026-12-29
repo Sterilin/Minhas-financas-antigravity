@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.12.0" },
+    "appVersion": { "type": "string", "const": "0.13.0" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -143,6 +143,12 @@
           "tag": "v0.12.0",
           "date": "2026-12-29",
           "summary": "Histórico de Versões em janela flutuante Apple Liquid Glass (barra superior e aba Sobre em Configurações), componente HelpTip (?) com popovers contextuais em vidro e limpeza profissional/minimalista de textos do Login até Configurações (sem selos de versão soltos nem jargão técnico de código, com Extratos, Backup e Detalhes técnicos recolhíveis em Relatórios)."
+        },
+        {
+          "version": "0.13.0",
+          "tag": "v0.13.0",
+          "date": "2026-12-29",
+          "summary": "Modal de detalhes da transação (destinatário destacado, descrição bruta, nº do documento, saldo após, arquivo e regra aplicada), seleção múltipla com Shift+clique e barra flutuante de edição em lote com Desfazer, lista privada Não aprender automaticamente e releitura automática do cache via parserVersion."
         }
       ]
     }

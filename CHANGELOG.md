@@ -3,6 +3,18 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.13.0] - 2026-12-29
+
+### Adicionado
+- **Modal de Detalhes da Transação (`TransactionDetailModal`):** clicar em qualquer linha em **Dados → Tabelas** abre um modal Apple Liquid Glass exibindo destinatário/remetente/estabelecimento destacado (`extractCounterparty`), descrição bruta completa, nº do documento (`documentNumber`), conta/cartão, método de pagamento, período fiscal/fatura, saldo após lançamento, origem/arquivo, regra que classificou e ações rápidas (trocar categoria, memorizar regra, aporte/resgate, ignorar e bloquear aprendizado automático).
+- **Seleção Múltipla & Edição em Lote com `Desfazer` (`AccountTablesTab`):** checkbox por linha, *"Selecionar todas visíveis"* (com estado indeterminado), **`Shift + clique`** para intervalos e barra flutuante Liquid Glass para aplicar categoria ou ignorar/restaurar todas as selecionadas em um único salvamento, limpando a seleção e exibindo aviso com botão **`Desfazer`**.
+- **Lista privada *"Não aprender automaticamente"* (`noAutoLearnPatterns`):** adicionada em `settings.schema.json`, Backup JSON seguro (`merge`/sanitização), `categorizer.ts` (`matchesNoAutoLearn`) e chips editáveis em **Configurações → Categorias & Regras**, impedindo que uma edição manual pontual em contatos de múltiplas categorias contamine outros lançamentos via aprendizado em memória.
+- **Extração de `documentNumber` nos leitores PDF:** `bradescoParser.ts` (`Docto.`) e `santanderAccountParser.ts` (`Nº Documento`) passam a capturar o número do documento sem alterar os IDs determinísticos.
+- **Dicionário genérico brasileiro:** adicionada a marca genérica `caixa loterias` → `Lazer` em `defaultRules.ts` (zero dados pessoais).
+
+### Melhorado
+- **Reprocessamento automático do cache de PDFs (`parserVersion`):** `syncOrchestrator.ts` invalida automaticamente caches lidos com versões antigas do leitor (`CURRENT_PARSER_VERSION = 2`), garantindo que um clique normal em *Sincronizar* releia PDFs antigos (ex.: Bradesco pré-`v0.11.2`).
+
 ## [0.12.0] - 2026-12-29
 
 ### Adicionado

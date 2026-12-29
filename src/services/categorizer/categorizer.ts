@@ -241,13 +241,103 @@ export function suggestMerchantPattern(description: string): string {
 }
 
 /**
+ * Verifica se a descrição combina com algum padrão bloqueado do aprendizado automático
+ * em memória (ex.: pessoas/contas de múltiplas categorias).
+ */
+export function matchesNoAutoLearn(description: string, noAutoLearnPatterns?: string[]): boolean {
+  if (!noAutoLearnPatterns || noAutoLearnPatterns.length === 0) return false;
+  const normDesc = normalizeText(description);
+  if (!normDesc) return false;
+  return noAutoLearnPatterns.some((pattern) => {
+    const normPat = normalizeText(pattern);
+    return normPat.length > 0 && normDesc.includes(normPat);
+  });
+}
+
+/**
+ * Extrai um rótulo legível para o destinatário/remetente/estabelecimento exibido
+ * em destaque no modal de detalhes da transação.
+ */
+export function extractCounterparty(
+  tx: Pick<Transaction, 'description' | 'type' | 'paymentMethod' | 'source'>,
+): { label: string; name: string } | null {
+  const raw = tx.description.replace(/\s+/g, ' ').trim();
+  if (!raw) return null;
+
+  const stripTrailingDate = (s: string) => s.replace(/\s+\d{2}\/\d{2}(?:\/\d{2,4})?\s*$/, '').trim();
+
+  // Bradesco: DES: <NOME> DD/MM ou REM: <NOME> DD/MM
+  const desMatch = raw.match(/\bDES:\s*(.+)$/i);
+  if (desMatch?.[1]) {
+    const name = stripTrailingDate(desMatch[1]);
+    if (name.length >= 2) return { label: 'Enviado para', name };
+  }
+  const remMatch = raw.match(/\bREM:\s*(.+)$/i);
+  if (remMatch?.[1]) {
+    const name = stripTrailingDate(remMatch[1]);
+    if (name.length >= 2) return { label: 'Recebido de', name };
+  }
+
+  // Pix enviado / recebido (Santander / Bradesco / Legado)
+  const pixSentMatch = raw.match(
+    /^PIX(?:\s+QRC(?:ODE)?\s+DIN)?\s+ENVIADO(?:\s+OUTRA\s+INST)?(?:\s*[-–]?\s*(?:DIF|MESMA)\s*TIT(?:ULAR)?)?\s+(.+)$/i,
+  );
+  if (pixSentMatch?.[1]) {
+    const name = stripTrailingDate(pixSentMatch[1].replace(/^DES:\s*/i, ''));
+    if (name.length >= 2) return { label: 'Enviado para', name };
+  }
+  const pixRecvMatch = raw.match(
+    /^PIX(?:\s+QRC(?:ODE)?\s+DIN)?\s+RECEBIDO(?:\s+OUTRA\s+INST)?(?:\s*[-–]?\s*(?:DIF|MESMA)\s*TIT(?:ULAR)?)?\s+(.+)$/i,
+  );
+  if (pixRecvMatch?.[1]) {
+    const name = stripTrailingDate(pixRecvMatch[1].replace(/^REM:\s*/i, ''));
+    if (name.length >= 2) return { label: 'Recebido de', name };
+  }
+  const pixQrcodeMatch = raw.match(/^PIX\s+QRC(?:ODE)?\s+DIN\s+(?:DES:)?\s*(.+)$/i);
+  if (pixQrcodeMatch?.[1]) {
+    const name = stripTrailingDate(pixQrcodeMatch[1]);
+    if (name.length >= 2) return { label: 'Enviado para', name };
+  }
+
+  // TED / DOC / Transferências
+  const tedSentMatch = raw.match(
+    /^(?:TED\s+ENVIADA|TRANSF\s+VALOR\s+P\/\s+CONTA\s+DIF\s+TITULAR|EMISS[ÃA]O\s+DE\s+DOC(?:\s+E\s+VIA\s+BCE)?)\s+(.+)$/i,
+  );
+  if (tedSentMatch?.[1]) {
+    const name = stripTrailingDate(tedSentMatch[1]);
+    if (name.length >= 2) return { label: 'Destinatário', name };
+  }
+  const tedRecvMatch = raw.match(/^TED\s+RECEBIDA\s+(.+)$/i);
+  if (tedRecvMatch?.[1]) {
+    const name = stripTrailingDate(tedRecvMatch[1]);
+    if (name.length >= 2) return { label: 'Remetente', name };
+  }
+
+  // Cartão / Débito / Estabelecimento
+  const cleaned = stripTrailingDate(
+    raw
+      .replace(/^COMPRA\s+CART[ÃA]O(?:\s+DEB\s+MC|\s+MAESTRO)?\s+\d{2}\/\d{2}\s+/i, '')
+      .replace(/^(?:PAG\*|MP\s*\*|IFD\*|IFD\.|ZIG\*|MEP\*|JIM\s+COM\*|TUNA\s*\*|FROGPAY\*|PAG\.)\s*/i, ''),
+  );
+  const normCleaned = normalizeText(cleaned);
+  if (!cleaned || cleaned.length < 2 || GENERIC_MERCHANT_SIGNATURES.has(normCleaned)) {
+    return null;
+  }
+  return {
+    label: tx.type === 'income' ? 'Origem' : 'Estabelecimento',
+    name: cleaned,
+  };
+}
+
+/**
  * Constrói em tempo de execução (100% privado no navegador) uma memória de
  * `assinatura_do_estabelecimento -> categoria` usando histórico legado (2019–2025)
- * e edições manuais do usuário (peso 3x maior).
+ * e edições manuais do usuário (peso 3x maior), respeitando `noAutoLearnPatterns`.
  */
 export function buildLearnedMerchantMap(
   rawTransactions: RawParsedTransaction[],
   manualOverrides: Record<string, ManualTransactionOverride>,
+  noAutoLearnPatterns?: string[],
 ): Map<string, string> {
   const votes = new Map<string, Map<string, number>>();
 
@@ -263,6 +353,7 @@ export function buildLearnedMerchantMap(
   };
 
   for (const raw of rawTransactions) {
+    if (matchesNoAutoLearn(raw.description, noAutoLearnPatterns)) continue;
     const sig = extractMerchantSignature(raw.description);
     if (!sig) continue;
 
@@ -311,11 +402,13 @@ export function extractLearnableRules(
   rawTransactions: RawParsedTransaction[],
   existingRules: CategoryRule[],
   manualOverrides: Record<string, ManualTransactionOverride>,
+  noAutoLearnPatterns?: string[],
 ): LearnableRuleCandidate[] {
-  const learnedMap = buildLearnedMerchantMap(rawTransactions, manualOverrides);
+  const learnedMap = buildLearnedMerchantMap(rawTransactions, manualOverrides, noAutoLearnPatterns);
   const stats = new Map<string, { category: string; count: number; sample: string }>();
 
   for (const raw of rawTransactions) {
+    if (matchesNoAutoLearn(raw.description, noAutoLearnPatterns)) continue;
     const sig = extractMerchantSignature(raw.description);
     if (!sig) continue;
     const learnedCat = learnedMap.get(sig);
@@ -405,7 +498,8 @@ export function applyCategorization(
   userName?: string,
 ): Transaction[] {
   const accounts = ensureAccountsFromSettings(settings);
-  const learnedMap = buildLearnedMerchantMap(rawTransactions, manualOverrides);
+  const noAutoLearnPatterns = settings.noAutoLearnPatterns ?? [];
+  const learnedMap = buildLearnedMerchantMap(rawTransactions, manualOverrides, noAutoLearnPatterns);
 
   return rawTransactions
     .map<Transaction>((raw) => {
@@ -445,7 +539,7 @@ export function applyCategorization(
         if (matched) {
           category = matched.category;
           categorySource = 'rule';
-        } else {
+        } else if (!matchesNoAutoLearn(raw.description, noAutoLearnPatterns)) {
           const sig = extractMerchantSignature(raw.description);
           const learned = sig ? learnedMap.get(sig) : undefined;
           if (learned) {
@@ -455,6 +549,9 @@ export function applyCategorization(
             category = fallbackCategoryFor(raw);
             categorySource = 'fallback';
           }
+        } else {
+          category = fallbackCategoryFor(raw);
+          categorySource = 'fallback';
         }
       }
 

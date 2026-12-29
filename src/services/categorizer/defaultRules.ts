@@ -151,6 +151,7 @@ export const DEFAULT_CATEGORY_RULES: CategoryRule[] = [
   { id: 'rule-cinemark', pattern: 'cinemark', matchType: 'contains', category: 'Lazer', priority: 86, enabled: true },
   { id: 'rule-milky-moo', pattern: 'milky moo', matchType: 'contains', category: 'Lazer', priority: 80, enabled: true },
   { id: 'rule-sorvete', pattern: 'sorvete', matchType: 'contains', category: 'Lazer', priority: 78, enabled: true },
+  { id: 'rule-caixa-loterias', pattern: 'caixa loterias', matchType: 'contains', category: 'Lazer', priority: 82, enabled: true },
   { id: 'rule-bar', pattern: '\\bbar\\b', matchType: 'regex', category: 'Bar', priority: 72, enabled: true },
   { id: 'rule-pub', pattern: '\\bpub\\b', matchType: 'regex', category: 'Bar', priority: 74, enabled: true },
   { id: 'rule-cervejaria', pattern: 'cervejaria', matchType: 'contains', category: 'Bar', priority: 80, enabled: true },

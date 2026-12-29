@@ -1,11 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BookmarkPlus,
   CheckCircle2,
   Eye,
   EyeOff,
   PiggyBank,
+  RotateCcw,
   Search,
+  X,
 } from 'lucide-react';
 import { MONTHS_SHORT_PT } from '@/config/appConfig';
 import {
@@ -28,7 +31,8 @@ import {
 } from '@/services/categorizer/categorizer';
 import { useFinanceData } from '@/state/FinanceDataContext';
 import { useSettings } from '@/state/SettingsContext';
-import type { Transaction } from '@/types/schemas';
+import type { ManualTransactionOverride, Transaction } from '@/types/schemas';
+import { TransactionDetailModal } from './TransactionDetailModal';
 
 const PAGE_SIZE = 100;
 
@@ -49,18 +53,27 @@ function formatBillingMonthLabel(bm: string): string {
 }
 
 export function AccountTablesTab() {
-  const { settings, resolvedTheme } = useSettings();
+  const { settings, resolvedTheme, addNoAutoLearnPattern, removeNoAutoLearnPattern } = useSettings();
   const {
     transactions,
+    categoryRules,
+    manualOverrides,
     addCategoryRule,
     setTransactionCategory,
     setTransactionIgnored,
+    bulkSetTransactionCategory,
+    bulkSetTransactionIgnored,
+    restoreManualOverridesSnapshot,
     setTransactionInvestmentFlow,
   } = useFinanceData();
 
   const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
   const categoryGroups = useMemo(() => ensureCategoryGroups(settings), [settings]);
   const categoryDefinitions = useMemo(() => ensureCategoryDefinitions(settings), [settings]);
+  const noAutoLearnPatterns = useMemo(
+    () => settings.noAutoLearnPatterns ?? [],
+    [settings.noAutoLearnPatterns],
+  );
 
   const [selectedAccountId, setSelectedAccountId] = useState<string>('all');
   const [search, setSearch] = useState('');
@@ -81,6 +94,27 @@ export function AccountTablesTab() {
   const [onlyInvestments, setOnlyInvestments] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(PAGE_SIZE);
   const [recentRuleTip, setRecentRuleTip] = useState<string | null>(null);
+
+  // Seleção múltipla, edição em lote, desfazer e inspeção detalhada
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const lastSelectedIdxRef = useRef<number | null>(null);
+  const selectAllRef = useRef<HTMLInputElement | null>(null);
+  const [bulkCategory, setBulkCategory] = useState<string>(() => {
+    const firstValid = categoryDefinitions.find((d) => d.name !== 'Sem Categoria')?.name;
+    return firstValid ?? categoryDefinitions[0]?.name ?? 'Outros';
+  });
+  const [undoState, setUndoState] = useState<{
+    message: string;
+    snapshot: Record<string, ManualTransactionOverride | undefined>;
+  } | null>(null);
+  const [inspectedTxId, setInspectedTxId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!categoryDefinitions.some((d) => d.name === bulkCategory) && categoryDefinitions.length > 0) {
+      const fallback = categoryDefinitions.find((d) => d.name !== 'Sem Categoria')?.name ?? categoryDefinitions[0].name;
+      setBulkCategory(fallback);
+    }
+  }, [categoryDefinitions, bulkCategory]);
 
   const investmentFlowCount = useMemo(
     () => transactions.filter((tx) => Boolean(tx.investmentFlow)).length,
@@ -129,13 +163,139 @@ export function AccountTablesTab() {
       if (query) {
         const method = tx.paymentMethod ?? detectPaymentMethod(tx, isCreditCardTx(tx, accounts));
         const hay = normalizeText(
-          `${tx.description} ${tx.category} ${PAYMENT_METHOD_LABELS[method]} ${tx.sourceFileName ?? ''} ${getAccountLabel(accId, accounts)}`,
+          `${tx.description} ${tx.documentNumber ?? ''} ${tx.category} ${PAYMENT_METHOD_LABELS[method]} ${tx.sourceFileName ?? ''} ${getAccountLabel(accId, accounts)}`,
         );
         if (!hay.includes(query)) return false;
       }
       return true;
     });
   }, [transactions, accounts, selectedAccountId, categoryFilter, periodFilter, search, showIgnored, onlyInvestments]);
+
+  const visibleRows = useMemo(() => filtered.slice(0, visibleLimit), [filtered, visibleLimit]);
+
+  // Remove da seleção linhas que saíram dos filtros atuais
+  useEffect(() => {
+    const visibleSet = new Set(filtered.map((tx) => tx.id));
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev;
+      let changed = false;
+      const next = new Set<string>();
+      for (const id of prev) {
+        if (visibleSet.has(id)) next.add(id);
+        else changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [filtered]);
+
+  const selectedVisibleCount = useMemo(
+    () => visibleRows.reduce((acc, tx) => acc + (selectedIds.has(tx.id) ? 1 : 0), 0),
+    [visibleRows, selectedIds],
+  );
+  const allVisibleSelected = visibleRows.length > 0 && selectedVisibleCount === visibleRows.length;
+  const someVisibleSelected = selectedVisibleCount > 0 && !allVisibleSelected;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someVisibleSelected;
+    }
+  }, [someVisibleSelected]);
+
+  const allSelectedIgnored = useMemo(() => {
+    if (selectedIds.size === 0) return false;
+    const txMap = new Map(transactions.map((t) => [t.id, t]));
+    for (const id of selectedIds) {
+      if (!txMap.get(id)?.isIgnored) return false;
+    }
+    return true;
+  }, [selectedIds, transactions]);
+
+  const inspectedTx = useMemo(
+    () => (inspectedTxId ? (transactions.find((t) => t.id === inspectedTxId) ?? null) : null),
+    [inspectedTxId, transactions],
+  );
+
+  const handleToggleSelectAllVisible = () => {
+    if (allVisibleSelected) {
+      setSelectedIds(new Set());
+      lastSelectedIdxRef.current = null;
+    } else {
+      setSelectedIds(new Set(visibleRows.map((tx) => tx.id)));
+      lastSelectedIdxRef.current = visibleRows.length - 1;
+    }
+  };
+
+  const handleToggleRowSelect = (
+    rowIdx: number,
+    txId: string,
+    event: MouseEvent<HTMLInputElement>,
+  ) => {
+    event.stopPropagation();
+    const isShift = event.shiftKey && lastSelectedIdxRef.current !== null;
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (isShift && lastSelectedIdxRef.current !== null) {
+        const start = Math.min(lastSelectedIdxRef.current, rowIdx);
+        const end = Math.max(lastSelectedIdxRef.current, rowIdx);
+        const shouldSelect = !prev.has(txId);
+        for (let i = start; i <= end; i += 1) {
+          const idAt = visibleRows[i]?.id;
+          if (!idAt) continue;
+          if (shouldSelect) next.add(idAt);
+          else next.delete(idAt);
+        }
+      } else if (next.has(txId)) {
+        next.delete(txId);
+      } else {
+        next.add(txId);
+      }
+      return next;
+    });
+    lastSelectedIdxRef.current = rowIdx;
+  };
+
+  const captureOverridesSnapshot = (ids: string[]) => {
+    const snapshot: Record<string, ManualTransactionOverride | undefined> = {};
+    for (const id of ids) {
+      snapshot[id] = manualOverrides[id] ? { ...manualOverrides[id] } : undefined;
+    }
+    return snapshot;
+  };
+
+  const handleApplyBulkCategory = () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0 || !bulkCategory) return;
+    const snapshot = captureOverridesSnapshot(ids);
+    bulkSetTransactionCategory(ids, bulkCategory);
+    setSelectedIds(new Set());
+    lastSelectedIdxRef.current = null;
+    setUndoState({
+      message: `${ids.length} transação(ões) atualizada(s) para "${bulkCategory}".`,
+      snapshot,
+    });
+  };
+
+  const handleApplyBulkIgnored = () => {
+    const ids = Array.from(selectedIds);
+    if (ids.length === 0) return;
+    const nextIgnored = !allSelectedIgnored;
+    const snapshot = captureOverridesSnapshot(ids);
+    bulkSetTransactionIgnored(ids, nextIgnored);
+    setSelectedIds(new Set());
+    lastSelectedIdxRef.current = null;
+    setUndoState({
+      message: nextIgnored
+        ? `${ids.length} transação(ões) marcada(s) como ignorada(s).`
+        : `${ids.length} transação(ões) restaurada(s) nos totais.`,
+      snapshot,
+    });
+  };
+
+  const handleUndoBulk = () => {
+    if (!undoState) return;
+    restoreManualOverridesSnapshot(undoState.snapshot);
+    setUndoState(null);
+  };
 
   const handleQuickCreateRule = (tx: Transaction) => {
     const pattern = suggestMerchantPattern(tx.description);
@@ -287,6 +447,32 @@ export function AccountTablesTab() {
         </div>
       )}
 
+      {undoState && (
+        <div className="tx-undo-banner" role="status">
+          <span>{undoState.message}</span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <button
+              id="data-tx-bulk-undo"
+              type="button"
+              className="glass-button"
+              style={{ padding: '4px 10px', fontSize: '0.76rem' }}
+              onClick={handleUndoBulk}
+            >
+              <RotateCcw size={13} />
+              <span>Desfazer</span>
+            </button>
+            <button
+              type="button"
+              className="glass-icon-btn"
+              aria-label="Fechar aviso"
+              onClick={() => setUndoState(null)}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <div className="empty-state">
           Nenhuma transação encontrada para os filtros selecionados.
@@ -297,6 +483,17 @@ export function AccountTablesTab() {
             <table className="tx-table">
               <thead>
                 <tr>
+                  <th className="tx-check-col">
+                    <input
+                      ref={selectAllRef}
+                      id="data-tx-select-all"
+                      type="checkbox"
+                      className="tx-row-checkbox"
+                      aria-label="Selecionar todas visíveis"
+                      checked={allVisibleSelected}
+                      onChange={handleToggleSelectAllVisible}
+                    />
+                  </th>
                   <th>Data</th>
                   <th>Descrição</th>
                   <th>Categoria</th>
@@ -305,14 +502,41 @@ export function AccountTablesTab() {
                 </tr>
               </thead>
               <tbody>
-                {filtered.slice(0, visibleLimit).map((tx) => {
+                {visibleRows.map((tx, rowIdx) => {
                   const accId = resolveTransactionAccountId(tx, accounts);
                   const isCard = isCreditCardTx(tx, accounts);
                   const method = tx.paymentMethod ?? detectPaymentMethod(tx, isCard);
                   const targetFlow = tx.type === 'expense' ? 'contribution' : 'redemption';
                   const isMarkedFlow = Boolean(tx.investmentFlow);
+                  const isSelected = selectedIds.has(tx.id);
+                  const rowClasses = [
+                    'tx-row-clickable',
+                    tx.isIgnored && !isMarkedFlow ? 'tx-row-ignored' : '',
+                    isSelected ? 'tx-row-selected' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ');
                   return (
-                    <tr key={tx.id} className={tx.isIgnored && !isMarkedFlow ? 'tx-row-ignored' : ''}>
+                    <tr
+                      key={tx.id}
+                      className={rowClasses}
+                      onClick={() => setInspectedTxId(tx.id)}
+                    >
+                      <td
+                        className="tx-check-col"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <input
+                          type="checkbox"
+                          className="tx-row-checkbox"
+                          aria-label={`Selecionar ${tx.description}`}
+                          checked={isSelected}
+                          onChange={() => {
+                            // Manipulação principal via onClick para suportar Shift+clique
+                          }}
+                          onClick={(e) => handleToggleRowSelect(rowIdx, tx.id, e)}
+                        />
+                      </td>
                       <td className="tabular-nums" style={{ whiteSpace: 'nowrap' }}>
                         {formatDatePt(tx.date)}
                       </td>
@@ -365,7 +589,7 @@ export function AccountTablesTab() {
                           {tx.isIgnored && !isMarkedFlow && <span>· Ignorada</span>}
                         </div>
                       </td>
-                      <td>
+                      <td onClick={(e) => e.stopPropagation()}>
                         <div className="tx-cat-cell">
                           <CategorySelect
                             value={tx.category}
@@ -397,7 +621,7 @@ export function AccountTablesTab() {
                         {tx.type === 'income' ? '+' : '-'}
                         {currencyFmt.format(tx.amount)}
                       </td>
-                      <td>
+                      <td onClick={(e) => e.stopPropagation()}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                           {!isCard && (
                             <button
@@ -456,6 +680,82 @@ export function AccountTablesTab() {
           )}
         </>
       )}
+
+      {selectedIds.size > 0 &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="tx-bulk-bar"
+            role="toolbar"
+            aria-label="Ações em lote para transações selecionadas"
+          >
+            <span className="glass-pill glass-pill-balance tabular-nums">
+              {selectedIds.size} selecionada{selectedIds.size === 1 ? '' : 's'}
+            </span>
+
+            <CategorySelect
+              id="data-tx-bulk-category-select"
+              value={bulkCategory}
+              onChange={setBulkCategory}
+              groups={categoryGroups}
+              definitions={categoryDefinitions}
+              theme={resolvedTheme}
+              ariaLabel="Categoria para aplicar em lote"
+              compact
+            />
+
+            <button
+              id="data-tx-bulk-apply-category"
+              type="button"
+              className="glass-button-primary"
+              onClick={handleApplyBulkCategory}
+            >
+              Aplicar categoria
+            </button>
+
+            <button
+              id="data-tx-bulk-toggle-ignore"
+              type="button"
+              className="glass-button"
+              onClick={handleApplyBulkIgnored}
+            >
+              {allSelectedIgnored ? <Eye size={14} /> : <EyeOff size={14} />}
+              <span>{allSelectedIgnored ? 'Restaurar' : 'Ignorar'}</span>
+            </button>
+
+            <button
+              id="data-tx-bulk-clear"
+              type="button"
+              className="glass-icon-btn"
+              aria-label="Limpar seleção"
+              title="Limpar seleção"
+              onClick={() => {
+                setSelectedIds(new Set());
+                lastSelectedIdxRef.current = null;
+              }}
+            >
+              <X size={16} />
+            </button>
+          </div>,
+          document.body,
+        )}
+
+      <TransactionDetailModal
+        transaction={inspectedTx}
+        accounts={accounts}
+        groups={categoryGroups}
+        definitions={categoryDefinitions}
+        rules={categoryRules}
+        noAutoLearnPatterns={noAutoLearnPatterns}
+        theme={resolvedTheme}
+        onClose={() => setInspectedTxId(null)}
+        onChangeCategory={setTransactionCategory}
+        onQuickCreateRule={handleQuickCreateRule}
+        onToggleIgnored={setTransactionIgnored}
+        onToggleInvestmentFlow={setTransactionInvestmentFlow}
+        onAddNoAutoLearn={addNoAutoLearnPattern}
+        onRemoveNoAutoLearn={removeNoAutoLearnPattern}
+      />
     </section>
   );
 }

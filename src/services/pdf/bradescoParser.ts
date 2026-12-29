@@ -79,6 +79,7 @@ export function parseBradescoPages(pages: PdfPageData[]): ParsedPdfResult {
   const rawRows: Array<{
     dateIso: string;
     description: string;
+    documentNumber?: string;
     amount: number;
     type: 'income' | 'expense';
     balanceAfter?: number;
@@ -172,6 +173,16 @@ export function parseBradescoPages(pages: PdfPageData[]): ParsedPdfResult {
         continue;
       }
 
+      const firstAmountX = Math.min(...amountItems.map((a) => a.x));
+      const docTokens = line.items
+        .filter((it) => {
+          if (dateItem && it === dateItem) return false;
+          if (amountItems.includes(it)) return false;
+          return it.x >= globalCols!.doctoStartX - 10 && it.x < firstAmountX - 4;
+        })
+        .map((it) => it.str);
+      const documentNumber = normalizeSpaces(docTokens.join(' ')) || undefined;
+
       const fullDesc = normalizeSpaces([...lastDescBuffer, descPart].filter(Boolean).join(' '));
       lastDescBuffer = [];
 
@@ -227,6 +238,7 @@ export function parseBradescoPages(pages: PdfPageData[]): ParsedPdfResult {
         rawRows.push({
           dateIso: currentDateIso,
           description: fullDesc || 'Lançamento Bradesco',
+          documentNumber,
           amount: round2(amount),
           type,
           balanceAfter: rowBalance,
@@ -249,6 +261,7 @@ export function parseBradescoPages(pages: PdfPageData[]): ParsedPdfResult {
       date: row.dateIso,
       billingMonth,
       description: row.description,
+      documentNumber: row.documentNumber,
       amount: row.amount,
       balanceAfter: row.balanceAfter,
       type: row.type,

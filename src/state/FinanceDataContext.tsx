@@ -148,6 +148,11 @@ interface FinanceDataContextValue {
   deleteCategoryEverywhere: (name: string, replacementCategory?: string) => void;
   setTransactionCategory: (txId: string, category: string) => void;
   setTransactionIgnored: (txId: string, isIgnored: boolean) => void;
+  bulkSetTransactionCategory: (txIds: string[], category: string) => void;
+  bulkSetTransactionIgnored: (txIds: string[], isIgnored: boolean) => void;
+  restoreManualOverridesSnapshot: (
+    snapshot: Record<string, ManualTransactionOverride | undefined>,
+  ) => void;
   setTransactionInvestmentFlow: (txId: string, flow: InvestmentFlowOverride | null) => void;
   setAuditDecision: (txId: string, decision: AuditDecisionKind | null, correctedAmount?: number) => void;
   saveGoal: (
@@ -1262,6 +1267,60 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
     }));
   }, []);
 
+  const bulkSetTransactionCategory = useCallback((txIds: string[], category: string) => {
+    if (txIds.length === 0 || !category.trim()) return;
+    isDirtyRef.current = true;
+    const now = new Date().toISOString();
+    setManualOverrides((prev) => {
+      const next = { ...prev };
+      for (const txId of txIds) {
+        next[txId] = {
+          ...next[txId],
+          category,
+          updatedAt: now,
+        };
+      }
+      return next;
+    });
+  }, []);
+
+  const bulkSetTransactionIgnored = useCallback((txIds: string[], isIgnored: boolean) => {
+    if (txIds.length === 0) return;
+    isDirtyRef.current = true;
+    const now = new Date().toISOString();
+    setManualOverrides((prev) => {
+      const next = { ...prev };
+      for (const txId of txIds) {
+        next[txId] = {
+          ...next[txId],
+          isIgnored,
+          updatedAt: now,
+        };
+      }
+      return next;
+    });
+  }, []);
+
+  const restoreManualOverridesSnapshot = useCallback(
+    (snapshot: Record<string, ManualTransactionOverride | undefined>) => {
+      const entries = Object.entries(snapshot);
+      if (entries.length === 0) return;
+      isDirtyRef.current = true;
+      setManualOverrides((prev) => {
+        const next = { ...prev };
+        for (const [txId, prevEntry] of entries) {
+          if (prevEntry === undefined) {
+            delete next[txId];
+          } else {
+            next[txId] = prevEntry;
+          }
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
   const setTransactionInvestmentFlow = useCallback(
     (txId: string, flow: InvestmentFlowOverride | null) => {
       isDirtyRef.current = true;
@@ -1772,6 +1831,9 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       deleteCategoryEverywhere,
       setTransactionCategory,
       setTransactionIgnored,
+      bulkSetTransactionCategory,
+      bulkSetTransactionIgnored,
+      restoreManualOverridesSnapshot,
       setTransactionInvestmentFlow,
       setAuditDecision,
       saveGoal,
@@ -1823,6 +1885,9 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
       deleteCategoryEverywhere,
       setTransactionCategory,
       setTransactionIgnored,
+      bulkSetTransactionCategory,
+      bulkSetTransactionIgnored,
+      restoreManualOverridesSnapshot,
       setTransactionInvestmentFlow,
       setAuditDecision,
       saveGoal,

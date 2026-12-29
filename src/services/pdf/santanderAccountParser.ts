@@ -87,6 +87,7 @@ export function parseSantanderAccountPages(pages: PdfPageData[]): ParsedPdfResul
   const rawRows: Array<{
     dateIso: string;
     description: string;
+    documentNumber?: string;
     amount: number;
     type: 'income' | 'expense';
     balanceAfter?: number;
@@ -216,10 +217,21 @@ export function parseSantanderAccountPages(pages: PdfPageData[]): ParsedPdfResul
       const type: 'income' | 'expense' = movementVal < 0 ? 'expense' : 'income';
       const amount = round2(Math.abs(movementVal));
 
+      const firstMoneyX = Math.min(...moneyItems.map((m) => m.x));
+      const docTokens = line.items
+        .filter((it) => {
+          if (dateItem && it === dateItem) return false;
+          if (moneyItems.includes(it)) return false;
+          return it.x >= docXMin && it.x < Math.min(amountXMin, firstMoneyX);
+        })
+        .map((it) => it.str);
+      const documentNumber = normalizeSpaces(docTokens.join(' ')) || undefined;
+
       if (amount > 0) {
         rawRows.push({
           dateIso: currentDateIso,
           description: descPart || 'Movimentação Santander',
+          documentNumber,
           amount,
           type,
           balanceAfter: rowBalance,
@@ -246,6 +258,7 @@ export function parseSantanderAccountPages(pages: PdfPageData[]): ParsedPdfResul
       date: row.dateIso,
       billingMonth,
       description: row.description,
+      documentNumber: row.documentNumber,
       amount: row.amount,
       balanceAfter: row.balanceAfter,
       type: row.type,

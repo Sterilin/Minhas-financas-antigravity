@@ -28,6 +28,10 @@
       "description": "Mês de referência da fatura/extrato (YYYY-MM)."
     },
     "description": { "type": "string", "minLength": 1 },
+    "documentNumber": {
+      "type": "string",
+      "description": "Número do documento/comprovante extraído do extrato bancário (v0.13.0)."
+    },
     "amount": { "type": "number", "description": "Valor absoluto em BRL (o sentido vem de `type`).", "minimum": 0 },
     "balanceAfter": { "type": "number" },
     "type": { "type": "string", "enum": ["income", "expense"] },
