@@ -21,6 +21,31 @@ export const RELEASE_CHANGE_LABELS: Record<ReleaseChangeKind, string> = {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.13.0',
+    date: '2026-12-29',
+    title: 'Detalhes da Transação, Edição em Lote e Releitura Automática',
+    summary:
+      'Clique em qualquer lançamento para ver todos os dados da operação, selecione várias linhas para categorizar de uma vez com opção de desfazer e mantenha o cache sempre atualizado ao sincronizar.',
+    changes: [
+      {
+        kind: 'new',
+        text: 'Janela de detalhes ao clicar em qualquer linha da aba Tabelas, destacando destinatário/remetente, descrição completa, número do documento, saldo após lançamento, arquivo de origem, regra aplicada e ações rápidas.',
+      },
+      {
+        kind: 'new',
+        text: 'Seleção múltipla com caixas de seleção, "Selecionar todas visíveis" e Shift + clique para intervalos, acompanhada de barra flutuante para aplicar categoria ou ignorar/restaurar em lote com botão Desfazer.',
+      },
+      {
+        kind: 'new',
+        text: 'Lista "Não aprender automaticamente" em Configurações → Categorias & Regras para impedir que edições manuais em contatos de múltiplas categorias se espalhem para outros lançamentos.',
+      },
+      {
+        kind: 'improved',
+        text: 'Releitura automática dos extratos quando o leitor é atualizado: basta clicar em Sincronizar para atualizar transferências próprias e números de documento sem precisar reprocessar manualmente.',
+      },
+    ],
+  },
+  {
     version: '0.12.0',
     date: '2026-12-29',
     title: 'Histórico de Versões e Interface Mais Limpa',

@@ -1,4 +1,8 @@
-import { DEFAULT_HOME_PLAN_STATE, DEFAULT_PORTFOLIO_STATE } from '@/config/appConfig';
+import {
+  CURRENT_PARSER_VERSION,
+  DEFAULT_HOME_PLAN_STATE,
+  DEFAULT_PORTFOLIO_STATE,
+} from '@/config/appConfig';
 import {
   defaultSourceForAccount,
   ensureAccountsFromSettings,
@@ -356,7 +360,8 @@ export async function syncDriveIncremental(
       !forceReprocess &&
       cached &&
       cached.modifiedTime === item.modifiedTime &&
-      cached.source === item.source
+      cached.source === item.source &&
+      cached.parserVersion === CURRENT_PARSER_VERSION
     ) {
       updatedFiles.push({
         ...cached,
@@ -527,6 +532,7 @@ export function buildCachedFileRecord(
       sourceFileId: meta.fileId,
       sourceFileName: meta.fileName,
     })),
+    parserVersion: origin === 'legacy_sheet' ? undefined : CURRENT_PARSER_VERSION,
     parsedAt: new Date().toISOString(),
   };
 }

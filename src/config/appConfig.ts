@@ -12,7 +12,9 @@ import type {
   UserSettings,
 } from '@/types/schemas';
 
-export const APP_VERSION = '0.12.0';
+export const APP_VERSION = '0.13.0';
+
+export const CURRENT_PARSER_VERSION = 2;
 
 export const SCHEMA_COUNT = 10;
 
@@ -244,6 +246,7 @@ export const DEFAULT_SETTINGS: UserSettings = {
   accounts: DEFAULT_ACCOUNTS.map((acc) => ({ ...acc })),
   fixedCostCategories: [...DEFAULT_FIXED_COST_CATEGORIES],
   ignorePatterns: [...DEFAULT_IGNORE_PATTERNS],
+  noAutoLearnPatterns: [],
   allocationRule: { ...DEFAULT_ALLOCATION_RULE },
   essentialCategories: [...DEFAULT_ESSENTIAL_CATEGORIES],
   investmentContributionPatterns: [...DEFAULT_INVESTMENT_CONTRIBUTION_PATTERNS],

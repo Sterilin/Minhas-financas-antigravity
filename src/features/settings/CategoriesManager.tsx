@@ -70,6 +70,8 @@ export function CategoriesManager() {
     removeEssentialCategory,
     addIgnorePattern,
     removeIgnorePattern,
+    addNoAutoLearnPattern,
+    removeNoAutoLearnPattern,
     addInvestmentContributionPattern,
     removeInvestmentContributionPattern,
     addInvestmentRedemptionPattern,
@@ -132,6 +134,7 @@ export function CategoriesManager() {
 
   // Chips avançados (recolhível)
   const [newIgnore, setNewIgnore] = useState('');
+  const [newNoAutoLearn, setNewNoAutoLearn] = useState('');
   const [newContribPat, setNewContribPat] = useState('');
   const [newRedempPat, setNewRedempPat] = useState('');
 
@@ -150,8 +153,14 @@ export function CategoriesManager() {
   );
 
   const learnableRules = useMemo(
-    () => extractLearnableRules(rawTransactions, categoryRules, manualOverrides),
-    [rawTransactions, categoryRules, manualOverrides],
+    () =>
+      extractLearnableRules(
+        rawTransactions,
+        categoryRules,
+        manualOverrides,
+        settings.noAutoLearnPatterns,
+      ),
+    [rawTransactions, categoryRules, manualOverrides, settings.noAutoLearnPatterns],
   );
 
   const fixedSet = useMemo(
@@ -1415,6 +1424,52 @@ export function CategoriesManager() {
                     className="chip-remove"
                     aria-label={`Remover ${pattern}`}
                     onClick={() => removeIgnorePattern(pattern)}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="settings-field">
+            <span className="settings-label">
+              Não aprender automaticamente (nomes com múltiplas categorias)
+            </span>
+            <form
+              className="chip-form"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newNoAutoLearn.trim()) return;
+                addNoAutoLearnPattern(newNoAutoLearn);
+                setNewNoAutoLearn('');
+              }}
+            >
+              <input
+                id="input-no-auto-learn-pattern"
+                type="text"
+                value={newNoAutoLearn}
+                onChange={(e) => setNewNoAutoLearn(e.target.value)}
+                placeholder="Ex.: nome de pessoa ou gateway genérico"
+                className="glass-input"
+              />
+              <button
+                type="submit"
+                className="glass-button"
+                aria-label="Adicionar bloqueio de aprendizado automático"
+              >
+                <Plus size={15} />
+              </button>
+            </form>
+            <div className="chip-list">
+              {(settings.noAutoLearnPatterns ?? []).map((pattern) => (
+                <span key={pattern} className="chip-item">
+                  {pattern}
+                  <button
+                    type="button"
+                    className="chip-remove"
+                    aria-label={`Remover bloqueio ${pattern}`}
+                    onClick={() => removeNoAutoLearnPattern(pattern)}
                   >
                     <X size={12} />
                   </button>

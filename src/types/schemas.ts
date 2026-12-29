@@ -228,6 +228,7 @@ export interface UserSettings {
   accounts?: FinancialAccount[];
   fixedCostCategories: string[];
   ignorePatterns: string[];
+  noAutoLearnPatterns?: string[];
   allocationRule?: AllocationRuleConfig;
   essentialCategories?: string[];
   investmentContributionPatterns?: string[];
@@ -263,6 +264,7 @@ export interface RawParsedTransaction {
   date: string;
   billingMonth?: string;
   description: string;
+  documentNumber?: string;
   amount: number;
   balanceAfter?: number;
   type: TransactionType;
@@ -287,6 +289,7 @@ export interface Transaction {
   fiscalMonth: number;
   billingMonth?: string;
   description: string;
+  documentNumber?: string;
   amount: number;
   balanceAfter?: number;
   type: TransactionType;
@@ -386,6 +389,7 @@ export interface CachedParsedFile {
   closingBalance?: number;
   checksum: PdfChecksumResult;
   transactions: RawParsedTransaction[];
+  parserVersion?: number;
   parsedAt: string;
 }
 

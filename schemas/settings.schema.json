@@ -60,6 +60,11 @@
       "type": "array",
       "items": { "type": "string", "minLength": 1 }
     },
+    "noAutoLearnPatterns": {
+      "type": "array",
+      "description": "Palavras-chave/nomes bloqueados do aprendizado automático em memória para evitar contaminação entre categorias diferentes (v0.13.0).",
+      "items": { "type": "string", "minLength": 1 }
+    },
     "accounts": {
       "type": "array",
       "description": "Cadastro extensível de contas bancárias, investimentos e cartões de crédito (v0.7.0).",

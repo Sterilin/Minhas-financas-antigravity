@@ -66,6 +66,8 @@ interface SettingsContextValue {
   removeFixedCostCategory: (category: string) => void;
   addIgnorePattern: (pattern: string) => void;
   removeIgnorePattern: (pattern: string) => void;
+  addNoAutoLearnPattern: (pattern: string) => void;
+  removeNoAutoLearnPattern: (pattern: string) => void;
   setAllocationRule: (rule: AllocationRuleConfig) => void;
   addEssentialCategory: (category: string) => void;
   removeEssentialCategory: (category: string) => void;
@@ -145,6 +147,9 @@ function sanitizeSettings(raw: Partial<UserSettings>): UserSettings {
     ignorePatterns: Array.isArray(raw.ignorePatterns)
       ? raw.ignorePatterns
       : [...DEFAULT_SETTINGS.ignorePatterns],
+    noAutoLearnPatterns: Array.isArray(raw.noAutoLearnPatterns)
+      ? raw.noAutoLearnPatterns.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+      : [],
     allocationRule,
     essentialCategories: Array.isArray(raw.essentialCategories)
       ? raw.essentialCategories
@@ -393,6 +398,26 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     setSettings((prev) => ({
       ...prev,
       ignorePatterns: prev.ignorePatterns.filter((item) => item !== pattern),
+    }));
+  }, []);
+
+  const addNoAutoLearnPattern = useCallback((pattern: string) => {
+    const clean = pattern.trim().toLowerCase();
+    if (!clean) return;
+    setSettings((prev) => {
+      const current = prev.noAutoLearnPatterns ?? [];
+      if (current.some((item) => item.trim().toLowerCase() === clean)) return prev;
+      return { ...prev, noAutoLearnPatterns: [...current, clean] };
+    });
+  }, []);
+
+  const removeNoAutoLearnPattern = useCallback((pattern: string) => {
+    const target = pattern.trim().toLowerCase();
+    setSettings((prev) => ({
+      ...prev,
+      noAutoLearnPatterns: (prev.noAutoLearnPatterns ?? []).filter(
+        (item) => item.trim().toLowerCase() !== target,
+      ),
     }));
   }, []);
 
@@ -645,6 +670,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       removeFixedCostCategory,
       addIgnorePattern,
       removeIgnorePattern,
+      addNoAutoLearnPattern,
+      removeNoAutoLearnPattern,
       setAllocationRule,
       addEssentialCategory,
       removeEssentialCategory,
@@ -686,6 +713,8 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
       removeFixedCostCategory,
       addIgnorePattern,
       removeIgnorePattern,
+      addNoAutoLearnPattern,
+      removeNoAutoLearnPattern,
       setAllocationRule,
       addEssentialCategory,
       removeEssentialCategory,

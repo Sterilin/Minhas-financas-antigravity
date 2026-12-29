@@ -21,10 +21,10 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.12.0`) e lista de checkpoints (10 schemas) | `0.12.0` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.13.0`) e lista de checkpoints (10 schemas) | `0.13.0` |
 | `schemas/account.schema.json` | Conta corrente, investimento ou cartão de crédito extensível (`cardLast4` estrito, sem dados sensíveis) | `0.7.0` |
-| `schemas/transaction.schema.json` | Transação normalizada (`accountId`, `investmentFlow`, `paymentMethod`, `categorySource: learned`, origens `pdf`/`legacy_sheet`/`ofx`/`csv`) | `0.11.0` |
-| `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `paretoScope: all`, `accounts`, `categoryGroups`, `categoryDefinitions`, `allocationRule`, `runwayTargetMonths`) | `0.11.0` |
+| `schemas/transaction.schema.json` | Transação normalizada (`accountId`, `documentNumber`, `investmentFlow`, `paymentMethod`, `categorySource: learned`, origens `pdf`/`legacy_sheet`/`ofx`/`csv`) | `0.13.0` |
+| `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `paretoScope: all`, `accounts`, `categoryGroups`, `categoryDefinitions`, `noAutoLearnPatterns`, `allocationRule`, `runwayTargetMonths`) | `0.13.0` |
 | `schemas/category-rule.schema.json` | Regra de categorização automática por palavra-chave | `0.1.0` |
 | `schemas/goal.schema.json` | Objetivo financeiro, fotos privadas no Drive, `allocationMode` (`manual`/`account`/`runway_surplus`/`portfolio_bucket`) e `linkedBucket` | `0.9.0` |
 | `schemas/portfolio.schema.json` | Carteira diversificada privada (ativos, 7 classes, 3 baldes, liquidez, alvos, snapshots mensais e benchmarks BCB) | `0.9.0` |
@@ -117,7 +117,8 @@
 | `src/features/goals/SimulatorsPanel.tsx` | `SimulatorsPanel` | Simulador de Viagem + Calculadora FIRE (pré-preenchida com total da Carteira) com criação direta de meta |
 | `src/features/goals/GoalsPage.tsx` / `.css` | `GoalsPage` | **Patrimônio & Metas**: Runway (`Caixa + D+0`), 4 abas (`Objetivos`, `Carteira`, `Casa Própria`, `Simuladores`) |
 | `src/features/data/FiscalXrayTab.tsx` | `FiscalXrayTab` | Aba Raio-X Fiscal (+ KPI de Poupança Privada separado de ignorados) |
-| `src/features/data/AccountTablesTab.tsx` | `AccountTablesTab` | Aba Tabelas dinâmicas (+ filtro e marcação inline de Aporte/Resgate) |
+| `src/features/data/AccountTablesTab.tsx` | `AccountTablesTab` | Aba Tabelas dinâmicas (seleção múltipla, Shift+clique, edição em lote com Desfazer e modal de detalhes) |
+| `src/features/data/TransactionDetailModal.tsx` / `.css` | `TransactionDetailModal` | Modal Apple Liquid Glass (portal `document.body`) com destinatário, descrição bruta, `documentNumber`, regra e ações rápidas |
 | `src/features/data/BackupTab.tsx` | `BackupTab` | Aba Backup JSON seguro (exportar/importar com contagem de Carteira e Casa Própria) |
 | `src/features/data/DataPage.tsx` / `.css` | `DataPage` | Página Dados & Auditoria com 4 abas (`Raio-X`, `Tabelas`, `Auditoria`, `Backup JSON`) |
 | `src/features/upload/UploadAndSyncPage.tsx` / `.css` | `UploadAndSyncPage` | Sync Drive multi-contas, dropzone PDF/OFX/CSV, Regras e Arquivos no Drive |
@@ -148,6 +149,7 @@
 | `src/test/homePlan.test.ts` | Testa 4 fases em cascata, INCC/IPCA, SAC/PRICE + TR/seguros + amortização, Regra 30%, 3 estratégias, `mergeHomePlanStates` e Backup JSON |
 | `src/test/categoriesAndMethods.test.ts` | Testa unicidade das 27 cores Claro/Escuro, sugestão HSL (incl. `lavender`), `paymentMethod`, fallback `Sem Categoria`, aprendizado privado, modo `Por Grupo` e Backup JSON |
 | `src/test/categorySelect.test.tsx` | Testa `buildCategorySelectSections` (ordem, cores Claro/Escuro, sem fantasmas, busca sem acentos) e UI/Portal do `CategorySelect` |
+| `src/test/txDetailsAndBulkEdit.test.tsx` | Testa `documentNumber`, `parserVersion`, `extractCounterparty`, `noAutoLearnPatterns`, `TransactionDetailModal` e edição em lote com `Shift+clique`/`Desfazer` |
 | `src/test/versionHistoryAndHelp.test.tsx` | Testa `VersionHistoryModal`, `HelpTip`, bloco Sobre em `SettingsPage` e limpeza do `LoginGate` |
 | `src/test/categorizer.test.ts` | Testa regras, prioridade, overrides manuais e detecção dinâmica do titular |
 | `src/test/driveAndSync.test.ts` | Testa listagem `mimeType='application/pdf'` e merge por `updatedAt` |

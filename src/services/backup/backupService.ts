@@ -314,6 +314,11 @@ function sanitizeSafeSettings(raw: unknown): SafeBackupSettings {
     ignorePatterns: Array.isArray(s.ignorePatterns)
       ? s.ignorePatterns.filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
       : [...DEFAULT_SETTINGS.ignorePatterns],
+    noAutoLearnPatterns: Array.isArray(s.noAutoLearnPatterns)
+      ? s.noAutoLearnPatterns
+          .filter((p): p is string => typeof p === 'string' && p.trim().length > 0)
+          .map((p) => p.trim())
+      : [],
     allocationRule:
       s.allocationRule &&
       typeof s.allocationRule.essentialsPct === 'number' &&
@@ -823,6 +828,10 @@ export function applyBackupToState(
     ...current.settings.ignorePatterns,
     ...incoming.settings.ignorePatterns,
   ]);
+  const noAutoLearnSet = new Set([
+    ...(current.settings.noAutoLearnPatterns ?? []),
+    ...(incoming.settings.noAutoLearnPatterns ?? []),
+  ]);
   const essentialSet = new Set([
     ...(current.settings.essentialCategories ?? []),
     ...(incoming.settings.essentialCategories ?? []),
@@ -865,6 +874,7 @@ export function applyBackupToState(
       driveFolders: syncLegacyDriveFolders(mergedAccounts, current.settings.driveFolders),
       fixedCostCategories: Array.from(fixedSet),
       ignorePatterns: Array.from(ignoreSet),
+      noAutoLearnPatterns: Array.from(noAutoLearnSet),
       allocationRule: incoming.settings.allocationRule ?? current.settings.allocationRule,
       essentialCategories: Array.from(essentialSet),
       investmentContributionPatterns: Array.from(contribSet),
