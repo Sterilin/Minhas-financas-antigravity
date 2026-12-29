@@ -3,6 +3,20 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.11.1] - 2026-12-29
+
+### Adicionado
+- **Seletor de Categorias Agrupado com Cores (`CategorySelect`):**
+  - Novo componente reutilizável Apple Liquid Glass (Claro e Escuro `#090a0d`) renderizado em *Portal* (`document.body`) para nunca ficar cortado em tabelas com rolagem horizontal.
+  - Botão fechado compacto com bolinha de cor exata + nome da categoria; menu aberto com **busca rápida sem acentos** (por categoria ou grupo), cabeçalho colorido para cada Grupo, bolinha de cor exata ao lado de cada categoria e bloco **"Outros / Sem Grupo"** no final.
+  - Navegação completa por teclado (`↑`/`↓`/`Enter`/`Esc`) e suporte a `allOption` nos filtros.
+  - Aplicado em **3 locais**: seleção manual em cada linha e filtro superior de **Dados → Tabelas** (`AccountTablesTab.tsx`) e seletor de categoria substituta ao excluir uma categoria em **Configurações → Categorias & Regras** (`CategoriesManager.tsx`).
+- **Skill Reutilizável `auto-categorize-rules` (`.agents/skills/auto-categorize-rules/SKILL.md`):**
+  - Documenta o protocolo recorrente e 100% privado (zero dados pessoais no repositório) para ler categorias/regras/edições no Drive, reconciliar o dicionário genérico brasileiro e propor preenchimentos de `"Sem Categoria"` com aprovação obrigatória antes de atualizar `minhas-financas-sync.json`.
+
+### Corrigido
+- **Categorias padrão fantasmas no seletor manual:** removida a injeção fixa de `KNOWN_CATEGORIES` em `AccountTablesTab.tsx` — categorias renomeadas ou removidas (como `Educação` após renomeada para `Curso`) não reaparecem mais no seletor manual. O filtro superior inclui categorias antigas apenas se ainda existirem em alguma transação.
+
 ## [0.11.0] - 2026-12-28
 
 ### Adicionado
