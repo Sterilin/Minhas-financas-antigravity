@@ -7,7 +7,7 @@
   "required": ["project", "appVersion", "schemaVersion", "updatedAt", "schemas", "checkpoints"],
   "properties": {
     "project": { "type": "string", "const": "minhas-financas-pro" },
-    "appVersion": { "type": "string", "const": "0.13.0" },
+    "appVersion": { "type": "string", "const": "0.13.1" },
     "schemaVersion": { "type": "string", "const": "1.0.0" },
     "updatedAt": { "type": "string", "format": "date" },
     "schemas": {
@@ -149,6 +149,12 @@
           "tag": "v0.13.0",
           "date": "2026-12-29",
           "summary": "Modal de detalhes da transação (destinatário destacado, descrição bruta, nº do documento, saldo após, arquivo e regra aplicada), seleção múltipla com Shift+clique e barra flutuante de edição em lote com Desfazer, lista privada Não aprender automaticamente e releitura automática do cache via parserVersion."
+        },
+        {
+          "version": "0.13.1",
+          "tag": "v0.13.1",
+          "date": "2026-12-30",
+          "summary": "Lições das revisões manuais: bloqueio contra regras Sem Categoria, limpeza completa de prefixos/datas/horários/CNPJs em extractMerchantSignature, blindagem de intermediários e saques, aprendizado restrito a despesas, suporte a nomes do meio omitidos em matchesOwnNameTransfer, botão Sempre ignorar este padrão no modal e 10 novas regras genéricas brasileiras."
         }
       ]
     }

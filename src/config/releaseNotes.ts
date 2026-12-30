@@ -21,6 +21,35 @@ export const RELEASE_CHANGE_LABELS: Record<ReleaseChangeKind, string> = {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.13.1',
+    date: '2026-12-30',
+    title: 'Categorização Mais Precisa e Proteção contra Erros de Regra',
+    summary:
+      'Aplicamos as lições das suas revisões manuais para limpar assinaturas de estabelecimentos, evitar que intermediários e saques contaminem futuros lançamentos e proteger a criação de regras.',
+    changes: [
+      {
+        kind: 'fixed',
+        text: 'Bloqueio definitivo contra a criação ou aplicação de regras apontando para "Sem Categoria", tanto ao memorizar rapidamente pela tabela quanto na janela de detalhes.',
+      },
+      {
+        kind: 'improved',
+        text: 'Leitura mais inteligente de nomes em Pix, TED, débito e cartões, além do reconhecimento de transferências próprias mesmo quando um nome do meio não aparece no perfil Google.',
+      },
+      {
+        kind: 'improved',
+        text: 'Aprendizado automático agora vale apenas para despesas e ignora intermediários genéricos e saques em espécie, evitando classificações erradas em compras futuras.',
+      },
+      {
+        kind: 'new',
+        text: 'Botão "Sempre ignorar este padrão" na janela de detalhes para lançamentos já ignorados, facilitando manter futuras transferências repetidas fora dos totais.',
+      },
+      {
+        kind: 'improved',
+        text: 'Ampliação do dicionário genérico brasileiro com rendimentos bancários, transporte por aplicativo, pedágios, companhias aéreas e bilheterias.',
+      },
+    ],
+  },
+  {
     version: '0.13.0',
     date: '2026-12-29',
     title: 'Detalhes da Transação, Edição em Lote e Releitura Automática',

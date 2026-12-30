@@ -58,13 +58,48 @@ const GENERIC_MERCHANT_SIGNATURES = new Set<string>([
   'estorno',
   'saldo',
   'tarifa',
+  'saque',
+  'saque terminal',
+  'saque terminal inter ag',
+  'saque banco 24hs',
+  'saque 24hs',
+  'pix marketplace',
 ]);
+
+/**
+ * Intermediários de pagamento, gateways genéricos e saques em espécie cujas
+ * descrições podem representar categorias completamente diferentes a cada uso.
+ * Nunca devem propagar aprendizado automático em memória.
+ */
+export const GENERIC_NON_LEARNABLE_PATTERNS: readonly string[] = [
+  'pix marketplace',
+  'pagseguro tecnologia',
+  'pagar me instituicao',
+  'pagarme',
+  'pay2all',
+  'pagaleve',
+  'okto pagamentos',
+  'okto tech',
+  'lla gateway',
+  'saque terminal',
+  'saque banco',
+];
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 export function normalizeText(input: string): string {
   return stripDiacritics(input)
     .toLowerCase()
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+export function matchesGenericNonLearnable(description: string): boolean {
+  const normDesc = normalizeText(description);
+  if (!normDesc) return false;
+  return GENERIC_NON_LEARNABLE_PATTERNS.some((pattern) => normDesc.includes(pattern));
 }
 
 /**
@@ -116,14 +151,23 @@ export function matchesOwnNameTransfer(description: string, userName?: string): 
 
   if (normDesc.includes(normUser)) return true;
 
-  // Fallback para nomes truncados nos extratos (ex.: primeiro + último ou primeiro + segundo)
+  // Fallback para nomes truncados nos extratos (ex.: primeiro + último, primeiro + segundo ou nome do meio omitido no perfil Google)
   const first = tokens[0];
   const second = tokens[1];
   const last = tokens[tokens.length - 1];
-  return (
+  if (
     normDesc.includes(`${first} ${last}`) ||
     (tokens.length >= 3 && normDesc.includes(`${first} ${second}`))
-  );
+  ) {
+    return true;
+  }
+  if (first !== last) {
+    const middleGapRe = new RegExp(
+      `\\b${escapeRegExp(first)}\\b(?:\\s+[a-z]{2,}){1,2}\\s+\\b${escapeRegExp(last)}\\b`,
+    );
+    if (middleGapRe.test(normDesc)) return true;
+  }
+  return false;
 }
 
 /**
@@ -184,7 +228,12 @@ export function doesRuleMatch(description: string, rule: CategoryRule): boolean 
 
 export function findMatchingRule(description: string, rules: CategoryRule[]): CategoryRule | null {
   const sorted = [...rules]
-    .filter((r) => r.enabled)
+    .filter(
+      (r) =>
+        r.enabled &&
+        r.category.trim().length > 0 &&
+        normalizeText(r.category) !== 'sem categoria',
+    )
     .sort((a, b) => b.priority - a.priority);
 
   for (const rule of sorted) {
@@ -204,26 +253,37 @@ export function fallbackCategoryFor(raw: RawParsedTransaction): string {
 
 /**
  * Extrai assinatura normalizada do estabelecimento removendo prefixos de banco/adquirente,
- * parcelas, datas e números longos. Usada tanto no aprendizado privado quanto em sugestões de regra.
+ * parcelas, datas, horários, CNPJs e números longos. Usada tanto no aprendizado privado
+ * quanto em sugestões de regra.
  */
 export function extractMerchantSignature(description: string): string {
-  let cleaned = normalizeText(description);
+  let cleaned = normalizeText(description)
+    .replace(/\b\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}\b/g, ' ')
+    .replace(/\b\d{2}:\d{2}(?::\d{2})?\b/g, ' ')
+    .trim();
 
-  // Remove prefixos repetitivos de bancos/adquirentes (até 2 passes)
+  // Remove prefixos repetitivos de bancos/Pix/TED/adquirentes e datas intermediárias (até 6 passes)
   const prefixRe =
-    /^(pix enviado|pix recebido|pix qrc|pix qr|pix des:?|compra cartao deb|compra no debito|compra cartao|ted enviada|ted recebida|doc enviado|pag\*|mp \*|ec \*|dp\*|mercpago\*|ifd\*|dl\*|pg \*|sumup \*|stone\*|cielo\*|rede\*|getnet\*|ebn\*|paypal \*|parcela \d+\/\d+)\s*/i;
-  for (let i = 0; i < 2; i += 1) {
-    cleaned = cleaned.replace(prefixRe, '');
+    /^(transfe\.?\s*pix|pix\s+qrcode\s+(?:din|est)|pix\s+qrc\s+(?:din|est)|pix\s+qrc|pix\s+qr|pix\s+enviado|pix\s+recebido|pix\s+devolvido|outra\s+inst[\s-]+dif\s+tit(?:ular)?|outra\s+inst[\s-]+mesma\s+tit(?:ular)?|[-–]\s*dif\s+tit(?:ular)?|dif\s+tit(?:ular)?|mesma\s+tit(?:ular)?|pix\s+des:?|des:?|rem:?|compra\s+cartao\s+deb(?:\s+mc)?|compra\s+cartao\s+maestro|compra\s+no\s+debito|compra\s+cartao|transf\s+valor\s+p\/\s*conta\s+dif\s+titular(?:\s+para:?)?|ted\s+diferente\s+titularidade(?:\s+cip)?|ted\s+mesma\s+titularidade(?:\s+str)?|ted\s+enviada|ted\s+recebida|doc\s+enviado|pag\*|pag\.|mp\s*\*|ec\s*\*|dp\*|mercpago\*|ifd\*|ifd\.|dl\*|pg\s*\*|sumup\s*\*|stone\*|cielo\*|rede\*|getnet\*|ebn\*|paypal\s*\*|zig\*|jim\s+com\*|tuna\s*\*|frogpay\*|mep\*|parcela\s+\d+\/\d+|\d{2}\/\d{2}(?:\/\d{2,4})?)\s*/i;
+  for (let i = 0; i < 6; i += 1) {
+    const next = cleaned.replace(prefixRe, '');
+    if (next === cleaned) break;
+    cleaned = next;
   }
 
   cleaned = cleaned
-    .replace(/\b\d{2}\/\d{2}\b/g, ' ')
+    .replace(/\b\d{2}\/\d{2}(?:\/\d{2,4})?\b/g, ' ')
     .replace(/\b\d{4,}\b/g, ' ')
+    .replace(/^[^a-z0-9]+/g, '')
     .replace(/[^a-z0-9\s*.-]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 
-  if (cleaned.length < 4 || GENERIC_MERCHANT_SIGNATURES.has(cleaned)) {
+  if (
+    cleaned.length < 4 ||
+    GENERIC_MERCHANT_SIGNATURES.has(cleaned) ||
+    /^[\d\s.:/-]+$/.test(cleaned)
+  ) {
     return '';
   }
 
@@ -293,7 +353,9 @@ export function extractCounterparty(
     const name = stripTrailingDate(pixRecvMatch[1].replace(/^REM:\s*/i, ''));
     if (name.length >= 2) return { label: 'Recebido de', name };
   }
-  const pixQrcodeMatch = raw.match(/^PIX\s+QRC(?:ODE)?\s+DIN\s+(?:DES:)?\s*(.+)$/i);
+  const pixQrcodeMatch = raw.match(
+    /^(?:PIX\s+QRC(?:ODE)?\s+(?:DIN|EST)|TRANSFE\.?\s+PIX)\s+(?:DES:)?\s*(.+)$/i,
+  );
   if (pixQrcodeMatch?.[1]) {
     const name = stripTrailingDate(pixQrcodeMatch[1]);
     if (name.length >= 2) return { label: 'Enviado para', name };
@@ -301,7 +363,7 @@ export function extractCounterparty(
 
   // TED / DOC / Transferências
   const tedSentMatch = raw.match(
-    /^(?:TED\s+ENVIADA|TRANSF\s+VALOR\s+P\/\s+CONTA\s+DIF\s+TITULAR|EMISS[ÃA]O\s+DE\s+DOC(?:\s+E\s+VIA\s+BCE)?)\s+(.+)$/i,
+    /^(?:TED\s+ENVIADA|TRANSF\s+VALOR\s+P\/\s*CONTA\s+DIF\s+TITULAR|EMISS[ÃA]O\s+DE\s+DOC(?:\s+E\s+VIA\s+BCE)?)\s+(.+)$/i,
   );
   if (tedSentMatch?.[1]) {
     const name = stripTrailingDate(tedSentMatch[1]);
@@ -353,7 +415,9 @@ export function buildLearnedMerchantMap(
   };
 
   for (const raw of rawTransactions) {
+    if (raw.type !== 'expense') continue;
     if (matchesNoAutoLearn(raw.description, noAutoLearnPatterns)) continue;
+    if (matchesGenericNonLearnable(raw.description)) continue;
     const sig = extractMerchantSignature(raw.description);
     if (!sig) continue;
 
@@ -408,7 +472,9 @@ export function extractLearnableRules(
   const stats = new Map<string, { category: string; count: number; sample: string }>();
 
   for (const raw of rawTransactions) {
+    if (raw.type !== 'expense') continue;
     if (matchesNoAutoLearn(raw.description, noAutoLearnPatterns)) continue;
+    if (matchesGenericNonLearnable(raw.description)) continue;
     const sig = extractMerchantSignature(raw.description);
     if (!sig) continue;
     const learnedCat = learnedMap.get(sig);
@@ -539,7 +605,11 @@ export function applyCategorization(
         if (matched) {
           category = matched.category;
           categorySource = 'rule';
-        } else if (!matchesNoAutoLearn(raw.description, noAutoLearnPatterns)) {
+        } else if (
+          raw.type === 'expense' &&
+          !matchesNoAutoLearn(raw.description, noAutoLearnPatterns) &&
+          !matchesGenericNonLearnable(raw.description)
+        ) {
           const sig = extractMerchantSignature(raw.description);
           const learned = sig ? learnedMap.get(sig) : undefined;
           if (learned) {
