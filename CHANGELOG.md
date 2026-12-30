@@ -3,6 +3,12 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.13.2] - 2026-12-30
+
+### Corrigido & Melhorado
+- **Privacidade na tela de login (`LoginGate.tsx` / `.css`):** o rodapé deixa de expor `Conta autorizada` e o endereço de e-mail autorizado na tela pública, exibindo apenas **`Versão`** e **`v0.13.2`**. A trava de acesso exclusiva continua funcionando integralmente na autenticação.
+- **Testes automatizados (`auth.test.tsx`, `versionHistoryAndHelp.test.tsx`):** atualizados para exigir a exibição de `Versão` + `v0.13.2` no rodapé e impedir regressão de exposição do e-mail autorizado na tela de login.
+
 ## [0.13.1] - 2026-12-30
 
 ### Corrigido

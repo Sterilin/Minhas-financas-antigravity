@@ -21,7 +21,7 @@
 
 | Arquivo | Define | Versão atual |
 | :--- | :--- | :--- |
-| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.13.1`) e lista de checkpoints (10 schemas) | `0.13.1` |
+| `schemas/manifest.schema.json` | Manifesto mestre, versão atual (`0.13.2`) e lista de checkpoints (10 schemas) | `0.13.2` |
 | `schemas/account.schema.json` | Conta corrente, investimento ou cartão de crédito extensível (`cardLast4` estrito, sem dados sensíveis) | `0.7.0` |
 | `schemas/transaction.schema.json` | Transação normalizada (`accountId`, `documentNumber`, `investmentFlow`, `paymentMethod`, `categorySource: learned`, origens `pdf`/`legacy_sheet`/`ofx`/`csv`) | `0.13.0` |
 | `schemas/settings.schema.json` | Preferências (tema, Liquid Glass, fiscal, `paretoScope: all`, `accounts`, `categoryGroups`, `categoryDefinitions`, `noAutoLearnPatterns`, `allocationRule`, `runwayTargetMonths`) | `0.13.0` |
@@ -42,7 +42,7 @@
 | `src/types/schemas.ts` | `UserSettings`, `Transaction`, `CategoryRule`, `CachedParsedFile`, `SyncStateFile`, `FinancialGoal`, `PortfolioState`, `HomePlanState`, `HomeScenario`, `ModuleId`, `DataOrigin` | Contratos TypeScript espelhando `schemas/*.schema.json` |
 | `src/config/appConfig.ts` | `APP_VERSION`, `SCHEMA_COUNT`, `MAX_HOME_SCENARIOS`, `DEFAULT_SETTINGS`, `DEFAULT_ACCOUNTS`, `DEFAULT_PORTFOLIO_STATE`, `DEFAULT_HOME_PLAN_STATE`, `ACCOUNTS_SUBFOLDER_NAME`, `GOAL_IMAGES_SUBFOLDER_NAME` | Configuração central (zero nomes pessoais fixos) |
 | `src/config/moduleRegistry.ts` | `MODULE_REGISTRY`, `ROADMAP_MILESTONES`, `getModuleDefinition` | Fonte única das 8 telas, versões planejadas e checklists |
-| `src/config/releaseNotes.ts` | `RELEASE_NOTES`, `RELEASE_CHANGE_LABELS`, `ReleaseNoteEntry` | Histórico voltado ao usuário final (`v0.1.0` → `v0.13.1`) sem jargões técnicos |
+| `src/config/releaseNotes.ts` | `RELEASE_NOTES`, `RELEASE_CHANGE_LABELS`, `ReleaseNoteEntry` | Histórico voltado ao usuário final (`v0.1.0` → `v0.13.2`) sem jargões técnicos |
 | `src/styles/reset.css` | — | Reset acessível, `tabular-nums`, foco visível, `reduced-motion` |
 | `src/styles/tokens.css` | CSS Custom Properties | Temas Claro (branco) / Escuro (preto Antigravity), tokens Liquid Glass e cores financeiras |
 | `src/styles/glass.css` | `.glass-surface`, `.glass-card`, `.glass-dock`, `.glass-pill`, `.glass-button`, `.glass-input` | Primitivos visuais Apple Liquid Glass |

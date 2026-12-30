@@ -1,5 +1,5 @@
 import { AlertTriangle, Info, Moon, Sun, Wallet } from 'lucide-react';
-import { IS_DEV_PREVIEW_ALLOWED } from '@/config/appConfig';
+import { APP_VERSION, IS_DEV_PREVIEW_ALLOWED } from '@/config/appConfig';
 import { useAuth } from '@/state/AuthContext';
 import { useSettings } from '@/state/SettingsContext';
 import './LoginGate.css';
@@ -8,7 +8,6 @@ export function LoginGate() {
   const {
     status,
     isConfigured,
-    allowedEmail,
     errorMessage,
     signInWithGoogle,
     enterDevPreview,
@@ -85,8 +84,8 @@ export function LoginGate() {
         </div>
 
         <footer className="login-footer">
-          <span>Conta autorizada</span>
-          <span className="login-email-chip">{allowedEmail}</span>
+          <span>Versão</span>
+          <span className="login-version-chip">v{APP_VERSION}</span>
         </footer>
       </main>
     </div>

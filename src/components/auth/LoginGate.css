@@ -117,7 +117,7 @@
   border-top: 1px solid var(--divider-color);
 }
 
-.login-email-chip {
+.login-version-chip {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.72rem;
   color: var(--text-secondary);
@@ -142,7 +142,7 @@ html[data-theme='dark'] .login-footer {
   color: #9ba4b5;
 }
 
-html[data-theme='dark'] .login-email-chip {
+html[data-theme='dark'] .login-version-chip {
   color: #dbe2ee;
 }
 
