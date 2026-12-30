@@ -95,8 +95,8 @@ describe('SettingsPage — Bloco Sobre', () => {
   });
 });
 
-describe('LoginGate — Copy limpa', () => {
-  it('não exibe marcação de versão, repositório ou nome de variável de ambiente', () => {
+describe('LoginGate — Copy limpa e privacidade', () => {
+  it('exibe a versão no rodapé sem expor e-mail autorizado, repositório ou variável de ambiente', () => {
     const { container } = render(
       <SettingsProvider>
         <AuthProvider>
@@ -106,7 +106,10 @@ describe('LoginGate — Copy limpa', () => {
     );
 
     const text = container.textContent ?? '';
-    expect(text).not.toMatch(/v0\.\d+/i);
+    expect(text).toContain('Versão');
+    expect(text).toContain(`v${APP_VERSION}`);
+    expect(text).not.toMatch(/Conta autorizada/i);
+    expect(text).not.toContain('@');
     expect(text).not.toMatch(/repositório/i);
     expect(text).not.toContain('VITE_GOOGLE_CLIENT_ID');
     expect(text).not.toContain('docs/GOOGLE_OAUTH_SETUP.md');

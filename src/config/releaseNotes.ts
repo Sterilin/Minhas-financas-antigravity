@@ -21,6 +21,23 @@ export const RELEASE_CHANGE_LABELS: Record<ReleaseChangeKind, string> = {
 
 export const RELEASE_NOTES: ReleaseNoteEntry[] = [
   {
+    version: '0.13.2',
+    date: '2026-12-30',
+    title: 'Mais Privacidade na Tela de Login',
+    summary:
+      'O rodapé da tela de acesso agora exibe apenas a versão atual do aplicativo, sem expor o e-mail da conta autorizada.',
+    changes: [
+      {
+        kind: 'improved',
+        text: 'Substituído o item Conta autorizada (e o endereço de e-mail) por Versão e o número atual na tela de login.',
+      },
+      {
+        kind: 'improved',
+        text: 'A proteção de acesso por conta Google autorizada continua ativa normalmente nos bastidores.',
+      },
+    ],
+  },
+  {
     version: '0.13.1',
     date: '2026-12-30',
     title: 'Categorização Mais Precisa e Proteção contra Erros de Regra',

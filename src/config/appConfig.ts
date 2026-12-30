@@ -12,7 +12,7 @@ import type {
   UserSettings,
 } from '@/types/schemas';
 
-export const APP_VERSION = '0.13.1';
+export const APP_VERSION = '0.13.2';
 
 export const CURRENT_PARSER_VERSION = 2;
 
