@@ -25,6 +25,8 @@ import type {
 
 const mockSettingsState = {
   settings: { ...DEFAULT_SETTINGS, noAutoLearnPatterns: [] as string[] } as UserSettings,
+  addIgnorePattern: vi.fn(),
+  removeIgnorePattern: vi.fn(),
   addNoAutoLearnPattern: vi.fn(),
   removeNoAutoLearnPattern: vi.fn(),
 };
@@ -55,6 +57,8 @@ vi.mock('@/state/SettingsContext', () => ({
   useSettings: () => ({
     settings: mockSettingsState.settings,
     resolvedTheme: 'light' as const,
+    addIgnorePattern: mockSettingsState.addIgnorePattern,
+    removeIgnorePattern: mockSettingsState.removeIgnorePattern,
     addNoAutoLearnPattern: mockSettingsState.addNoAutoLearnPattern,
     removeNoAutoLearnPattern: mockSettingsState.removeNoAutoLearnPattern,
   }),
@@ -386,5 +390,36 @@ describe('AccountTablesTab — Modal de Detalhes e Edição em Lote', () => {
       t3: undefined,
     });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('desabilita Memorizar regra em Sem Categoria e permite Sempre ignorar este padrão em transação ignorada', () => {
+    mockFinanceState.transactions = [
+      {
+        ...mockFinanceState.transactions[0],
+        id: 't-ign',
+        description: 'PIX ENVIADO DES: TRANSFERENCIA REPETIDA EXEMPLO 10/09',
+        category: 'Sem Categoria',
+        categorySource: 'fallback',
+        isIgnored: true,
+      },
+    ];
+
+    render(<AccountTablesTab />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ignorados' }));
+    fireEvent.click(
+      screen.getByText('PIX ENVIADO DES: TRANSFERENCIA REPETIDA EXEMPLO 10/09'),
+    );
+
+    const dialog = screen.getByRole('dialog');
+    const ruleBtn = within(dialog).getByRole('button', { name: 'Memorizar regra' });
+    expect(ruleBtn).toBeDisabled();
+
+    const alwaysIgnoreBtn = within(dialog).getByRole('button', {
+      name: 'Sempre ignorar este padrão',
+    });
+    fireEvent.click(alwaysIgnoreBtn);
+    expect(mockSettingsState.addIgnorePattern).toHaveBeenCalledWith(
+      'transferencia repetida exemplo',
+    );
   });
 });

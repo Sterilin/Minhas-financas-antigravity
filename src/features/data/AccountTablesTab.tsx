@@ -53,7 +53,14 @@ function formatBillingMonthLabel(bm: string): string {
 }
 
 export function AccountTablesTab() {
-  const { settings, resolvedTheme, addNoAutoLearnPattern, removeNoAutoLearnPattern } = useSettings();
+  const {
+    settings,
+    resolvedTheme,
+    addIgnorePattern,
+    removeIgnorePattern,
+    addNoAutoLearnPattern,
+    removeNoAutoLearnPattern,
+  } = useSettings();
   const {
     transactions,
     categoryRules,
@@ -70,6 +77,10 @@ export function AccountTablesTab() {
   const accounts = useMemo(() => ensureAccountsFromSettings(settings), [settings]);
   const categoryGroups = useMemo(() => ensureCategoryGroups(settings), [settings]);
   const categoryDefinitions = useMemo(() => ensureCategoryDefinitions(settings), [settings]);
+  const ignorePatterns = useMemo(
+    () => settings.ignorePatterns ?? [],
+    [settings.ignorePatterns],
+  );
   const noAutoLearnPatterns = useMemo(
     () => settings.noAutoLearnPatterns ?? [],
     [settings.noAutoLearnPatterns],
@@ -298,6 +309,11 @@ export function AccountTablesTab() {
   };
 
   const handleQuickCreateRule = (tx: Transaction) => {
+    if (normalizeText(tx.category) === 'sem categoria') {
+      setRecentRuleTip('Escolha uma categoria antes de memorizar uma regra.');
+      window.setTimeout(() => setRecentRuleTip(null), 4000);
+      return;
+    }
     const pattern = suggestMerchantPattern(tx.description);
     if (!pattern) return;
     addCategoryRule({
@@ -600,17 +616,18 @@ export function AccountTablesTab() {
                             ariaLabel={`Categoria de ${tx.description}`}
                             compact
                           />
-                          {tx.categorySource === 'manual' && (
-                            <button
-                              type="button"
-                              className="glass-icon-btn"
-                              title="Memorizar regra para este estabelecimento"
-                              aria-label="Memorizar regra para este estabelecimento"
-                              onClick={() => handleQuickCreateRule(tx)}
-                            >
-                              <BookmarkPlus size={15} />
-                            </button>
-                          )}
+                          {tx.categorySource === 'manual' &&
+                            normalizeText(tx.category) !== 'sem categoria' && (
+                              <button
+                                type="button"
+                                className="glass-icon-btn"
+                                title="Memorizar regra para este estabelecimento"
+                                aria-label="Memorizar regra para este estabelecimento"
+                                onClick={() => handleQuickCreateRule(tx)}
+                              >
+                                <BookmarkPlus size={15} />
+                              </button>
+                            )}
                         </div>
                       </td>
                       <td
@@ -747,6 +764,7 @@ export function AccountTablesTab() {
         definitions={categoryDefinitions}
         rules={categoryRules}
         noAutoLearnPatterns={noAutoLearnPatterns}
+        ignorePatterns={ignorePatterns}
         theme={resolvedTheme}
         onClose={() => setInspectedTxId(null)}
         onChangeCategory={setTransactionCategory}
@@ -755,6 +773,8 @@ export function AccountTablesTab() {
         onToggleInvestmentFlow={setTransactionInvestmentFlow}
         onAddNoAutoLearn={addNoAutoLearnPattern}
         onRemoveNoAutoLearn={removeNoAutoLearnPattern}
+        onAddIgnorePattern={addIgnorePattern}
+        onRemoveIgnorePattern={removeIgnorePattern}
       />
     </section>
   );

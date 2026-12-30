@@ -28,7 +28,7 @@ import {
   buildSafeBackupExport,
   type SafeBackupPayload,
 } from '@/services/backup/backupService';
-import { applyCategorization } from '@/services/categorizer/categorizer';
+import { applyCategorization, normalizeText } from '@/services/categorizer/categorizer';
 import { DEFAULT_CATEGORY_RULES } from '@/services/categorizer/defaultRules';
 import {
   findOrCreateSubfolder,
@@ -1123,20 +1123,25 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
 
   const addCategoryRule = useCallback((rule: Omit<CategoryRule, 'id'>) => {
     const cleanPattern = rule.pattern.trim();
-    if (!cleanPattern || !rule.category.trim()) return;
+    const cleanCategory = rule.category.trim();
+    if (!cleanPattern || !cleanCategory || normalizeText(cleanCategory) === 'sem categoria') return;
     isDirtyRef.current = true;
     const id = `rule_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    setCategoryRules((prev) => [{ ...rule, id, pattern: cleanPattern }, ...prev]);
+    setCategoryRules((prev) => [
+      { ...rule, id, pattern: cleanPattern, category: cleanCategory },
+      ...prev,
+    ]);
   }, []);
 
   const updateCategoryRule = useCallback((updated: CategoryRule) => {
     const cleanPattern = updated.pattern.trim();
-    if (!cleanPattern || !updated.category.trim()) return;
+    const cleanCategory = updated.category.trim();
+    if (!cleanPattern || !cleanCategory || normalizeText(cleanCategory) === 'sem categoria') return;
     isDirtyRef.current = true;
     setCategoryRules((prev) =>
       prev.map((rule) =>
         rule.id === updated.id
-          ? { ...updated, pattern: cleanPattern, category: updated.category.trim() }
+          ? { ...updated, pattern: cleanPattern, category: cleanCategory }
           : rule,
       ),
     );
@@ -1144,7 +1149,14 @@ export function FinanceDataProvider({ children }: { children: ReactNode }) {
 
   const bulkAddCategoryRules = useCallback((rules: Array<Omit<CategoryRule, 'id'>>): number => {
     let addedCount = 0;
-    const valid = rules.filter((r) => r.pattern.trim() && r.category.trim());
+    const valid = rules.filter((r) => {
+      const cleanCategory = r.category.trim();
+      return (
+        r.pattern.trim().length > 0 &&
+        cleanCategory.length > 0 &&
+        normalizeText(cleanCategory) !== 'sem categoria'
+      );
+    });
     if (valid.length === 0) return 0;
 
     isDirtyRef.current = true;

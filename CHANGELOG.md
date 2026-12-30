@@ -3,6 +3,21 @@
 Todas as mudanças notáveis deste projeto são registradas neste arquivo.
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) (veja `docs/VERSIONING.md`).
 
+## [0.13.1] - 2026-12-30
+
+### Corrigido
+- **Proteção contra regras neutras (`Sem Categoria`):** `findMatchingRule` ignora regras vazias ou apontando para `Sem Categoria`, `FinanceDataContext` bloqueia criação/edição/adição em lote de regras para `Sem Categoria`, o ícone `BookmarkPlus` é ocultado nas linhas neutras e o botão `Memorizar regra` fica desabilitado em `TransactionDetailModal` com aviso explicativo.
+- **Assinatura de estabelecimentos (`extractMerchantSignature`):** remoção aprimorada de prefixos bancários/Pix/TED/adquirentes (`Transfe. Pix`, `Pix Qrcode Din/Est`, `OUTRA INST-DIF TIT`, `DES:`, `REM:`, `COMPRA CARTAO MAESTRO`, `COMPRA CARTAO DEB MC`, `TRANSF VALOR P/ CONTA DIF TITULAR`, `PAG.`), datas intermediárias, horários e CNPJs.
+- **Contraparte (`extractCounterparty`):** suporte a `P/CONTA` sem espaço, `TRANSFE. PIX` e `PIX QRCODE DIN/EST`.
+- **Reconhecimento de titularidade (`matchesOwnNameTransfer`):** aceita 1 ou 2 nomes do meio entre primeiro e último nome quando o perfil Google omite o nome do meio (sem dar falso positivo em homônimos de outro sobrenome).
+
+### Melhorado
+- **Blindagem do aprendizado automático (`categorizer.ts`):** `buildLearnedMerchantMap`, `extractLearnableRules` e `applyCategorization` passam a considerar apenas despesas (`type === 'expense'`) e bloqueiam automaticamente intermediários genéricos e saques (`GENERIC_NON_LEARNABLE_PATTERNS` / `matchesGenericNonLearnable`).
+- **Dicionário genérico brasileiro (`defaultRules.ts`):** adicionadas 10 regras genéricas (zero dados pessoais): `remuneracao contamax`, `rent\.in[vy]\.facil`, `^99\b`, `autoban`, `gol linhas aereas`, `latam air`, `azul linhas aereas`, `ticketmais`, `\binti\b` (regex com borda de palavra) e `tabacaria`.
+
+### Adicionado
+- **Ação *"Sempre ignorar este padrão"* (`TransactionDetailModal`):** para lançamentos ignorados (não marcados como fluxo de investimento), permite adicionar ou remover rapidamente o padrão em `ignorePatterns`.
+
 ## [0.13.0] - 2026-12-29
 
 ### Adicionado

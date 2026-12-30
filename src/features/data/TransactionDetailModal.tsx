@@ -13,6 +13,7 @@ import { MONTHS_SHORT_PT } from '@/config/appConfig';
 import { CategorySelect } from '@/components/ui/CategorySelect';
 import { getAccountLabel, isCreditCardTx, resolveTransactionAccountId } from '@/services/accounts/accountRegistry';
 import {
+  DEPRECATED_IGNORE_PATTERNS,
   PAYMENT_METHOD_LABELS,
   detectPaymentMethod,
   extractCounterparty,
@@ -63,6 +64,7 @@ export interface TransactionDetailModalProps {
   definitions: CategoryDefinition[];
   rules: CategoryRule[];
   noAutoLearnPatterns: string[];
+  ignorePatterns?: string[];
   theme: ResolvedTheme;
   onClose: () => void;
   onChangeCategory: (txId: string, category: string) => void;
@@ -71,6 +73,8 @@ export interface TransactionDetailModalProps {
   onToggleInvestmentFlow: (txId: string, flow: InvestmentFlowOverride) => void;
   onAddNoAutoLearn: (pattern: string) => void;
   onRemoveNoAutoLearn: (pattern: string) => void;
+  onAddIgnorePattern?: (pattern: string) => void;
+  onRemoveIgnorePattern?: (pattern: string) => void;
 }
 
 export function TransactionDetailModal({
@@ -80,6 +84,7 @@ export function TransactionDetailModal({
   definitions,
   rules,
   noAutoLearnPatterns,
+  ignorePatterns,
   theme,
   onClose,
   onChangeCategory,
@@ -88,6 +93,8 @@ export function TransactionDetailModal({
   onToggleInvestmentFlow,
   onAddNoAutoLearn,
   onRemoveNoAutoLearn,
+  onAddIgnorePattern,
+  onRemoveIgnorePattern,
 }: TransactionDetailModalProps) {
   useEffect(() => {
     if (!tx) return;
@@ -119,6 +126,14 @@ export function TransactionDetailModal({
           return np.length > 0 && normalizeText(tx.description).includes(np);
         }) ?? null
       : null;
+
+    const normDesc = normalizeText(tx.description);
+    const matchingIgnorePattern =
+      (ignorePatterns ?? []).find((p) => {
+        const np = normalizeText(p);
+        return np.length > 0 && !DEPRECATED_IGNORE_PATTERNS.has(np) && normDesc.includes(np);
+      }) ?? null;
+    const isNeutralCategory = normalizeText(tx.category) === 'sem categoria';
 
     let classificationLabel = 'Sem Categoria (padrão)';
     if (tx.categorySource === 'manual') {
@@ -153,12 +168,14 @@ export function TransactionDetailModal({
       learnCandidate,
       isAutoLearnBlocked,
       matchingBlockPattern,
+      matchingIgnorePattern,
+      isNeutralCategory,
       classificationLabel,
       fiscalLabel,
       originLabel,
       targetFlow,
     };
-  }, [tx, accounts, rules, noAutoLearnPatterns]);
+  }, [tx, accounts, rules, noAutoLearnPatterns, ignorePatterns]);
 
   if (!tx || !info || typeof document === 'undefined') return null;
 
@@ -324,6 +341,12 @@ export function TransactionDetailModal({
               <button
                 type="button"
                 className="glass-button"
+                disabled={info.isNeutralCategory}
+                title={
+                  info.isNeutralCategory
+                    ? 'Escolha uma categoria antes de memorizar uma regra'
+                    : 'Memorizar regra para este estabelecimento'
+                }
                 onClick={() => onQuickCreateRule(tx)}
               >
                 <BookmarkPlus size={15} />
@@ -358,6 +381,31 @@ export function TransactionDetailModal({
                 {tx.isIgnored ? <Eye size={15} /> : <EyeOff size={15} />}
                 <span>{tx.isIgnored ? 'Voltar a contabilizar' : 'Ignorar transação'}</span>
               </button>
+
+              {onAddIgnorePattern &&
+                onRemoveIgnorePattern &&
+                !tx.investmentFlow &&
+                (info.matchingIgnorePattern || (tx.isIgnored && info.learnCandidate.length >= 6)) && (
+                  <button
+                    type="button"
+                    className="glass-button"
+                    aria-pressed={Boolean(info.matchingIgnorePattern)}
+                    onClick={() => {
+                      if (info.matchingIgnorePattern) {
+                        onRemoveIgnorePattern(info.matchingIgnorePattern);
+                      } else if (info.learnCandidate.length >= 6) {
+                        onAddIgnorePattern(info.learnCandidate);
+                      }
+                    }}
+                  >
+                    {info.matchingIgnorePattern ? <Eye size={15} /> : <EyeOff size={15} />}
+                    <span>
+                      {info.matchingIgnorePattern
+                        ? 'Padrão sempre ignorado (desfazer)'
+                        : 'Sempre ignorar este padrão'}
+                    </span>
+                  </button>
+                )}
 
               {(info.isAutoLearnBlocked || info.learnCandidate) && (
                 <button
